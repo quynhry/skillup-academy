@@ -4128,7 +4128,7 @@ function usrCanManageUsers(u) {
 function usrCanDeleteTarget(actor, target) {
   if (!actor || !target || actor.id === target.id || target.role === "system") return false;
   if (actor.role === "gvt") return target.role !== "coo";
-  if (actor.role === "gvu") return isStaffRole(target.role) || target.role === "hv";
+  if (actor.role === "gvu") return target.role === "hv";
   return false;
 }
 
@@ -4147,7 +4147,7 @@ function usrNextIdForRole(roleKey, staffSubRole) {
 function usrOpenCreate(presetRole) {
   var u = currentUser();
   var defaultRole = presetRole || (u && u.role === "gvu" ? "hv" : "gvu");
-  if (u && u.role === "gvu" && (defaultRole === "gvt" || defaultRole === "gvu")) {
+  if (u && u.role === "gvu" && defaultRole !== "hv") {
     defaultRole = "hv";
   }
   UI.nav = "users";
@@ -4471,7 +4471,7 @@ function renderUserListView(u) {
 function renderUserCreateForm(u) {
   var d = UI.userMgmt.draft;
   var isGvt = u.role === "gvt";
-  if (!isGvt && (d.role === "gvt" || d.role === "gvu")) d.role = "hv";
+  if (!isGvt && d.role !== "hv") d.role = "hv";
   var isStaff = d.role === "staff";
   var previewId = usrNextIdForRole(d.role, d.staffSubRole);
 
@@ -4523,15 +4523,15 @@ function renderUserCreateForm(u) {
           '<span class="kn-type-check">' + ic("check", "ic-sm") + '</span>' +
           '<div class="kn-type-icon">' + ic("users") + '</div>' +
           '<div class="kn-type-title">Giáo vụ</div>' +
-          '<div class="kn-type-desc">Quản lý người dùng trong phạm vi, lớp học, học bù và khiếu nại.</div>' +
+          '<div class="kn-type-desc">Quản lý học viên, lớp học, học bù và khiếu nại.</div>' +
+        '</button>' +
+        '<button type="button" class="kn-type-card ' + (isStaff ? "active" : "") + '" onclick="usrSelectRole(\'staff\')">' +
+          '<span class="kn-type-check">' + ic("check", "ic-sm") + '</span>' +
+          '<div class="kn-type-icon">' + ic("book") + '</div>' +
+          '<div class="kn-type-title">Nhân sự lớp</div>' +
+          '<div class="kn-type-desc">Giảng viên / Trợ giảng phụ trách khóa học, điểm danh, BTVN, kiểm tra.</div>' +
         '</button>'
       : '') +
-    '<button type="button" class="kn-type-card ' + (isStaff ? "active" : "") + '" onclick="usrSelectRole(\'staff\')">' +
-      '<span class="kn-type-check">' + ic("check", "ic-sm") + '</span>' +
-      '<div class="kn-type-icon">' + ic("book") + '</div>' +
-      '<div class="kn-type-title">Nhân sự lớp</div>' +
-      '<div class="kn-type-desc">Giảng viên / Trợ giảng phụ trách khóa học, điểm danh, BTVN, kiểm tra.</div>' +
-    '</button>' +
     '<button type="button" class="kn-type-card ' + (d.role === "hv" ? "active" : "") + '" onclick="usrSelectRole(\'hv\')">' +
       '<span class="kn-type-check">' + ic("check", "ic-sm") + '</span>' +
       '<div class="kn-type-icon">' + ic("award") + '</div>' +
