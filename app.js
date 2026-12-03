@@ -46,6 +46,9 @@ var UI = {
   rememberedId: getInitialRememberedId(),
   loginDraft: { id: "", pw: "", remember: false, captcha: "" },
   logoutNotice: false,
+  sessionNotice: null, // null | { kind: "ok" | "warn", text: "" }
+  sessionWarnTimerId: null,
+  sessionWarnSec: 0,
   requireCaptcha: false,
   captchaCode: genCaptchaCode(),
   nav: "attendance", // "overview" | "attendance" | "complaints" | "audit" | "password"
@@ -627,6 +630,7 @@ function doLogin(e) {
   if (DB.lockedUntil) delete DB.lockedUntil[u.id];
   UI.requireCaptcha = false;
   UI.logoutNotice = false;
+  UI.sessionNotice = null;
   UI.loginDraft = { id: "", pw: "", remember: false, captcha: "" };
   saveDB(DB);
   loginAs(u);
@@ -644,40 +648,140 @@ function useOtherAccount() {
   render();
 }
 
+function sessionStopWarnTimer() {
+  if (UI.sessionWarnTimerId) {
+    clearInterval(UI.sessionWarnTimerId);
+    UI.sessionWarnTimerId = null;
+  }
+}
+
+function hasUnsavedSessionData() {
+  if (UI.staff && UI.staff.ticks && Object.keys(UI.staff.ticks).length > 0) return true;
+  if (UI.hw && (UI.hw.mode === "take" || UI.hw.mode === "create_manual" || UI.hw.mode === "create_ai" || UI.hw.mode === "grade")) return true;
+  if (UI.prof && UI.prof.mode === "edit") return true;
+  if (UI.courses && (UI.courses.mode === "create" || UI.courses.mode === "edit")) return true;
+  if (UI.complaint && UI.complaint.mode === "create") return true;
+  if (UI.userMgmt && UI.userMgmt.mode === "create") return true;
+  return false;
+}
+
 function openLogoutConfirmModal() {
   var u = currentUser();
   if (!u) return doLogout();
+
+  // HĐ2: Kiểm tra có dữ liệu chưa lưu
+  if (!hasUnsavedSessionData()) {
+    return confirmLogout("Bạn đã đăng xuất khỏi hệ thống thành công.");
+  }
+
+  // HĐ2-HĐ3: Có dữ liệu chưa lưu -> cảnh báo mất dữ liệu ("Quay lại" / "Xác nhận")
   UI.modal =
     '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
       '<div class="popup-alert-box">' +
         '<button type="button" class="popup-close-x" onclick="closeModal()" aria-label="Đóng">' + ic("x") + '</button>' +
-        '<div class="popup-icon-circle warn">' + ic("logout", "ic-lg") + '</div>' +
-        '<h3>Xác nhận đăng xuất</h3>' +
-        '<p>Bạn có chắc chắn muốn đăng xuất khỏi tài khoản <b>' + esc(u.name) + ' (' + esc(u.id) + ')</b>? Phiên làm việc hiện tại sẽ kết thúc.</p>' +
+        '<div class="popup-icon-circle warn">' + ic("alert", "ic-lg") + '</div>' +
+        '<h3>Cảnh báo mất dữ liệu chưa lưu</h3>' +
+        '<p>Bạn đang có thay đổi hoặc bài làm chưa được lưu trên màn hình. Nếu đăng xuất ngay bây giờ, toàn bộ dữ liệu tạm chưa lưu sẽ bị xóa.</p>' +
         '<div class="popup-alert-actions">' +
-          '<button type="button" class="btn btn-ghost" style="min-width:110px;" onclick="closeModal()">Hủy</button>' +
-          '<button type="button" class="btn btn-primary" style="min-width:130px;" onclick="confirmLogout()">' + ic("logout", "ic-sm") + ' Đăng xuất</button>' +
+          '<button type="button" class="btn btn-ghost" style="min-width:115px;" onclick="closeModal()">Quay lại</button>' +
+          '<button type="button" class="btn btn-primary" style="min-width:125px;" onclick="confirmLogout(\'Đã hủy phiên làm việc và xóa dữ liệu tạm. Vui lòng đăng nhập lại để tiếp tục.\')">Xác nhận</button>' +
         '</div>' +
       '</div>' +
     '</div>';
   render();
 }
 
-function confirmLogout() {
+function openSessionExpiringModal(startSec) {
+  sessionStopWarnTimer();
+  UI.sessionWarnSec = startSec != null ? startSec : 119;
+  var mm = String(Math.floor(UI.sessionWarnSec / 60)).padStart(2, "0");
+  var ss = String(UI.sessionWarnSec % 60).padStart(2, "0");
+  UI.modal =
+    '<div class="modal-backdrop">' +
+      '<div class="popup-alert-box">' +
+        '<div class="popup-icon-circle warn">' + ic("clock", "ic-lg") + '</div>' +
+        '<h3>Cảnh báo sắp hết phiên làm việc</h3>' +
+        '<p>Hệ thống ghi nhận bạn không có thao tác trong thời gian quy định. Phiên làm việc sẽ tự động kết thúc sau <b id="sess-warn-clock" style="font-family:var(--font-mono);color:#b25319;">' + mm + ':' + ss + '</b>.</p>' +
+        '<div class="popup-alert-actions">' +
+          '<button type="button" class="btn btn-ghost" onclick="confirmLogout(\'Phiên làm việc đã hết hạn do không có thao tác. Vui lòng đăng nhập lại.\',\'warn\')">Đăng xuất</button>' +
+          '<button type="button" class="btn btn-primary" style="min-width:155px;" onclick="extendActiveSession()">Tiếp tục làm việc</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  if (typeof setInterval !== "undefined") {
+    UI.sessionWarnTimerId = setInterval(function () {
+      if (!UI.modal || UI.view !== "app") {
+        sessionStopWarnTimer();
+        return;
+      }
+      UI.sessionWarnSec -= 1;
+      if (UI.sessionWarnSec <= 0) {
+        sessionStopWarnTimer();
+        confirmLogout("Phiên làm việc đã hết hạn do không có thao tác. Vui lòng đăng nhập lại.", "warn");
+        return;
+      }
+      var el = $("sess-warn-clock");
+      if (el) {
+        el.textContent = String(Math.floor(UI.sessionWarnSec / 60)).padStart(2, "0") + ":" + String(UI.sessionWarnSec % 60).padStart(2, "0");
+      }
+    }, 1000);
+  }
+  render();
+}
+
+function extendActiveSession() {
+  sessionStopWarnTimer();
+  UI.modal = null;
+  render();
+  toast("Đã gia hạn phiên làm việc thành công.");
+}
+
+function openSessionInvalidModal(reasonType) {
+  sessionStopWarnTimer();
+  var isPw = reasonType === "password";
+  var msg = isPw
+    ? "Mật khẩu của tài khoản này vừa được thay đổi thành công. Để đảm bảo an toàn, phiên làm việc hiện tại đã bị chấm dứt. Vui lòng đăng nhập lại bằng mật khẩu mới."
+    : "Tài khoản của bạn vừa được đăng nhập thành công trên một thiết bị khác. Phiên làm việc trên thiết bị này không còn hiệu lực và đã bị vô hiệu hóa.";
+  UI.modal =
+    '<div class="modal-backdrop">' +
+      '<div class="popup-alert-box">' +
+        '<div class="popup-icon-circle">' + ic("lock", "ic-lg") + '</div>' +
+        '<h3>Phiên làm việc không còn hiệu lực</h3>' +
+        '<p>' + esc(msg) + '</p>' +
+        '<div class="popup-alert-actions">' +
+          '<button type="button" class="btn btn-primary" style="min-width:170px;" onclick="confirmLogout(\'' + (isPw ? "Phiên trước đã bị hủy do đổi mật khẩu. Vui lòng đăng nhập bằng mật khẩu mới." : "Phiên trên thiết bị cũ đã bị vô hiệu do đăng nhập ở thiết bị khác.") + '\',\'warn\')">Về trang đăng nhập ' + ic("arrowRight", "ic-sm") + '</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  render();
+}
+
+function confirmLogout(noticeText, noticeKind) {
+  sessionStopWarnTimer();
   if (typeof fpStopTimer === "function") fpStopTimer();
   if (typeof hwStopTimer === "function") hwStopTimer();
   if (typeof profStopTimer === "function") profStopTimer();
+  // HĐ4: Hủy phiên hiện tại, xóa toàn bộ dữ liệu tạm, chuyển về màn hình đăng nhập
   UI.userId = null;
   UI.view = "login";
   UI.loginDraft = { id: "", pw: "", remember: false, captcha: "" };
+  UI.staff = { classId: null, classSearch: "", classFilter: "all", tab: "need", histMode: "session", sessionId: null, studentId: null, ticks: {}, search: "" };
+  UI.hw = typeof hwDefaultState === "function" ? hwDefaultState() : null;
+  UI.prof = typeof profDefaultState === "function" ? profDefaultState() : null;
+  UI.courses = typeof crsDefaultState === "function" ? crsDefaultState() : null;
+  UI.cpDraft = { op: "", np: "", cp: "" };
   UI.logoutNotice = true;
+  UI.sessionNotice = {
+    kind: noticeKind === "warn" ? "warn" : "ok",
+    text: noticeText || "Bạn đã đăng xuất khỏi hệ thống thành công. Vui lòng đăng nhập lại để tiếp tục."
+  };
   UI.modal = null;
   UI.drawer = null;
   render();
-  toast("Bạn đã đăng xuất khỏi hệ thống thành công.");
 }
 
 function doLogout() {
+  sessionStopWarnTimer();
   if (typeof fpStopTimer === "function") fpStopTimer();
   if (typeof hwStopTimer === "function") hwStopTimer();
   if (typeof profStopTimer === "function") profStopTimer();
@@ -685,6 +789,7 @@ function doLogout() {
   UI.view = "login";
   UI.loginDraft = { id: "", pw: "", remember: false, captcha: "" };
   UI.logoutNotice = false;
+  UI.sessionNotice = null;
   UI.modal = null;
   UI.drawer = null;
   render();
@@ -1791,9 +1896,12 @@ function renderCaptchaField() {
 
 function renderLoginView() {
   var savedUser = UI.rememberedId ? getUser(UI.rememberedId) : null;
-  var logoutBanner = UI.logoutNotice
-    ? '<div class="alert alert-ok mb-16">' + ic("check") + '<div>Bạn đã đăng xuất khỏi hệ thống thành công. Vui lòng đăng nhập lại để tiếp tục.</div></div>'
-    : '';
+  var sn = UI.sessionNotice;
+  var logoutBanner = sn
+    ? '<div class="alert ' + (sn.kind === "warn" ? "alert-warn" : "alert-ok") + ' mb-16">' + ic(sn.kind === "warn" ? "alert" : "check") + '<div>' + esc(sn.text) + '</div></div>'
+    : (UI.logoutNotice
+      ? '<div class="alert alert-ok mb-16">' + ic("check") + '<div>Bạn đã đăng xuất khỏi hệ thống thành công. Vui lòng đăng nhập lại để tiếp tục.</div></div>'
+      : '');
 
   if (savedUser) {
     return renderChalkboardWrapper(
@@ -5212,14 +5320,31 @@ function applyInitialStateParam() {
       if (sc.indexOf("acc_") === 0 && typeof profApplyScreenParam === "function" && profApplyScreenParam(sc)) {
         return;
       }
-      if (sc === "logout_confirm") {
+      if (sc === "logout_confirm" || sc === "logout_unsaved") {
         loginAs(getUser("HV001"));
+        navigateTo("profile");
+        if (typeof profOpenEditScreen === "function") profOpenEditScreen(getUser("HV001"));
         openLogoutConfirmModal();
+        return;
+      }
+      if (sc === "session_warn") {
+        loginAs(getUser("HV001"));
+        openSessionExpiringModal(115);
+        return;
+      }
+      if (sc === "session_invalid_pw") {
+        loginAs(getUser("HV001"));
+        openSessionInvalidModal("password");
+        return;
+      }
+      if (sc === "session_invalid_device") {
+        loginAs(getUser("HV001"));
+        openSessionInvalidModal("device");
         return;
       }
       if (sc === "logout_done") {
         UI.rememberedId = null;
-        confirmLogout();
+        confirmLogout("Bạn đã đăng xuất khỏi hệ thống thành công. Vui lòng đăng nhập lại để tiếp tục.", "ok");
         return;
       }
       if (sc === "staff_classes") {
