@@ -1647,7 +1647,7 @@ function renderForgotView() {
       '<div class="fp-state-icon warn">' + ic("ban", "ic-lg") + '</div>' +
       '<div class="auth-kicker">GIỚI HẠN TRUY CẬP TRONG NGÀY</div>' +
       '<h2>Đã hết lượt hôm nay</h2>' +
-      '<p class="sub">Bạn đã sử dụng hết số lượt truy cập chức năng Quên mật khẩu trong ngày hôm nay (tối đa 5 lần/ngày). Vui lòng quay lại vào ngày mai hoặc liên hệ bộ phận Giáo vụ để được hỗ trợ.</p>' +
+      '<p class="sub">Bạn đã sử dụng hết số lượt truy cập chức năng Quên mật khẩu trong ngày hôm nay (tối đa 5 lần/ngày). Vui lòng quay lại vào ngày mai.</p>' +
       '<button type="button" class="btn btn-primary btn-lg btn-block mt-16" onclick="fpBackToLogin()">Về trang đăng nhập</button>';
   } else if (step === "captcha_sys_err") {
     body =
