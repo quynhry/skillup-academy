@@ -323,13 +323,18 @@ function setFormMsg(text, kind) {
 }
 
 function checkPasswordRules(pw) {
-  return { len: pw.length >= 8, let: /[A-Za-z]/.test(pw), num: /\d/.test(pw) };
+  return {
+    len: pw.length >= 8,
+    let: /[A-Za-z]/.test(pw),
+    num: /\d/.test(pw),
+    spec: /[^A-Za-z0-9]/.test(pw)
+  };
 }
 
 function validateNewPassword(np, cp, oldPass) {
   var r = checkPasswordRules(np);
-  if (!r.len || !r.let || !r.num) return "Mật khẩu mới cần tối thiểu 8 ký tự, gồm cả chữ cái và chữ số.";
-  if (np !== cp) return "Mật khẩu xác nhận không khớp.";
+  if (!r.len || !r.let || !r.num || !r.spec) return "Mật khẩu mới phải có ít nhất 8 ký tự, gồm chữ cái, chữ số và 1 ký tự đặc biệt.";
+  if (np !== cp) return "Mật khẩu nhập lại không khớp với mật khẩu mới.";
   if (np === oldPass) return "Mật khẩu mới không được trùng mật khẩu hiện tại.";
   return "";
 }
@@ -649,14 +654,52 @@ function bindPasswordChecklist(inputId) {
   var el = $(inputId);
   if (!el) return;
   el.addEventListener("input", function () {
-    var r = checkPasswordRules(el.value);
-    [["pw-r1", "len", "Ít nhất 8 ký tự"], ["pw-r2", "let", "Có ít nhất 1 chữ cái"], ["pw-r3", "num", "Có ít nhất 1 chữ số"]].forEach(function (item) {
-      var li = $(item[0]);
-      if (!li) return;
-      li.className = r[item[1]] ? "met" : "";
-      li.textContent = (r[item[1]] ? "✓ " : "") + item[2];
-    });
+    cpUpdateFeState();
   });
+}
+
+function cpIsFeReady(op, np, cp) {
+  var r = checkPasswordRules(np || "");
+  return !!(op && op.length > 0 && r.len && r.let && r.num && r.spec && cp && cp === np && np !== op);
+}
+
+function cpUpdateFeState() {
+  var opEl = $("cp-op");
+  var npEl = $("cp-np");
+  var cpEl = $("cp-cp");
+  var op = opEl ? opEl.value : (UI.cpDraft.op || "");
+  var np = npEl ? npEl.value : (UI.cpDraft.np || "");
+  var cp = cpEl ? cpEl.value : (UI.cpDraft.cp || "");
+  UI.cpDraft = { op: op, np: np, cp: cp };
+
+  var r = checkPasswordRules(np);
+  [
+    ["pw-r1", "len", "Ít nhất 8 ký tự"],
+    ["pw-r2", "let", "Có ít nhất 1 chữ cái"],
+    ["pw-r3", "num", "Có ít nhất 1 chữ số"],
+    ["pw-r4", "spec", "Có ít nhất 1 ký tự đặc biệt"]
+  ].forEach(function (item) {
+    var li = $(item[0]);
+    if (!li) return;
+    li.className = r[item[1]] ? "met" : "";
+    li.textContent = (r[item[1]] ? "✓ " : "") + item[2];
+  });
+
+  if (cp.length > 0) {
+    if (cp !== np) {
+      setFieldError("cp-cp", "Mật khẩu nhập lại không khớp với mật khẩu mới.");
+    } else {
+      clearFieldError("cp-cp");
+    }
+  } else {
+    clearFieldError("cp-cp");
+  }
+
+  var btn = $("cp-submit-btn");
+  if (btn) {
+    if (cpIsFeReady(op, np, cp)) btn.classList.add("is-ready");
+    else btn.classList.remove("is-ready");
+  }
 }
 
 function fpTodayKey() {
@@ -686,8 +729,10 @@ function genNumericOtp() {
 function genTempPassword() {
   var digits = "23456789";
   var letters = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz";
+  var specials = "@#$%&!";
   var p = "Sk";
-  for (var i = 0; i < 4; i++) p += digits[Math.floor(Math.random() * digits.length)];
+  for (var i = 0; i < 3; i++) p += digits[Math.floor(Math.random() * digits.length)];
+  p += specials[Math.floor(Math.random() * specials.length)];
   for (var j = 0; j < 2; j++) p += letters[Math.floor(Math.random() * letters.length)];
   return p;
 }
@@ -1183,8 +1228,8 @@ function doChangePassword(e) {
   }
 
   var r = checkPasswordRules(np);
-  if (!r.len || !r.let || !r.num) {
-    setFieldError("cp-np", "Mật khẩu mới phải có ít nhất 8 ký tự, gồm ít nhất 1 chữ cái và 1 chữ số.");
+  if (!r.len || !r.let || !r.num || !r.spec) {
+    setFieldError("cp-np", "Mật khẩu mới phải có ít nhất 8 ký tự, gồm chữ cái, chữ số và 1 ký tự đặc biệt.");
     return;
   }
   if (np === u.pass) {
@@ -3824,40 +3869,51 @@ function renderComplaintDetailView(c, u) {
   );
 }
 
+function renderChangePasswordFormInner(forced) {
+  var d = UI.cpDraft || { op: "", np: "", cp: "" };
+  var r = checkPasswordRules(d.np || "");
+  var ready = cpIsFeReady(d.op, d.np, d.cp);
+  return (
+    '<form onsubmit="doChangePassword(event)" novalidate autocomplete="off">' +
+      '<label class="field-label" for="cp-op" style="margin-top:0;">Mật khẩu hiện tại</label>' +
+      '<div class="pw-wrap"><input id="cp-op" class="input" type="password" placeholder="' + (forced ? "Nhập mật khẩu gồm 8 ký tự đã nhận" : "Nhập mật khẩu hiện tại") + '" value="' + esc(d.op) + '" oninput="clearFieldError(\'cp-op\');cpUpdateFeState()"><button type="button" class="pw-toggle" onclick="togglePw(\'cp-op\',this)" title="Hiển thị mật khẩu" aria-label="Hiển thị mật khẩu">' + ic("eyeOff") + '</button></div>' +
+      '<div id="cp-op-err" class="field-error"></div>' +
+      '<label class="field-label" for="cp-np">Mật khẩu mới</label>' +
+      '<div class="pw-wrap"><input id="cp-np" class="input" type="password" placeholder="Nhập mật khẩu mới" value="' + esc(d.np) + '" oninput="clearFieldError(\'cp-np\');cpUpdateFeState()"><button type="button" class="pw-toggle" onclick="togglePw(\'cp-np\',this)" title="Hiển thị mật khẩu" aria-label="Hiển thị mật khẩu">' + ic("eyeOff") + '</button></div>' +
+      '<div id="cp-np-err" class="field-error"></div>' +
+      '<ul class="rules-list">' +
+        '<li id="pw-r1" class="' + (r.len ? "met" : "") + '">' + (r.len ? "✓ " : "") + 'Ít nhất 8 ký tự</li>' +
+        '<li id="pw-r2" class="' + (r.let ? "met" : "") + '">' + (r.let ? "✓ " : "") + 'Có ít nhất 1 chữ cái</li>' +
+        '<li id="pw-r3" class="' + (r.num ? "met" : "") + '">' + (r.num ? "✓ " : "") + 'Có ít nhất 1 chữ số</li>' +
+        '<li id="pw-r4" class="' + (r.spec ? "met" : "") + '">' + (r.spec ? "✓ " : "") + 'Có ít nhất 1 ký tự đặc biệt</li>' +
+      '</ul>' +
+      '<label class="field-label" for="cp-cp">Nhập lại mật khẩu mới</label>' +
+      '<div class="pw-wrap"><input id="cp-cp" class="input" type="password" placeholder="Nhập lại mật khẩu mới" value="' + esc(d.cp) + '" oninput="cpUpdateFeState()"><button type="button" class="pw-toggle" onclick="togglePw(\'cp-cp\',this)" title="Hiển thị mật khẩu" aria-label="Hiển thị mật khẩu">' + ic("eyeOff") + '</button></div>' +
+      '<div id="cp-cp-err" class="field-error"></div>' +
+      '<div id="form-msg" class="form-msg"></div>' +
+      '<button id="cp-submit-btn" type="submit" class="btn btn-lg btn-block mt-20 btn-fe-submit ' + (ready ? "is-ready" : "") + '">Cập nhật mật khẩu ' + ic("arrowRight", "ic-sm") + '</button>' +
+    '</form>'
+  );
+}
+
+function renderForcedChangePasswordAuthView() {
+  return renderChalkboardWrapper(
+    '<div class="auth-kicker">BẢO MẬT TÀI KHOẢN</div>' +
+    '<h2>Đổi mật khẩu</h2>' +
+    '<p class="sub">Vui lòng thay đổi mật khẩu của bạn để đảm bảo sự an toàn cho tài khoản của bạn</p>' +
+    renderChangePasswordFormInner(true) +
+    '<button type="button" class="btn btn-ghost btn-block mt-12" onclick="doLogout()">' + ic("arrowLeft", "ic-sm") + ' Quay lại đăng nhập</button>'
+  );
+}
+
 function renderChangePasswordView() {
   var u = currentUser();
   var forced = !!(u && u.mustChangePass);
-  var d = UI.cpDraft || { op: "", np: "", cp: "" };
-  var r = checkPasswordRules(d.np || "");
   return (
-    '<div class="kicker">' + (forced ? "BẢO MẬT TÀI KHOẢN · BẮT BUỘC" : "TÀI KHOẢN CÁ NHÂN") + '</div>' +
-    '<div class="page-header"><div><h1>Đổi mật khẩu</h1><p>' +
-      (forced
-        ? "Tài khoản đang sử dụng mật khẩu tạm do hệ thống cấp. Vui lòng thiết lập mật khẩu mới để hoàn tất."
-        : "Cập nhật mật khẩu bảo vệ tài khoản của bạn trên hệ thống SkillUp Academy.") +
-    '</p></div></div>' +
-    (forced
-      ? '<div class="alert alert-warn mb-16" style="max-width:540px;">' + ic("alert") + '<div><b>Yêu cầu đổi mật khẩu mới</b><br>Bạn đang đăng nhập bằng mật khẩu tạm thời được gửi qua email. Vui lòng đổi sang mật khẩu mới để tiếp tục sử dụng hệ thống.</div></div>'
-      : '') +
-    '<div class="card" style="max-width:540px;">' +
-      '<form onsubmit="doChangePassword(event)" novalidate autocomplete="off">' +
-        '<label class="field-label" for="cp-op" style="margin-top:0;">' + (forced ? "Mật khẩu hiện tại (mật khẩu tạm)" : "Mật khẩu hiện tại") + '</label>' +
-        '<div class="pw-wrap"><input id="cp-op" class="input" type="password" placeholder="' + (forced ? "Nhập mật khẩu tạm đã gửi qua email" : "Nhập mật khẩu hiện tại") + '" value="' + esc(d.op) + '" oninput="clearFieldError(\'cp-op\')"><button type="button" class="pw-toggle" onclick="togglePw(\'cp-op\',this)">' + ic("eyeOff") + '</button></div>' +
-        '<div id="cp-op-err" class="field-error"></div>' +
-        '<label class="field-label" for="cp-np">Mật khẩu mới</label>' +
-        '<div class="pw-wrap"><input id="cp-np" class="input" type="password" placeholder="Nhập mật khẩu mới" value="' + esc(d.np) + '" oninput="clearFieldError(\'cp-np\')"><button type="button" class="pw-toggle" onclick="togglePw(\'cp-np\',this)">' + ic("eyeOff") + '</button></div>' +
-        '<div id="cp-np-err" class="field-error"></div>' +
-        '<ul class="rules-list">' +
-          '<li id="pw-r1" class="' + (r.len ? "met" : "") + '">' + (r.len ? "✓ " : "") + 'Ít nhất 8 ký tự</li>' +
-          '<li id="pw-r2" class="' + (r.let ? "met" : "") + '">' + (r.let ? "✓ " : "") + 'Có ít nhất 1 chữ cái</li>' +
-          '<li id="pw-r3" class="' + (r.num ? "met" : "") + '">' + (r.num ? "✓ " : "") + 'Có ít nhất 1 chữ số</li>' +
-        '</ul>' +
-        '<label class="field-label" for="cp-cp">Nhập lại mật khẩu mới</label>' +
-        '<div class="pw-wrap"><input id="cp-cp" class="input" type="password" placeholder="Nhập lại mật khẩu mới" value="' + esc(d.cp) + '" oninput="clearFieldError(\'cp-cp\')"><button type="button" class="pw-toggle" onclick="togglePw(\'cp-cp\',this)">' + ic("eyeOff") + '</button></div>' +
-        '<div id="cp-cp-err" class="field-error"></div>' +
-        '<div id="form-msg" class="form-msg"></div>' +
-        '<button type="submit" class="btn btn-primary mt-20">Cập nhật mật khẩu</button>' +
-      '</form>' +
+    '<div class="kicker">TÀI KHOẢN CÁ NHÂN</div>' +
+    '<div class="page-header"><div><h1>Đổi mật khẩu</h1><p>Vui lòng thay đổi mật khẩu của bạn để đảm bảo sự an toàn cho tài khoản của bạn</p></div></div>' +
+    '<div class="card" style="max-width:480px;">' +
+      renderChangePasswordFormInner(forced) +
     '</div>'
   );
 }
@@ -5026,8 +5082,13 @@ function render() {
   } else if (UI.view === "forgot") {
     root.innerHTML = renderForgotView() + (UI.modal || "");
   } else {
-    root.innerHTML = renderAppView();
-    if (UI.nav === "password") bindPasswordChecklist("cp-np");
+    var cu = currentUser();
+    if (cu && cu.mustChangePass) {
+      root.innerHTML = renderForcedChangePasswordAuthView() + (UI.modal || "");
+    } else {
+      root.innerHTML = renderAppView();
+    }
+    if (UI.nav === "password" || (cu && cu.mustChangePass)) bindPasswordChecklist("cp-np");
   }
 
   if (focusId) {
@@ -5305,22 +5366,31 @@ function applyInitialStateParam() {
         UI.view = "forgot";
         openFpPopup("Mã xác thực đã hết hạn", "Mã xác thực bạn nhập đã hết thời gian hiệu lực và đã được hệ thống vô hiệu hóa. Vui lòng yêu cầu gửi lại mã xác thực mới.", "warn", '<button type="button" class="btn btn-ghost" onclick="closeModal()">Đóng</button><button type="button" class="btn btn-primary" onclick="fpResendFromExpired()">Gửi lại mã mới</button>');
       } else if (sc === "fp_temp_sent") {
-        UI.fp = { step: "temp_sent", userId: "HV001", email: "an.nm@student.skillup.edu.vn", captcha: "", requireCaptcha: false, captchaCode: "", fails: 0, otp: "", otpExpiresAt: 0, otpExpired: false, otpInput: "", tempPass: "Sk8429Km" };
+        UI.fp = { step: "temp_sent", userId: "HV001", email: "an.nm@student.skillup.edu.vn", captcha: "", requireCaptcha: false, captchaCode: "", fails: 0, otp: "", otpExpiresAt: 0, otpExpired: false, otpInput: "", tempPass: "Sk84@9Km" };
         UI.view = "forgot";
         UI.modal = null;
         render();
       } else if (sc === "fp_email_e07") {
-        UI.fp = { step: "temp_sent", userId: "HV001", email: "an.nm@student.skillup.edu.vn", captcha: "", requireCaptcha: false, captchaCode: "", fails: 0, otp: "", otpExpiresAt: 0, otpExpired: false, otpInput: "", tempPass: "Sk8429Km" };
+        UI.fp = { step: "temp_sent", userId: "HV001", email: "an.nm@student.skillup.edu.vn", captcha: "", requireCaptcha: false, captchaCode: "", fails: 0, otp: "", otpExpiresAt: 0, otpExpired: false, otpInput: "", tempPass: "Sk84@9Km" };
         UI.view = "forgot";
         openFpEmailModal("E07");
       } else if (sc === "fp_force_change" || sc === "cp_forced") {
         var hvTmp = getUser("HV001");
         if (hvTmp) {
-          hvTmp.pass = "Sk8429Km";
+          hvTmp.pass = "Sk84@9Km";
           hvTmp.mustChangePass = true;
           saveDB(DB);
           UI.cpDraft = { op: "", np: "", cp: "" };
           loginAs(hvTmp);
+        }
+      } else if (sc === "cp_ready") {
+        var hvReady = getUser("HV001");
+        if (hvReady) {
+          hvReady.pass = "Sk84@9Km";
+          hvReady.mustChangePass = true;
+          saveDB(DB);
+          UI.cpDraft = { op: "Sk84@9Km", np: "SkillUp@26", cp: "SkillUp@26" };
+          loginAs(hvReady);
         }
       } else if (sc === "cp_form") {
         var hvCp = getUser("HV001");
@@ -5334,62 +5404,57 @@ function applyInitialStateParam() {
       } else if (sc === "cp_empty") {
         var hvCpE = getUser("HV001");
         if (hvCpE) {
-          hvCpE.mustChangePass = false;
-          UI.cpDraft = { op: "Abc12345", np: "", cp: "" };
+          hvCpE.pass = "Sk84@9Km";
+          hvCpE.mustChangePass = true;
+          UI.cpDraft = { op: "Sk84@9Km", np: "", cp: "" };
           loginAs(hvCpE);
-          UI.nav = "password";
-          render();
           setFieldError("cp-np", "Trường này là bắt buộc");
           setFieldError("cp-cp", "Trường này là bắt buộc");
         }
       } else if (sc === "cp_wrong_old") {
         var hvCpW = getUser("HV001");
         if (hvCpW) {
-          hvCpW.mustChangePass = false;
-          UI.cpDraft = { op: "SaiMatKhau1", np: "SkillUp2026", cp: "SkillUp2026" };
+          hvCpW.pass = "Sk84@9Km";
+          hvCpW.mustChangePass = true;
+          UI.cpDraft = { op: "SaiMk@99", np: "SkillUp@26", cp: "SkillUp@26" };
           loginAs(hvCpW);
-          UI.nav = "password";
-          render();
           setFieldError("cp-op", "Mật khẩu hiện tại không chính xác");
           openFpPopup("Lỗi", "Mật khẩu hiện tại không chính xác. Vui lòng kiểm tra thông tin và thử lại.", "er");
         }
       } else if (sc === "cp_weak_pw") {
         var hvCpWk = getUser("HV001");
         if (hvCpWk) {
-          hvCpWk.mustChangePass = false;
-          UI.cpDraft = { op: "Abc12345", np: "abc12", cp: "abc99" };
+          hvCpWk.pass = "Sk84@9Km";
+          hvCpWk.mustChangePass = true;
+          UI.cpDraft = { op: "Sk84@9Km", np: "abc12", cp: "abc99" };
           loginAs(hvCpWk);
-          UI.nav = "password";
-          render();
-          setFieldError("cp-np", "Mật khẩu mới phải có ít nhất 8 ký tự, gồm ít nhất 1 chữ cái và 1 chữ số.");
+          setFieldError("cp-np", "Mật khẩu mới phải có ít nhất 8 ký tự, gồm chữ cái, chữ số và 1 ký tự đặc biệt.");
           setFieldError("cp-cp", "Mật khẩu nhập lại không khớp với mật khẩu mới.");
         }
       } else if (sc === "cp_same_pw") {
         var hvCpS = getUser("HV001");
         if (hvCpS) {
-          hvCpS.mustChangePass = false;
-          UI.cpDraft = { op: "Abc12345", np: "Abc12345", cp: "Abc12345" };
+          hvCpS.pass = "Sk84@9Km";
+          hvCpS.mustChangePass = true;
+          UI.cpDraft = { op: "Sk84@9Km", np: "Sk84@9Km", cp: "Sk84@9Km" };
           loginAs(hvCpS);
-          UI.nav = "password";
-          render();
           setFieldError("cp-np", "Mật khẩu mới không được trùng với mật khẩu hiện tại.");
         }
       } else if (sc === "cp_success") {
         var hvCpOk = getUser("HV001");
         if (hvCpOk) {
-          hvCpOk.mustChangePass = false;
-          UI.cpDraft = { op: "", np: "", cp: "" };
+          hvCpOk.pass = "Sk84@9Km";
+          hvCpOk.mustChangePass = true;
+          UI.cpDraft = { op: "Sk84@9Km", np: "SkillUp@26", cp: "SkillUp@26" };
           loginAs(hvCpOk);
-          UI.nav = "password";
           openCpSuccessModal(hvCpOk);
         }
       } else if (sc === "cp_email_e05") {
         var hvCpM = getUser("HV001");
         if (hvCpM) {
-          hvCpM.mustChangePass = false;
+          hvCpM.mustChangePass = true;
           UI.cpDraft = { op: "", np: "", cp: "" };
           loginAs(hvCpM);
-          UI.nav = "password";
           openCpEmailE05Modal(hvCpM);
         }
       }

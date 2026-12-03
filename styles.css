@@ -3219,6 +3219,31 @@ table.data-table tbody tr.row-dropped { opacity: 0.62; }
   font-size: 12.5px;
 }
 
+.btn-fe-submit {
+  background: #d5dfd9;
+  color: #5d7066;
+  border: 1px solid #c5d2cb;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+}
+
+.btn-fe-submit:hover {
+  background: #cad6cf;
+  color: #4f6158;
+}
+
+.btn-fe-submit.is-ready {
+  background: #1d5b42;
+  color: #ffffff;
+  border-color: #1d5b42;
+  box-shadow: 0 6px 16px -4px rgba(29, 91, 66, 0.35);
+}
+
+.btn-fe-submit.is-ready:hover {
+  background: #164834;
+  border-color: #164834;
+  color: #ffffff;
+}
+
 /* ==================== Helpers ==================== */
 .flex { display: flex; }
 .items-center { align-items: center; }
