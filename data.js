@@ -3,7 +3,7 @@
    Tuân thủ đầy đủ BR01 – BR15 (Quy trình Điểm danh AS-IS & TO-BE)
    ========================================================================== */
 
-var STORAGE_KEY = "skillup_attendance_db_v11";
+var STORAGE_KEY = "skillup_attendance_db_v12";
 var DAY_MS = 86400000;
 var HOUR_MS = 3600000;
 
@@ -73,8 +73,8 @@ function createInitialDB() {
   var users = [
     { id: "GVT001", email: "trang.lm@skillup.edu.vn", pass: "Abc12345", role: "gvt", name: "Lê Minh Trang", phone: "0912345678", dob: "1992-04-12", address: "Cơ sở Chùa Bộc, Đống Đa, Hà Nội", status: "active", courses: [] },
     { id: "GVU001", email: "nam.dp@skillup.edu.vn", pass: "Abc12345", role: "gvu", name: "Đặng Phương Nam", phone: "0912668899", dob: "1996-08-21", address: "Cơ sở Chùa Bộc, Đống Đa, Hà Nội", status: "active", courses: [] },
-    { id: "GV001", email: "lan.nh@skillup.edu.vn", pass: "Abc12345", role: "gv", name: "ThS. Nguyễn Hoàng Lan", phone: "0983112233", dob: "1991-11-05", address: "Cầu Giấy, Hà Nội", status: "active", maxCourse: "Khóa 4: Tiền nâng cao", courses: ["Khóa 1: Foundation", "Khóa 2: Nền tảng", "Khóa 3: Trung cấp", "Khóa 4: Tiền nâng cao"] },
-    { id: "TG001", email: "huy.pg@skillup.edu.vn", pass: "Abc12345", role: "tg", name: "Phạm Gia Huy", phone: "0974556677", dob: "2001-03-19", address: "Thanh Xuân, Hà Nội", status: "active", courses: ["Khóa 4: Tiền nâng cao", "Khóa 1: Foundation"] },
+    { id: "GV001", email: "lan.nh@skillup.edu.vn", pass: "Abc12345", role: "gv", name: "ThS. Nguyễn Hoàng Lan", phone: "0983112233", dob: "1991-11-05", address: "Cầu Giấy, Hà Nội", status: "active", maxCourse: "Khóa 5: Nâng cao", courses: ["Khóa 1: Foundation", "Khóa 2: Nền tảng", "Khóa 3: Trung cấp", "Khóa 4: Tiền nâng cao", "Khóa 5: Nâng cao"] },
+    { id: "TG001", email: "huy.pg@skillup.edu.vn", pass: "Abc12345", role: "tg", name: "Phạm Gia Huy", phone: "0974556677", dob: "2001-03-19", address: "Thanh Xuân, Hà Nội", status: "active", maxCourse: "Khóa 4: Tiền nâng cao", courses: ["Khóa 1: Foundation", "Khóa 2: Nền tảng", "Khóa 3: Trung cấp", "Khóa 4: Tiền nâng cao"] },
     { id: "HV001", email: "an.nm@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Nguyễn Minh An", phone: "0365112244", dob: "2008-05-14", address: "Số 42 Chùa Bộc, Đống Đa, Hà Nội", parentName: "", parentEmail: "", status: "active", courses: [] },
     { id: "HV002", email: "chau.tb@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Trần Bảo Châu", phone: "0389223355", dob: "2012-09-20", address: "Số 18 Thái Hà, Đống Đa, Hà Nội", parentName: "Trần Quốc Tuấn", parentEmail: "tuan.tq@gmail.com", status: "active", courses: [] },
     { id: "HV003", email: "dung.ld@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Lê Đức Dũng", phone: "0357334466", dob: "2007-11-02", address: "Ba Đình, Hà Nội", parentName: "", parentEmail: "", status: "active", courses: [] },

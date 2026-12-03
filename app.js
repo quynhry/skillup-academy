@@ -4132,6 +4132,37 @@ function usrCanDeleteTarget(actor, target) {
   return false;
 }
 
+function usrResolveMaxCourse(u) {
+  if (!u) return { maxName: "", maxIdx: -1 };
+  if (u.maxCourse) {
+    var i = SKILLUP_COURSES.indexOf(u.maxCourse);
+    if (i !== -1) return { maxName: u.maxCourse, maxIdx: i };
+  }
+  var best = -1;
+  (u.courses || []).forEach(function (cn) {
+    var idx = SKILLUP_COURSES.indexOf(cn);
+    if (idx > best) best = idx;
+  });
+  return best !== -1 ? { maxName: SKILLUP_COURSES[best], maxIdx: best } : { maxName: "", maxIdx: -1 };
+}
+
+function usrRenderCourseCell(x) {
+  var info = usrResolveMaxCourse(x);
+  if (info.maxIdx === -1) return '<span class="text-muted">—</span>';
+  var total = SKILLUP_COURSES.length;
+  var sub = info.maxIdx === 0
+    ? ""
+    : info.maxIdx >= total - 1
+      ? ('Tất cả ' + total + ' khóa (Khóa 1 → ' + total + ')')
+      : ('Dạy từ Khóa 1 → Khóa ' + (info.maxIdx + 1));
+  return (
+    '<div>' +
+      '<span class="chip ' + (info.maxIdx >= total - 1 ? "chip-ok" : "chip-muted") + '">' + esc(info.maxName) + '</span>' +
+      (sub ? '<div class="text-muted" style="font-size:11px;margin-top:3px;">' + esc(sub) + '</div>' : '') +
+    '</div>'
+  );
+}
+
 function usrExpandCoursesUpTo(maxCourseName) {
   var idx = SKILLUP_COURSES.indexOf(maxCourseName);
   if (idx === -1) return maxCourseName ? [maxCourseName] : [];
@@ -4473,9 +4504,7 @@ function renderUserListView(u) {
             filtered.map(function (x) {
               var isInactive = x.status === "inactive";
               var canDel = usrCanDeleteTarget(u, x);
-              var coursesCell = (x.courses && x.courses.length)
-                ? '<div class="course-tags-cell">' + x.courses.map(function (cn) { return '<span class="chip chip-muted">' + esc(cn) + '</span>'; }).join("") + '</div>'
-                : '<span class="text-muted">—</span>';
+              var coursesCell = usrRenderCourseCell(x);
               return (
                 '<tr class="' + (isInactive ? "row-dropped" : "") + '" style="cursor:pointer;" onclick="usrOpenDetailModal(\'' + esc(x.id) + '\')">' +
                   '<td><span class="kn-code-id">' + esc(x.id) + '</span></td>' +
@@ -4653,7 +4682,7 @@ function renderUserCreateForm(u) {
           '<div class="kn-kv-list">' +
             '<div class="kn-kv-row"><span>Mã TK dự kiến</span><b>' + esc(previewId) + '</b></div>' +
             '<div class="kn-kv-row"><span>Vai trò gán quyền</span><b>' + esc(roleTitle) + '</b></div>' +
-            (isStaff ? '<div class="kn-kv-row"><span>Khóa phụ trách</span><b>' + ((d.courses && d.courses.length) ? esc(d.courses.join(", ")) : "Chưa chọn") + '</b></div>' : '') +
+            (isStaff ? '<div class="kn-kv-row"><span>Khóa cao nhất</span><b>' + (d.maxCourse ? esc(d.maxCourse) : "Chưa chọn") + '</b></div>' + (d.maxCourse ? '<div class="kn-kv-row"><span>Phạm vi giảng dạy</span><b>' + (SKILLUP_COURSES.indexOf(d.maxCourse) >= SKILLUP_COURSES.length - 1 ? ('Tất cả ' + SKILLUP_COURSES.length + ' khóa (Khóa 1 → ' + SKILLUP_COURSES.length + ')') : ('Khóa 1 → Khóa ' + (SKILLUP_COURSES.indexOf(d.maxCourse) + 1))) + '</b></div>' : '') : '') +
             '<div class="kn-kv-row"><span>Trạng thái ban đầu</span><b>Đang hoạt động</b></div>' +
             '<div class="kn-kv-row"><span>Thông báo tài khoản</span><b>Gửi tự động qua Email</b></div>' +
           '</div>' +
