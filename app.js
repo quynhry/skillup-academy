@@ -4261,6 +4261,77 @@ function usrOpenDetailModal(userId) {
   render();
 }
 
+function usrOpenEditModal(userId) {
+  var actor = currentUser();
+  var target = getUser(userId);
+  if (!actor || !target) return;
+  var isStaff = isStaffRole(target.role);
+  var maxInfo = usrResolveMaxCourse(target);
+  UI.modal =
+    '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+      '<div class="modal-box" style="max-width:540px;">' +
+        '<div class="modal-head">' +
+          '<div><h3>Chỉnh sửa thông tin người dùng</h3><div class="text-muted">' + esc(target.id) + ' · ' + esc(ROLE_LABELS[target.role] || target.role) + '</div></div>' +
+          '<button type="button" class="icon-btn" onclick="closeModal()">' + ic("x") + '</button>' +
+        '</div>' +
+        '<form onsubmit="usrSaveEditModal(event,\'' + esc(target.id) + '\')" novalidate>' +
+          '<div class="kn-form-row-2">' +
+            '<div><label class="field-label" style="margin-top:0;">Họ và tên *</label><input id="uedit-name" class="input" value="' + esc(target.name || "") + '"></div>' +
+            '<div><label class="field-label" style="margin-top:0;">Địa chỉ Email *</label><input id="uedit-email" class="input" type="email" value="' + esc(target.email || "") + '"></div>' +
+          '</div>' +
+          '<div class="kn-form-row-2 mt-12">' +
+            '<div><label class="field-label" style="margin-top:0;">Số điện thoại *</label><input id="uedit-phone" class="input" value="' + esc(target.phone || "") + '"></div>' +
+            '<div><label class="field-label" style="margin-top:0;">Địa chỉ thường trú</label><input id="uedit-address" class="input" value="' + esc(target.address || "") + '"></div>' +
+          '</div>' +
+          (isStaff
+            ? '<label class="field-label">Khóa học phụ trách cao nhất</label>' +
+              '<select id="uedit-maxcourse" class="input">' +
+                SKILLUP_COURSES.map(function (cn) {
+                  return '<option value="' + esc(cn) + '"' + (maxInfo.maxName === cn ? " selected" : "") + '>' + esc(cn) + '</option>';
+                }).join("") +
+              '</select>'
+            : '') +
+          '<div id="form-msg" class="form-msg"></div>' +
+          '<div class="modal-foot mt-20">' +
+            '<button type="button" class="btn btn-ghost" onclick="closeModal()">Hủy</button>' +
+            '<button type="submit" class="btn btn-primary">' + ic("check", "ic-sm") + ' Lưu thay đổi</button>' +
+          '</div>' +
+        '</form>' +
+      '</div>' +
+    '</div>';
+  render();
+}
+
+function usrSaveEditModal(e, userId) {
+  if (e) e.preventDefault();
+  var target = getUser(userId);
+  if (!target) return;
+  var name = ($("uedit-name").value || "").trim();
+  var email = ($("uedit-email").value || "").trim().toLowerCase();
+  var phone = ($("uedit-phone").value || "").trim();
+  var address = ($("uedit-address").value || "").trim();
+  if (!name || !email || !phone) return setFormMsg("Vui lòng nhập đầy đủ Họ tên, Email và Số điện thoại.", "er");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setFormMsg("Địa chỉ email không đúng định dạng.", "er");
+  var dup = (DB.users || []).find(function (u) {
+    return u.id !== target.id && u.role !== "system" && u.status !== "inactive" && (u.email || "").toLowerCase() === email;
+  });
+  if (dup) return setFormMsg("Email này đã tồn tại trên một tài khoản đang hoạt động khác.", "er");
+
+  target.name = name;
+  target.email = email;
+  target.phone = phone;
+  target.address = address;
+  if (isStaffRole(target.role) && $("uedit-maxcourse")) {
+    var mc = $("uedit-maxcourse").value;
+    target.maxCourse = mc;
+    target.courses = usrExpandCoursesUpTo(mc);
+  }
+  saveDB(DB);
+  UI.modal = null;
+  render();
+  toast("Đã cập nhật thông tin người dùng " + target.name + " (" + target.id + ").");
+}
+
 function usrConfirmDeleteModal(userId) {
   var actor = currentUser();
   var target = getUser(userId);
@@ -4514,8 +4585,15 @@ function renderUserListView(u) {
                   '<td>' + coursesCell + '</td>' +
                   '<td>' + (isInactive ? '<span class="chip chip-muted">Ngừng hoạt động</span>' : '<span class="chip chip-dot chip-ok">Đang hoạt động</span>') + '</td>' +
                   '<td style="text-align:right;white-space:nowrap;">' +
-                    '<button type="button" class="btn btn-soft btn-xs" onclick="event.stopPropagation();usrOpenDetailModal(\'' + esc(x.id) + '\')">Xem</button>' +
-                    (canDel ? ' <button type="button" class="btn btn-danger-soft btn-xs" onclick="event.stopPropagation();usrConfirmDeleteModal(\'' + esc(x.id) + '\')" title="Xóa người dùng">Xóa</button>' : '') +
+                    '<div class="tbl-icon-actions">' +
+                      '<button type="button" class="tbl-icon-btn" onclick="event.stopPropagation();usrOpenDetailModal(\'' + esc(x.id) + '\')" title="Xem chi tiết" aria-label="Xem chi tiết">' + ic("eye") + '</button>' +
+                      (u.role === "gvt" || (u.role === "gvu" && x.role === "hv")
+                        ? '<button type="button" class="tbl-icon-btn" onclick="event.stopPropagation();usrOpenEditModal(\'' + esc(x.id) + '\')" title="Chỉnh sửa" aria-label="Chỉnh sửa">' + ic("edit") + '</button>'
+                        : '') +
+                      (canDel
+                        ? '<button type="button" class="tbl-icon-btn danger" onclick="event.stopPropagation();usrConfirmDeleteModal(\'' + esc(x.id) + '\')" title="Xóa người dùng" aria-label="Xóa người dùng">' + ic("trash") + '</button>'
+                        : '') +
+                    '</div>' +
                   '</td>' +
                 '</tr>'
               );
