@@ -3884,8 +3884,117 @@ table.data-table tbody tr.row-dropped { opacity: 0.62; }
   margin-bottom: 2px;
 }
 
+/* ==================== Account Profile Edit Module ==================== */
+.prof-grid {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.prof-summary-card {
+  text-align: center;
+}
+
+.prof-avatar-lg {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  margin: 4px auto 12px;
+  background: #e3f2e8;
+  border: 2px solid #bedfce;
+  color: #18513c;
+  font-size: 22px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+
+.prof-name {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.prof-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.prof-info-item {
+  padding: 10px 12px;
+  border-radius: 11px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+}
+
+.prof-info-item span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-bottom: 3px;
+}
+
+.prof-info-item b {
+  font-size: 13.5px;
+  color: var(--text);
+  word-break: break-word;
+}
+
+.prof-parent-box {
+  padding: 14px;
+  border-radius: 13px;
+  background: #fdf6ee;
+  border: 1px solid #f2d8bc;
+}
+
+.prof-parent-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #9e4b16;
+}
+
+.prof-readonly-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.prof-ro-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.prof-ro-row span {
+  color: var(--text-muted);
+}
+
+.prof-log-changes {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+}
+
+.btn-link:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  text-decoration: none;
+}
+
 @media (max-width: 960px) {
-  .hw-ebook-grid, .hw-chooser-grid, .hw-stepper, .hw-crit-grid, .form-row-2, .crs-detail-meta {
+  .hw-ebook-grid, .hw-chooser-grid, .hw-stepper, .hw-crit-grid, .form-row-2, .crs-detail-meta, .prof-grid, .prof-info-grid {
     grid-template-columns: 1fr;
   }
   .crs-card-head {

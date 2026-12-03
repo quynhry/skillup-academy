@@ -119,6 +119,7 @@ var UI = {
   },
   hw: null,
   courses: null,
+  prof: null,
   modal: null,
   drawer: null,
   adjDraft: null
@@ -427,8 +428,10 @@ function addUpcomingSessionForClass(classId, silent) {
 function loginAs(u) {
   fpStopTimer();
   if (typeof hwStopTimer === "function") hwStopTimer();
+  if (typeof profStopTimer === "function") profStopTimer();
   UI.hw = typeof hwDefaultState === "function" ? hwDefaultState() : null;
   UI.courses = typeof crsDefaultState === "function" ? crsDefaultState() : null;
+  UI.prof = typeof profDefaultState === "function" ? profDefaultState() : null;
   UI.userId = u.id;
   UI.view = "app";
   UI.nav = u.mustChangePass
@@ -1290,6 +1293,9 @@ function navigateTo(key) {
     UI.hw = typeof hwDefaultState === "function" ? hwDefaultState() : null;
   } else if (key === "courses") {
     UI.courses = typeof crsDefaultState === "function" ? crsDefaultState() : null;
+  } else if (key === "profile") {
+    if (typeof profStopTimer === "function") profStopTimer();
+    UI.prof = typeof profDefaultState === "function" ? profDefaultState() : null;
   }
   render();
 }
@@ -4992,13 +4998,15 @@ function renderAppView() {
     ielts: "Chứng chỉ IELTS",
     retake: u.role === "hv" ? "Đăng ký học lại" : "Xét học lại miễn phí",
     reports: u.role === "coo" ? "Báo cáo toàn trung tâm" : "Báo cáo cơ sở",
-    profile: "Thông tin cá nhân",
+    profile: "Thông tin tài khoản",
     password: "Đổi mật khẩu"
   };
   var topTitle = titleMap[UI.nav] || "Điểm danh";
   var subCrumb = "";
   if (UI.nav === "users") {
     if (UI.userMgmt.mode === "create") subCrumb = "Thêm người dùng";
+  } else if (UI.nav === "profile") {
+    if (UI.prof && UI.prof.mode === "edit") subCrumb = "Chỉnh sửa";
   } else if (UI.nav === "courses") {
     if (UI.courses && UI.courses.mode === "create") subCrumb = "Thêm khóa học";
     else if (UI.courses && UI.courses.mode === "edit") subCrumb = "Sửa khóa học";
@@ -5024,7 +5032,7 @@ function renderAppView() {
   if (UI.nav === "password") {
     mainContent = renderChangePasswordView();
   } else if (UI.nav === "profile") {
-    mainContent = renderProfileView();
+    mainContent = typeof renderAccountProfileHub === "function" ? renderAccountProfileHub() : renderProfileView();
   } else if (UI.nav === "users" && usrCanManageUsers(u)) {
     mainContent = renderUserManagementHub(u);
   } else if (UI.nav === "complaints") {
@@ -5069,7 +5077,7 @@ function renderAppView() {
         '<div class="side-space-pill">' + spaceLabel + '</div>' +
         '<div class="side-nav-scroll">' + sideMenuHtml + '</div>' +
         '<div class="side-footer">' +
-          '<button class="nav-item ' + (UI.nav === "profile" ? "active" : "") + '" title="Thông tin cá nhân" onclick="navigateTo(\'profile\')"><span class="nav-item-left">' + ic("user") + '<span class="nav-label-txt">Thông tin cá nhân</span></span></button>' +
+          '<button class="nav-item ' + (UI.nav === "profile" ? "active" : "") + '" title="Thông tin tài khoản" onclick="navigateTo(\'profile\')"><span class="nav-item-left">' + ic("user") + '<span class="nav-label-txt">Thông tin tài khoản</span></span></button>' +
           '<button class="nav-item ' + (UI.nav === "password" ? "active" : "") + '" title="Đổi mật khẩu" onclick="navigateTo(\'password\')"><span class="nav-item-left">' + ic("key") + '<span class="nav-label-txt">Đổi mật khẩu</span></span></button>' +
           '<button class="nav-item" title="Đăng xuất" onclick="doLogout()"><span class="nav-item-left">' + ic("logout") + '<span class="nav-label-txt">Đăng xuất</span></span></button>' +
         '</div>' +
@@ -5138,6 +5146,9 @@ function applyInitialStateParam() {
         return;
       }
       if (sc.indexOf("crs_") === 0 && typeof crsApplyScreenParam === "function" && crsApplyScreenParam(sc)) {
+        return;
+      }
+      if (sc.indexOf("acc_") === 0 && typeof profApplyScreenParam === "function" && profApplyScreenParam(sc)) {
         return;
       }
       if (sc === "staff_classes") {
