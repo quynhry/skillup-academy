@@ -1702,8 +1702,6 @@ function renderForgotView() {
       '<div class="auth-kicker">CẤP MẬT KHẨU TẠM THÀNH CÔNG</div>' +
       '<h2>Đã gửi mật khẩu tạm</h2>' +
       '<p class="sub">Hệ thống đã gửi mật khẩu tạm thời đến email <b>' + esc(fpUser ? maskEmail(fpUser.email) : maskEmail(fp.email)) + '</b> của tài khoản <b>' + esc(fp.userId) + '</b>.</p>' +
-      '<div class="alert alert-ok mb-16">' + ic("info") + '<div>Sau khi đăng nhập bằng mật khẩu tạm, hệ thống sẽ tự động chuyển bạn sang màn hình <b>Đổi mật khẩu</b> để thiết lập mật khẩu mới.</div></div>' +
-      '<button type="button" class="btn btn-soft btn-block mb-12" onclick="openFpEmailModal(\'E07\')">' + ic("mail", "ic-sm") + ' Xem email nhận mật khẩu tạm</button>' +
       '<button type="button" class="btn btn-primary btn-lg btn-block" onclick="fpGoToLoginWithTemp()">Đăng nhập ngay ' + ic("arrowRight", "ic-sm") + '</button>';
   }
 
