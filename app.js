@@ -4132,8 +4132,22 @@ function usrCanDeleteTarget(actor, target) {
   return false;
 }
 
-function usrNextIdForRole(roleKey, staffSubRole) {
-  var prefix = roleKey === "gvt" ? "GVT" : roleKey === "gvu" ? "GVU" : roleKey === "hv" ? "HV" : (staffSubRole === "tg" ? "TG" : "GV");
+function usrExpandCoursesUpTo(maxCourseName) {
+  var idx = SKILLUP_COURSES.indexOf(maxCourseName);
+  if (idx === -1) return maxCourseName ? [maxCourseName] : [];
+  return SKILLUP_COURSES.slice(0, idx + 1);
+}
+
+function usrSelectMaxCourse(courseName) {
+  usrSyncDraft();
+  UI.userMgmt.draft.maxCourse = courseName;
+  UI.userMgmt.draft.courses = usrExpandCoursesUpTo(courseName);
+  clearFieldError("usr-courses");
+  render();
+}
+
+function usrNextIdForRole(roleKey) {
+  var prefix = roleKey === "gvt" ? "GVT" : roleKey === "gvu" ? "GVU" : roleKey === "hv" ? "HV" : "GV";
   var maxN = 0;
   (DB.users || []).forEach(function (x) {
     if (x.id && x.id.indexOf(prefix) === 0) {
@@ -4158,6 +4172,7 @@ function usrOpenCreate(presetRole) {
     name: "",
     email: "",
     phone: "",
+    maxCourse: "",
     courses: []
   };
   render();
@@ -4330,8 +4345,8 @@ function usrSubmitCreate(e) {
   }
 
   if (d.role === "staff") {
-    if (!d.courses || !d.courses.length) {
-      setFieldError("usr-courses", "Vui lòng chọn ít nhất một khóa học phụ trách");
+    if (!d.maxCourse && (!d.courses || !d.courses.length)) {
+      setFieldError("usr-courses", "Vui lòng chọn khóa học phụ trách cao nhất");
       hasErr = true;
     } else {
       clearFieldError("usr-courses");
@@ -4343,17 +4358,20 @@ function usrSubmitCreate(e) {
     return;
   }
 
-  var actualRole = d.role === "staff" ? (d.staffSubRole || "gv") : d.role;
-  var newId = usrNextIdForRole(d.role, d.staffSubRole);
+  var actualRole = d.role === "staff" ? "gv" : d.role;
+  var newId = usrNextIdForRole(d.role);
+  var expandedCourses = d.role === "staff" ? (d.maxCourse ? usrExpandCoursesUpTo(d.maxCourse) : d.courses.slice()) : [];
   var newUser = {
     id: newId,
     name: name,
     email: email,
     phone: phone,
-    pass: "Abc12345",
+    pass: typeof genTempPassword === "function" ? genTempPassword() : "Sk84@9Km",
+    mustChangePass: true,
     role: actualRole,
     status: "active",
-    courses: d.role === "staff" ? d.courses.slice() : []
+    maxCourse: d.role === "staff" ? (d.maxCourse || expandedCourses[expandedCourses.length - 1] || "") : "",
+    courses: expandedCourses
   };
 
   DB.users.unshift(newUser);
@@ -4365,7 +4383,7 @@ function usrSubmitCreate(e) {
       ? "Giáo vụ"
       : d.role === "hv"
         ? "Học viên"
-        : ("Nhân sự lớp (" + (actualRole === "tg" ? "Trợ giảng" : "Giảng viên") + ")");
+        : "Nhân sự lớp";
 
   UI.userMgmt.mode = "list";
   UI.modal =
@@ -4473,7 +4491,7 @@ function renderUserCreateForm(u) {
   var isGvt = u.role === "gvt";
   if (!isGvt && d.role !== "hv") d.role = "hv";
   var isStaff = d.role === "staff";
-  var previewId = usrNextIdForRole(d.role, d.staffSubRole);
+  var previewId = usrNextIdForRole(d.role);
 
   var roleTitle = d.role === "gvt"
     ? "Giáo vụ trưởng"
@@ -4481,7 +4499,7 @@ function renderUserCreateForm(u) {
       ? "Giáo vụ"
       : d.role === "hv"
         ? "Học viên"
-        : ("Nhân sự lớp (" + (d.staffSubRole === "tg" ? "Trợ giảng" : "Giảng viên") + ")");
+        : "Nhân sự lớp";
 
   var permItems = d.role === "gvt"
     ? [
@@ -4529,7 +4547,7 @@ function renderUserCreateForm(u) {
           '<span class="kn-type-check">' + ic("check", "ic-sm") + '</span>' +
           '<div class="kn-type-icon">' + ic("book") + '</div>' +
           '<div class="kn-type-title">Nhân sự lớp</div>' +
-          '<div class="kn-type-desc">Giảng viên / Trợ giảng phụ trách khóa học, điểm danh, BTVN, kiểm tra.</div>' +
+          '<div class="kn-type-desc">Giáo viên phụ trách khóa học theo cấp độ, điểm danh, BTVN, kiểm tra.</div>' +
         '</button>'
       : '') +
     '<button type="button" class="kn-type-card ' + (d.role === "hv" ? "active" : "") + '" onclick="usrSelectRole(\'hv\')">' +
@@ -4566,40 +4584,34 @@ function renderUserCreateForm(u) {
             '<div id="usr-phone-err" class="field-error"></div>' +
           '</div>' +
         '</div>' +
-        '<div class="' + (isStaff ? "kn-form-row-2" : "") + '">' +
-          '<div>' +
-            '<label class="field-label" for="usr-email">Email <span style="color:var(--danger)">*</span></label>' +
-            '<input id="usr-email" class="input" type="email" placeholder="VD: anh.ntm@skillup.edu.vn" value="' + esc(d.email) + '" oninput="clearFieldError(\'usr-email\')">' +
-            '<div id="usr-email-err" class="field-error"></div>' +
-          '</div>' +
-          (isStaff
-            ? '<div>' +
-                '<label class="field-label" for="usr-subrole">Vị trí nhân sự lớp</label>' +
-                '<select id="usr-subrole" class="input" onchange="UI.userMgmt.draft.staffSubRole=this.value;render()">' +
-                  '<option value="gv"' + (d.staffSubRole === "gv" ? " selected" : "") + '>Giảng viên</option>' +
-                  '<option value="tg"' + (d.staffSubRole === "tg" ? " selected" : "") + '>Trợ giảng</option>' +
-                '</select>' +
-              '</div>'
-            : '') +
+        '<div>' +
+          '<label class="field-label" for="usr-email">Email <span style="color:var(--danger)">*</span></label>' +
+          '<input id="usr-email" class="input" type="email" placeholder="VD: anh.ntm@skillup.edu.vn" value="' + esc(d.email) + '" oninput="clearFieldError(\'usr-email\')">' +
+          '<div id="usr-email-err" class="field-error"></div>' +
         '</div>' +
 
         (isStaff
           ? '<div class="kn-section-step">' +
               '<span class="kn-step-num">3</span>' +
-              '<span class="kn-step-title">Khóa học phụ trách <span style="color:var(--danger)">*</span></span>' +
+              '<span class="kn-step-title">Khóa học phụ trách cao nhất <span style="color:var(--danger)">*</span></span>' +
             '</div>' +
-            '<div class="text-muted" style="margin-bottom:8px;">Chọn một hoặc nhiều khóa học phụ trách (mỗi khóa học có thể bao gồm nhiều lớp học khác nhau):</div>' +
+            '<div class="text-muted" style="margin-bottom:8px;">Chọn cấp khóa học cao nhất mà nhân sự lớp có thể giảng dạy (hệ thống tự động cấp quyền dạy cho khóa đã chọn và toàn bộ các khóa cấp thấp hơn):</div>' +
             '<div id="usr-courses" class="course-pick-grid">' +
-              SKILLUP_COURSES.map(function (cname) {
-                var selected = (d.courses || []).indexOf(cname) !== -1;
+              SKILLUP_COURSES.map(function (cname, idx) {
+                var maxIdx = d.maxCourse ? SKILLUP_COURSES.indexOf(d.maxCourse) : -1;
+                var isMax = d.maxCourse === cname;
+                var isIncluded = maxIdx !== -1 && idx <= maxIdx;
                 return (
-                  '<button type="button" class="course-pick-btn ' + (selected ? "selected" : "") + '" onclick="usrToggleCourse(\'' + esc(cname) + '\')">' +
-                    '<span>' + esc(cname) + '</span>' +
+                  '<button type="button" class="course-pick-btn ' + (isIncluded ? "selected" : "") + '" onclick="usrSelectMaxCourse(\'' + esc(cname) + '\')">' +
+                    '<span>' + esc(cname) + (isMax ? ' <b style="font-size:11px;">(Cao nhất)</b>' : isIncluded ? ' <span style="font-size:11px;opacity:0.8;">(Tự động)</span>' : '') + '</span>' +
                     '<span class="course-pick-box">' + ic("check", "ic-sm") + '</span>' +
                   '</button>'
                 );
               }).join("") +
             '</div>' +
+            (d.maxCourse
+              ? '<div class="alert alert-ok mt-12">' + ic("check") + '<div><b>Phạm vi giảng dạy tự động:</b> ' + esc(usrExpandCoursesUpTo(d.maxCourse).join(" · ")) + '</div></div>'
+              : '') +
             '<div id="usr-courses-err" class="field-error"></div>'
           : '') +
 
@@ -4635,8 +4647,14 @@ function renderUserCreateForm(u) {
 }
 
 function clsGetEligibleStaff(courseName) {
+  var targetIdx = SKILLUP_COURSES.indexOf(courseName);
   return (DB.users || []).filter(function (u) {
-    return isStaffRole(u.role) && u.status !== "inactive" && u.courses && u.courses.indexOf(courseName) !== -1;
+    if (!isStaffRole(u.role) || u.status === "inactive") return false;
+    if (u.maxCourse) {
+      var mIdx = SKILLUP_COURSES.indexOf(u.maxCourse);
+      if (mIdx !== -1 && targetIdx !== -1) return mIdx >= targetIdx;
+    }
+    return u.courses && u.courses.indexOf(courseName) !== -1;
   });
 }
 
@@ -5498,14 +5516,14 @@ function applyInitialStateParam() {
       } else if (sc === "usr_add_gv") {
         loginAs(getUser("GVT001"));
         usrOpenCreate("staff");
-        UI.userMgmt.draft.courses = ["Khóa 4: Tiền nâng cao", "Khóa 5: Nâng cao"];
-        render();
+        usrSelectMaxCourse("Khóa 4: Tiền nâng cao");
       } else if (sc === "usr_add_gv_err") {
         loginAs(getUser("GVT001"));
         usrOpenCreate("staff");
         UI.userMgmt.draft.name = "Trần Minh Khoa";
         UI.userMgmt.draft.email = "khoa.tm@invalid";
         UI.userMgmt.draft.phone = "0987654321";
+        UI.userMgmt.draft.maxCourse = "";
         UI.userMgmt.draft.courses = [];
         render();
         usrSubmitCreate();
@@ -5515,7 +5533,8 @@ function applyInitialStateParam() {
         UI.userMgmt.draft.name = "Trần Minh Khoa";
         UI.userMgmt.draft.email = "khoa.tm@skillup.edu.vn";
         UI.userMgmt.draft.phone = "0987654321";
-        UI.userMgmt.draft.courses = ["Khóa 4: Tiền nâng cao", "Khóa 5: Nâng cao"];
+        UI.userMgmt.draft.maxCourse = "Khóa 4: Tiền nâng cao";
+        UI.userMgmt.draft.courses = usrExpandCoursesUpTo("Khóa 4: Tiền nâng cao");
         render();
         usrSubmitCreate();
       } else if (sc === "cls_create") {
