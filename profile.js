@@ -652,7 +652,11 @@ function profRenderEditMode(u, p, under16, age) {
                 '<div class="prof-ro-row"><span>Email phụ huynh</span><b>' + esc(u.parentEmail || "—") + '</b></div>'
               : '') +
           '</div>' +
-          '<div class="alert alert-ok mt-16">' + ic("info") + '<div>Nếu cần thay đổi ngày sinh hoặc email phụ huynh, vui lòng liên hệ bộ phận Giáo vụ để được hỗ trợ xác minh hồ sơ.</div></div>' +
+          '<div class="alert alert-ok mt-16">' + ic("info") + '<div>' +
+            (under16
+              ? 'Nếu cần thay đổi ngày sinh hoặc email phụ huynh, vui lòng liên hệ bộ phận Giáo vụ để được hỗ trợ xác minh hồ sơ.'
+              : 'Nếu cần thay đổi ngày sinh hoặc thông tin định danh, vui lòng liên hệ bộ phận Giáo vụ để được hỗ trợ xác minh hồ sơ.') +
+          '</div></div>' +
         '</div>' +
       '</div>' +
     '</form>'
