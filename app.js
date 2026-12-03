@@ -1690,8 +1690,7 @@ function renderForgotView() {
         '<label class="field-label" for="fp-otp">Mã xác thực</label>' +
         '<input id="fp-otp" class="input" maxlength="6" inputmode="numeric" autocomplete="off" style="font-family:var(--font-mono);letter-spacing:6px;font-weight:700;text-align:center;" placeholder="• • • • • •" value="' + esc(fp.otpInput || "") + '" oninput="clearFieldError(\'fp-otp\')">' +
         '<div id="fp-otp-err" class="field-error"></div>' +
-        '<div class="fp-inline-actions">' +
-          '<button type="button" class="btn-link" onclick="openFpEmailModal(\'E03\')">' + ic("mail", "ic-sm") + ' Xem email mã xác thực</button>' +
+        '<div class="fp-inline-actions" style="justify-content:flex-end;">' +
           '<button type="button" class="btn-link" onclick="fpResendFromExpired()">Gửi lại mã mới</button>' +
         '</div>' +
         '<div id="form-msg" class="form-msg"></div>' +
