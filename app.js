@@ -3891,7 +3891,7 @@ function renderChangePasswordFormInner(forced) {
       '<div class="pw-wrap"><input id="cp-cp" class="input" type="password" placeholder="Nhập lại mật khẩu mới" value="' + esc(d.cp) + '" oninput="cpUpdateFeState()"><button type="button" class="pw-toggle" onclick="togglePw(\'cp-cp\',this)" title="Hiển thị mật khẩu" aria-label="Hiển thị mật khẩu">' + ic("eyeOff") + '</button></div>' +
       '<div id="cp-cp-err" class="field-error"></div>' +
       '<div id="form-msg" class="form-msg"></div>' +
-      '<button id="cp-submit-btn" type="submit" class="btn btn-lg btn-block mt-20 btn-fe-submit ' + (ready ? "is-ready" : "") + '">Cập nhật mật khẩu ' + ic("arrowRight", "ic-sm") + '</button>' +
+      '<button id="cp-submit-btn" type="submit" class="btn btn-primary btn-lg btn-block mt-20">Cập nhật mật khẩu ' + ic("arrowRight", "ic-sm") + '</button>' +
     '</form>'
   );
 }
