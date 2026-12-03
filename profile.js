@@ -231,8 +231,7 @@ function profRenderOtpModal(u) {
           '<label class="field-label" for="prof-otp" style="margin-top:0;">Mã xác nhận (6 chữ số)</label>' +
           '<input id="prof-otp" class="input ' + (p.otpError ? "is-error" : "") + '" maxlength="6" inputmode="numeric" style="font-family:var(--font-mono);letter-spacing:6px;font-weight:700;text-align:center;" placeholder="• • • • • •" value="' + esc(p.otpInput || "") + '" oninput="UI.prof.otpInput=this.value;UI.prof.otpError=\'\';clearFieldError(\'prof-otp\')">' +
           '<div id="prof-otp-err" class="field-error ' + (p.otpError ? "show" : "") + '">' + (p.otpError ? (ic("alert", "ic-sm") + '<span>' + esc(p.otpError) + '</span>') : '') + '</div>' +
-          '<div class="flex justify-between items-center mt-12">' +
-            '<span class="text-muted" style="font-size:12px;">Chưa nhận được mã?</span>' +
+          '<div class="flex justify-end items-center mt-12">' +
             '<button id="prof-resend-btn" type="button" class="btn-link" ' + (p.resendWaitSec > 0 ? "disabled" : "") + ' onclick="profSendParentOtp(true)">' + (p.resendWaitSec > 0 ? ("Gửi lại mã (" + p.resendWaitSec + "s)") : "Gửi lại mã") + '</button>' +
           '</div>' +
           '<div class="modal-foot mt-20">' +
