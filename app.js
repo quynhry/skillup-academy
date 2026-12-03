@@ -4530,31 +4530,23 @@ function renderUserCreateForm(u) {
           ];
 
   var roleCardsHtml =
-    (isGvt
-      ? '<button type="button" class="kn-type-card ' + (d.role === "gvt" ? "active" : "") + '" onclick="usrSelectRole(\'gvt\')">' +
-          '<span class="kn-type-check">' + ic("check", "ic-sm") + '</span>' +
-          '<div class="kn-type-icon">' + ic("shield") + '</div>' +
-          '<div class="kn-type-title">Giáo vụ trưởng</div>' +
-          '<div class="kn-type-desc">Quản trị toàn bộ người dùng, lớp học, khiếu nại và cam kết.</div>' +
-        '</button>' +
-        '<button type="button" class="kn-type-card ' + (d.role === "gvu" ? "active" : "") + '" onclick="usrSelectRole(\'gvu\')">' +
-          '<span class="kn-type-check">' + ic("check", "ic-sm") + '</span>' +
-          '<div class="kn-type-icon">' + ic("users") + '</div>' +
-          '<div class="kn-type-title">Giáo vụ</div>' +
-          '<div class="kn-type-desc">Quản lý học viên, lớp học, học bù và khiếu nại.</div>' +
-        '</button>' +
-        '<button type="button" class="kn-type-card ' + (isStaff ? "active" : "") + '" onclick="usrSelectRole(\'staff\')">' +
-          '<span class="kn-type-check">' + ic("check", "ic-sm") + '</span>' +
-          '<div class="kn-type-icon">' + ic("book") + '</div>' +
-          '<div class="kn-type-title">Nhân sự lớp</div>' +
-          '<div class="kn-type-desc">Giáo viên phụ trách khóa học theo cấp độ, điểm danh, BTVN, kiểm tra.</div>' +
-        '</button>'
-      : '') +
-    '<button type="button" class="kn-type-card ' + (d.role === "hv" ? "active" : "") + '" onclick="usrSelectRole(\'hv\')">' +
+    '<button type="button" class="kn-type-card ' + (d.role === "gvt" ? "active" : "") + '" onclick="usrSelectRole(\'gvt\')">' +
       '<span class="kn-type-check">' + ic("check", "ic-sm") + '</span>' +
-      '<div class="kn-type-icon">' + ic("award") + '</div>' +
-      '<div class="kn-type-title">Học viên</div>' +
-      '<div class="kn-type-desc">Tra cứu lịch học, điểm danh, BTVN, điểm thi, khiếu nại và cam kết.</div>' +
+      '<div class="kn-type-icon">' + ic("shield") + '</div>' +
+      '<div class="kn-type-title">Giáo vụ trưởng</div>' +
+      '<div class="kn-type-desc">Quản trị toàn bộ người dùng, lớp học, khiếu nại và cam kết.</div>' +
+    '</button>' +
+    '<button type="button" class="kn-type-card ' + (d.role === "gvu" ? "active" : "") + '" onclick="usrSelectRole(\'gvu\')">' +
+      '<span class="kn-type-check">' + ic("check", "ic-sm") + '</span>' +
+      '<div class="kn-type-icon">' + ic("users") + '</div>' +
+      '<div class="kn-type-title">Giáo vụ</div>' +
+      '<div class="kn-type-desc">Quản lý học viên, lớp học, học bù và khiếu nại.</div>' +
+    '</button>' +
+    '<button type="button" class="kn-type-card ' + (isStaff ? "active" : "") + '" onclick="usrSelectRole(\'staff\')">' +
+      '<span class="kn-type-check">' + ic("check", "ic-sm") + '</span>' +
+      '<div class="kn-type-icon">' + ic("book") + '</div>' +
+      '<div class="kn-type-title">Nhân sự lớp</div>' +
+      '<div class="kn-type-desc">Giáo viên phụ trách khóa học theo cấp độ, điểm danh, BTVN, kiểm tra.</div>' +
     '</button>';
 
   return (
