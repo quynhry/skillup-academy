@@ -62,6 +62,7 @@ var UI = {
     otpExpiresAt: 0,
     otpExpired: false,
     otpInput: "",
+    resendWaitSec: 0,
     tempPass: ""
   },
   fpTimerId: null,
@@ -767,10 +768,24 @@ function fpStartTimer() {
       fpStopTimer();
       return;
     }
+    if (UI.fp.resendWaitSec > 0) {
+      UI.fp.resendWaitSec -= 1;
+      var rBtn = $("fp-resend-btn");
+      if (rBtn) {
+        if (UI.fp.resendWaitSec > 0) {
+          rBtn.disabled = true;
+          rBtn.textContent = "Gửi lại mã (" + UI.fp.resendWaitSec + "s)";
+        } else {
+          rBtn.disabled = false;
+          rBtn.textContent = "Gửi lại mã";
+        }
+      }
+    }
     var rem = UI.fp.otpExpiresAt - Date.now();
     if (rem <= 0) {
       UI.fp.otpExpired = true;
       UI.fp.otp = "";
+      UI.fp.resendWaitSec = 0;
       fpStopTimer();
       render();
       return;
@@ -805,6 +820,7 @@ function openForgotPassword(prefillUserId) {
     otpExpiresAt: 0,
     otpExpired: false,
     otpInput: "",
+    resendWaitSec: 0,
     tempPass: ""
   };
   UI.view = "forgot";
@@ -921,6 +937,7 @@ function fpSubmitInfo(e) {
     UI.fp.otpExpiresAt = Date.now() + 5 * 60 * 1000;
     UI.fp.otpExpired = false;
     UI.fp.otpInput = "";
+    UI.fp.resendWaitSec = 60;
     UI.fp.step = "otp";
     DB.fpFails[u.id] = 0;
     saveDB(DB);
@@ -1861,7 +1878,7 @@ function renderForgotView() {
         '<input id="fp-otp" class="input" maxlength="6" inputmode="numeric" autocomplete="off" style="font-family:var(--font-mono);letter-spacing:6px;font-weight:700;text-align:center;" placeholder="• • • • • •" value="' + esc(fp.otpInput || "") + '" oninput="clearFieldError(\'fp-otp\')">' +
         '<div id="fp-otp-err" class="field-error"></div>' +
         '<div class="fp-inline-actions" style="justify-content:flex-end;">' +
-          '<button type="button" class="btn-link" onclick="fpResendFromExpired()">Gửi lại mã mới</button>' +
+          '<button id="fp-resend-btn" type="button" class="btn-link" ' + (!isExp && fp.resendWaitSec > 0 ? "disabled" : "") + ' onclick="fpResendFromExpired()">' + (!isExp && fp.resendWaitSec > 0 ? ("Gửi lại mã (" + fp.resendWaitSec + "s)") : "Gửi lại mã") + '</button>' +
         '</div>' +
         '<div id="form-msg" class="form-msg"></div>' +
         '<button type="submit" class="btn btn-primary btn-lg btn-block mt-20">Xác nhận ' + ic("arrowRight", "ic-sm") + '</button>' +
@@ -5395,7 +5412,7 @@ function applyInitialStateParam() {
         UI.view = "forgot";
         openFpPopup("Tài khoản bị tạm khóa 15 phút", "Bạn đã nhập sai thông tin 5 lần liên tiếp. Tài khoản đã bị tạm khóa trong 15 phút. Sau 15 phút, vui lòng quay lại thực hiện chức năng Quên mật khẩu.", "er", '<button type="button" class="btn btn-primary" onclick="fpBackToLogin()">Về trang đăng nhập</button>');
       } else if (sc === "fp_otp") {
-        UI.fp = { step: "otp", userId: "HV001", email: "an.nm@student.skillup.edu.vn", captcha: "", requireCaptcha: false, captchaCode: "", fails: 0, otp: "684219", otpExpiresAt: Date.now() + 285000, otpExpired: false, otpInput: "", tempPass: "" };
+        UI.fp = { step: "otp", userId: "HV001", email: "an.nm@student.skillup.edu.vn", captcha: "", requireCaptcha: false, captchaCode: "", fails: 0, otp: "684219", otpExpiresAt: Date.now() + 285000, otpExpired: false, otpInput: "", resendWaitSec: 60, tempPass: "" };
         UI.view = "forgot";
         UI.modal = null;
         fpStartTimer();
