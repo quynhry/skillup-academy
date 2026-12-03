@@ -45,6 +45,7 @@ var UI = {
   userId: null,
   rememberedId: getInitialRememberedId(),
   loginDraft: { id: "", pw: "", remember: false, captcha: "" },
+  logoutNotice: false,
   requireCaptcha: false,
   captchaCode: genCaptchaCode(),
   nav: "attendance", // "overview" | "attendance" | "complaints" | "audit" | "password"
@@ -625,6 +626,7 @@ function doLogin(e) {
   DB.fails[u.id] = 0;
   if (DB.lockedUntil) delete DB.lockedUntil[u.id];
   UI.requireCaptcha = false;
+  UI.logoutNotice = false;
   UI.loginDraft = { id: "", pw: "", remember: false, captcha: "" };
   saveDB(DB);
   loginAs(u);
@@ -642,10 +644,47 @@ function useOtherAccount() {
   render();
 }
 
-function doLogout() {
+function openLogoutConfirmModal() {
+  var u = currentUser();
+  if (!u) return doLogout();
+  UI.modal =
+    '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+      '<div class="popup-alert-box">' +
+        '<button type="button" class="popup-close-x" onclick="closeModal()" aria-label="Đóng">' + ic("x") + '</button>' +
+        '<div class="popup-icon-circle warn">' + ic("logout", "ic-lg") + '</div>' +
+        '<h3>Xác nhận đăng xuất</h3>' +
+        '<p>Bạn có chắc chắn muốn đăng xuất khỏi tài khoản <b>' + esc(u.name) + ' (' + esc(u.id) + ')</b>? Phiên làm việc hiện tại sẽ kết thúc.</p>' +
+        '<div class="popup-alert-actions">' +
+          '<button type="button" class="btn btn-ghost" style="min-width:110px;" onclick="closeModal()">Hủy</button>' +
+          '<button type="button" class="btn btn-primary" style="min-width:130px;" onclick="confirmLogout()">' + ic("logout", "ic-sm") + ' Đăng xuất</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  render();
+}
+
+function confirmLogout() {
+  if (typeof fpStopTimer === "function") fpStopTimer();
+  if (typeof hwStopTimer === "function") hwStopTimer();
+  if (typeof profStopTimer === "function") profStopTimer();
   UI.userId = null;
   UI.view = "login";
-  UI.loginDraft = { id: "", pw: "", remember: false };
+  UI.loginDraft = { id: "", pw: "", remember: false, captcha: "" };
+  UI.logoutNotice = true;
+  UI.modal = null;
+  UI.drawer = null;
+  render();
+  toast("Bạn đã đăng xuất khỏi hệ thống thành công.");
+}
+
+function doLogout() {
+  if (typeof fpStopTimer === "function") fpStopTimer();
+  if (typeof hwStopTimer === "function") hwStopTimer();
+  if (typeof profStopTimer === "function") profStopTimer();
+  UI.userId = null;
+  UI.view = "login";
+  UI.loginDraft = { id: "", pw: "", remember: false, captcha: "" };
+  UI.logoutNotice = false;
   UI.modal = null;
   UI.drawer = null;
   render();
@@ -1752,9 +1791,13 @@ function renderCaptchaField() {
 
 function renderLoginView() {
   var savedUser = UI.rememberedId ? getUser(UI.rememberedId) : null;
+  var logoutBanner = UI.logoutNotice
+    ? '<div class="alert alert-ok mb-16">' + ic("check") + '<div>Bạn đã đăng xuất khỏi hệ thống thành công. Vui lòng đăng nhập lại để tiếp tục.</div></div>'
+    : '';
 
   if (savedUser) {
     return renderChalkboardWrapper(
+      logoutBanner +
       '<div class="auth-saved-hello">' +
         '<div class="auth-saved-avatar">' + esc(initials(savedUser.name)) + '</div>' +
         '<div class="auth-saved-greet">Xin chào,</div>' +
@@ -1781,6 +1824,7 @@ function renderLoginView() {
   }
 
   return renderChalkboardWrapper(
+    logoutBanner +
     '<div class="auth-kicker">CHÀO MỪNG BẠN TRỞ LẠI</div>' +
     '<h2>Đăng nhập</h2>' +
     '<p class="sub">Nhập thông tin tài khoản để tiếp tục.</p>' +
@@ -5096,7 +5140,7 @@ function renderAppView() {
         '<div class="side-footer">' +
           '<button class="nav-item ' + (UI.nav === "profile" ? "active" : "") + '" title="Thông tin tài khoản" onclick="navigateTo(\'profile\')"><span class="nav-item-left">' + ic("user") + '<span class="nav-label-txt">Thông tin tài khoản</span></span></button>' +
           '<button class="nav-item ' + (UI.nav === "password" ? "active" : "") + '" title="Đổi mật khẩu" onclick="navigateTo(\'password\')"><span class="nav-item-left">' + ic("key") + '<span class="nav-label-txt">Đổi mật khẩu</span></span></button>' +
-          '<button class="nav-item" title="Đăng xuất" onclick="doLogout()"><span class="nav-item-left">' + ic("logout") + '<span class="nav-label-txt">Đăng xuất</span></span></button>' +
+          '<button class="nav-item" title="Đăng xuất" onclick="openLogoutConfirmModal()"><span class="nav-item-left">' + ic("logout") + '<span class="nav-label-txt">Đăng xuất</span></span></button>' +
         '</div>' +
       '</aside>' +
       '<div class="main-area">' +
@@ -5166,6 +5210,16 @@ function applyInitialStateParam() {
         return;
       }
       if (sc.indexOf("acc_") === 0 && typeof profApplyScreenParam === "function" && profApplyScreenParam(sc)) {
+        return;
+      }
+      if (sc === "logout_confirm") {
+        loginAs(getUser("HV001"));
+        openLogoutConfirmModal();
+        return;
+      }
+      if (sc === "logout_done") {
+        UI.rememberedId = null;
+        confirmLogout();
         return;
       }
       if (sc === "staff_classes") {
