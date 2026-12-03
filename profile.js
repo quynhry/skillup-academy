@@ -517,6 +517,37 @@ function profOpenEmailE09Modal(info) {
   render();
 }
 
+function profOpenEmailE09ParentModal(info) {
+  var rows = (info.changes || []).map(function (c) {
+    return '<li><b>' + esc(c.field) + ':</b> ' + esc(c.oldVal) + ' → <b>' + esc(c.newVal) + '</b></li>';
+  }).join("");
+  UI.modal =
+    '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+      '<div class="modal-box">' +
+        '<div class="modal-head">' +
+          '<div><h3>Email thông báo đã chỉnh sửa gửi phụ huynh (E09)</h3><div class="text-muted">Hộp thư đến của ' + esc(info.parentEmail) + '</div></div>' +
+          '<button type="button" class="icon-btn" onclick="closeModal()">' + ic("x") + '</button>' +
+        '</div>' +
+        '<div class="fp-email-card">' +
+          '<div class="fp-email-card-head"><b>SkillUp Academy</b><span class="fp-email-tag">Biểu mẫu E09 · Phụ huynh</span></div>' +
+          '<div class="fp-email-meta">' +
+            '<div><span>Từ:</span> <b>no-reply@skillup.edu.vn</b></div>' +
+            '<div><span>Đến:</span> <b>' + esc(info.parentName || "Phụ huynh") + ' &lt;' + esc(info.parentEmail) + '&gt;</b></div>' +
+            '<div><span>Tiêu đề:</span> <b>[SkillUp Academy] Thông báo học viên ' + esc(info.user.name) + ' đã cập nhật thông tin tài khoản</b></div>' +
+          '</div>' +
+          '<div class="fp-email-body">' +
+            '<p style="margin:0 0 8px;">Kính gửi Quý phụ huynh <b>' + esc(info.parentName || "") + '</b>,</p>' +
+            '<p style="margin:0 0 8px;">Học viên <b>' + esc(info.user.name) + ' (' + esc(info.user.id) + ')</b> vừa hoàn tất cập nhật thông tin tài khoản vào lúc <b>' + esc(formatDateTime(info.at)) + '</b> sau khi được Quý phụ huynh xác nhận bằng mã:</p>' +
+            '<ul style="margin:0 0 10px 18px;padding:0;line-height:1.65;">' + rows + '</ul>' +
+            '<p style="margin:0;font-size:12px;color:#546a60;">Nếu Quý phụ huynh phát hiện thay đổi bất thường, vui lòng liên hệ ngay bộ phận Giáo vụ SkillUp Academy để được hỗ trợ kịp thời.</p>' +
+          '</div>' +
+        '</div>' +
+        '<div class="modal-foot"><button type="button" class="btn btn-primary" onclick="closeModal()">Đóng</button></div>' +
+      '</div>' +
+    '</div>';
+  render();
+}
+
 /* ==================== Main Profile Hub Renderer (Replaces renderProfileView) ==================== */
 function renderAccountProfileHub() {
   var u = currentUser();
@@ -778,6 +809,22 @@ function profApplyScreenParam(sc) {
       emailChanged: true,
       parentEmail: uM.parentEmail,
       parentConfirmed: true,
+      changes: [
+        { field: "Email", oldVal: "chau.tb@student.skillup.edu.vn", newVal: "baochau.tran@gmail.com" },
+        { field: "Số điện thoại", oldVal: "0389223355", newVal: "0389667788" }
+      ],
+      at: Date.now()
+    });
+    return true;
+  }
+  if (sc === "acc_email_e09_parent") {
+    var uMp = getUser("HV002");
+    loginAs(uMp);
+    navigateTo("profile");
+    profOpenEmailE09ParentModal({
+      user: { id: uMp.id, name: uMp.name },
+      parentName: uMp.parentName,
+      parentEmail: uMp.parentEmail,
       changes: [
         { field: "Email", oldVal: "chau.tb@student.skillup.edu.vn", newVal: "baochau.tran@gmail.com" },
         { field: "Số điện thoại", oldVal: "0389223355", newVal: "0389667788" }
