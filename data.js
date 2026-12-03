@@ -3,7 +3,7 @@
    Tuân thủ đầy đủ BR01 – BR15 (Quy trình Điểm danh AS-IS & TO-BE)
    ========================================================================== */
 
-var STORAGE_KEY = "skillup_attendance_db_v9";
+var STORAGE_KEY = "skillup_attendance_db_v10";
 var DAY_MS = 86400000;
 var HOUR_MS = 3600000;
 
@@ -964,8 +964,90 @@ function createInitialDB() {
     }
   ];
 
+  var courses = [
+    {
+      id: "CRS-001",
+      name: "Khóa 1: Foundation",
+      level: "Foundation (0 – 4.0 IELTS)",
+      levelKey: "Foundation",
+      totalSessions: 20,
+      version: 1,
+      description: "Xây dựng nền tảng ngữ pháp cốt lõi, phát âm chuẩn IPA và từ vựng giao tiếp học thuật cơ bản.",
+      updatedAt: now - 30 * DAY_MS,
+      updatedBy: "GVT001",
+      materials: [
+        { id: "MAT-101", name: "Giáo trình Foundation Grammar & Vocab.pdf", type: "PDF", size: "4.2 MB" },
+        { id: "MAT-102", name: "Bộ bài tập Phát âm IPA cơ bản.pdf", type: "PDF", size: "1.8 MB" },
+        { id: "MAT-103", name: "Audio Listening Foundation Unit 1-10.zip", type: "Audio", size: "28.5 MB" }
+      ]
+    },
+    {
+      id: "CRS-002",
+      name: "Khóa 2: Nền tảng",
+      level: "Nền tảng (4.0 – 5.0 IELTS)",
+      levelKey: "Nền tảng",
+      totalSessions: 24,
+      version: 1,
+      description: "Làm quen cấu trúc đề thi IELTS 4 kỹ năng, kỹ thuật đọc hiểu cơ bản và viết đoạn văn học thuật.",
+      updatedAt: now - 25 * DAY_MS,
+      updatedBy: "GVT001",
+      materials: [
+        { id: "MAT-201", name: "Slide bài giảng Pre-IELTS 4 Kỹ năng.pptx", type: "Slide", size: "6.4 MB" },
+        { id: "MAT-202", name: "Workbook Reading & Listening Nền tảng.pdf", type: "PDF", size: "3.9 MB" }
+      ]
+    },
+    {
+      id: "CRS-003",
+      name: "Khóa 3: Trung cấp",
+      level: "Trung cấp (5.0 – 6.0 IELTS)",
+      levelKey: "Trung cấp",
+      totalSessions: 28,
+      version: 2,
+      description: "Phát triển chiến thuật làm bài Reading/Listening tốc độ, cấu trúc Writing Task 1 & 2 và Speaking Part 1-2.",
+      updatedAt: now - 14 * DAY_MS,
+      updatedBy: "GVT001",
+      materials: [
+        { id: "MAT-301", name: "Tài liệu chiến thuật Reading Skimming & Scanning.pdf", type: "PDF", size: "5.1 MB" },
+        { id: "MAT-302", name: "Sổ tay cấu trúc Writing Task 1 Charts.pdf", type: "PDF", size: "2.7 MB" },
+        { id: "MAT-303", name: "Bộ đề Speaking Cue Card Quý 4.docx", type: "DOCX", size: "1.2 MB" }
+      ]
+    },
+    {
+      id: "CRS-004",
+      name: "Khóa 4: Tiền nâng cao",
+      level: "Tiền nâng cao (6.0 – 6.5+ IELTS)",
+      levelKey: "Tiền nâng cao",
+      totalSessions: 32,
+      version: 2,
+      description: "Luyện chuyên sâu đề thi IELTS Intensive, tối ưu hóa 4 tiêu chí chấm điểm Writing & Speaking mục tiêu 6.5+.",
+      updatedAt: now - 7 * DAY_MS,
+      updatedBy: "GVT001",
+      materials: [
+        { id: "MAT-401", name: "Cambridge IELTS 18 Practice Pack.pdf", type: "PDF", size: "9.8 MB" },
+        { id: "MAT-402", name: "Writing Task 2 Band 7.0+ Essay Bank.pdf", type: "PDF", size: "3.4 MB" },
+        { id: "MAT-403", name: "Audio Listening Intensive Section 3 & 4.mp3", type: "Audio", size: "19.2 MB" }
+      ]
+    },
+    {
+      id: "CRS-005",
+      name: "Khóa 5: Nâng cao",
+      level: "Nâng cao (7.0 – 7.5+ IELTS)",
+      levelKey: "Nâng cao",
+      totalSessions: 36,
+      version: 1,
+      description: "Chinh phục band 7.0 – 7.5+ với tư duy phản biện học thuật, từ vựng C1-C2 và luyện thi thử chuẩn phòng thi.",
+      updatedAt: now - 3 * DAY_MS,
+      updatedBy: "GVT001",
+      materials: [
+        { id: "MAT-501", name: "Academic Collocations & C1-C2 Lexicon.pdf", type: "PDF", size: "4.6 MB" },
+        { id: "MAT-502", name: "Bộ đề Mock Test Speaking Part 3 Chuyên sâu.pdf", type: "PDF", size: "2.3 MB" }
+      ]
+    }
+  ];
+
   return {
     users: users,
+    courses: courses,
     classes: classes,
     sessions: sessions,
     exams: exams,
@@ -980,7 +1062,8 @@ function createInitialDB() {
     fpDailyAccess: { date: new Date().toISOString().slice(0, 10), count: 0 },
     nextComplaintSeq: 7,
     nextHwSeq: 7,
-    nextSubSeq: 9
+    nextSubSeq: 9,
+    nextCourseSeq: 6
   };
 }
 

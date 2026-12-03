@@ -1,0 +1,726 @@
+/* ==========================================================================
+   SkillUp Academy – Module Quản lý Khóa học
+   4 nghiệp vụ: Thêm · Tìm kiếm & Lọc · Chỉnh sửa (áp dụng lớp mới) · Xóa
+   ========================================================================== */
+
+var CRS_LEVEL_OPTIONS = [
+  { key: "Foundation", label: "Foundation (0 – 4.0 IELTS)" },
+  { key: "Nền tảng", label: "Nền tảng (4.0 – 5.0 IELTS)" },
+  { key: "Trung cấp", label: "Trung cấp (5.0 – 6.0 IELTS)" },
+  { key: "Tiền nâng cao", label: "Tiền nâng cao (6.0 – 6.5+ IELTS)" },
+  { key: "Nâng cao", label: "Nâng cao (7.0 – 7.5+ IELTS)" }
+];
+
+var CRS_MATERIAL_TYPES = ["PDF", "Slide", "DOCX", "Audio", "Video"];
+
+var CRS_LIBRARY_MATERIALS = [
+  { name: "Giáo trình IELTS Academic Reading & Listening.pdf", type: "PDF", size: "5.4 MB" },
+  { name: "Slide Ngữ pháp Trọng tâm & Paraphrasing.pptx", type: "Slide", size: "4.1 MB" },
+  { name: "Bộ đề Writing Task 1 & 2 Mẫu Band 7.0+.docx", type: "DOCX", size: "1.9 MB" },
+  { name: "Audio Luyện nghe Part 1-4 Chuẩn Phòng Thi.mp3", type: "Audio", size: "22.6 MB" }
+];
+
+function crsDefaultState() {
+  return {
+    mode: "list", // "list" | "create" | "edit"
+    search: "",
+    filterLevel: "all",
+    filterSessions: "all", // "all" | "le20" | "21_30" | "gt30"
+    editingId: null,
+    draft: null
+  };
+}
+
+function crsEnsureState() {
+  if (!UI.courses) UI.courses = crsDefaultState();
+  DB.courses = DB.courses || [];
+  if (!DB.nextCourseSeq) DB.nextCourseSeq = DB.courses.length + 1;
+  return UI.courses;
+}
+
+function crsCanManage(u) {
+  return !!u && u.role === "gvt";
+}
+
+function crsGet(id) {
+  return (DB.courses || []).find(function (c) { return c.id === id; }) || null;
+}
+
+function crsLevelLabelByKey(key) {
+  var found = CRS_LEVEL_OPTIONS.find(function (o) { return o.key === key; });
+  return found ? found.label : key;
+}
+
+function crsSyncGlobalCourseNames() {
+  if (typeof SKILLUP_COURSES !== "undefined" && Array.isArray(SKILLUP_COURSES)) {
+    SKILLUP_COURSES.length = 0;
+    (DB.courses || []).forEach(function (c) {
+      if (c.name && SKILLUP_COURSES.indexOf(c.name) === -1) SKILLUP_COURSES.push(c.name);
+    });
+  }
+}
+
+function crsCountClasses(courseName) {
+  var all = (DB.classes || []).filter(function (cl) { return cl.level === courseName; });
+  var active = all.filter(function (cl) { return !cl.ended; });
+  return { total: all.length, active: active.length, list: all };
+}
+
+/* ==================== Search & Filter Actions ==================== */
+function crsSetSearch(val) {
+  crsEnsureState().search = val;
+  render();
+}
+
+function crsSetLevelFilter(val) {
+  crsEnsureState().filterLevel = val;
+  render();
+}
+
+function crsSetSessionsFilter(val) {
+  crsEnsureState().filterSessions = val;
+  render();
+}
+
+function crsResetFilters() {
+  var st = crsEnsureState();
+  st.search = "";
+  st.filterLevel = "all";
+  st.filterSessions = "all";
+  render();
+}
+
+function crsBackToList() {
+  var st = crsEnsureState();
+  st.mode = "list";
+  st.editingId = null;
+  st.draft = null;
+  UI.modal = null;
+  render();
+}
+
+/* ==================== Create & Edit Actions ==================== */
+function crsOpenCreate() {
+  var u = currentUser();
+  if (!crsCanManage(u)) {
+    return toast("Chỉ Giáo vụ trưởng mới có quyền thêm khóa học mới.", "warn");
+  }
+  var st = crsEnsureState();
+  st.mode = "create";
+  st.editingId = null;
+  st.draft = {
+    name: "",
+    levelKey: "",
+    totalSessions: "",
+    description: "",
+    materials: [],
+    newMatName: "",
+    newMatType: "PDF",
+    errors: [],
+    fieldErrors: {}
+  };
+  render();
+}
+
+function crsOpenEdit(courseId) {
+  var u = currentUser();
+  if (!crsCanManage(u)) {
+    return toast("Chỉ Giáo vụ trưởng mới có quyền chỉnh sửa khóa học.", "warn");
+  }
+  var c = crsGet(courseId);
+  if (!c) return;
+  var st = crsEnsureState();
+  st.mode = "edit";
+  st.editingId = c.id;
+  st.draft = {
+    name: c.name,
+    levelKey: c.levelKey || "Foundation",
+    totalSessions: String(c.totalSessions),
+    description: c.description || "",
+    materials: JSON.parse(JSON.stringify(c.materials || [])),
+    newMatName: "",
+    newMatType: "PDF",
+    errors: [],
+    fieldErrors: {}
+  };
+  render();
+}
+
+function crsDraftSet(field, val) {
+  var d = crsEnsureState().draft;
+  if (!d) return;
+  d[field] = val;
+  d.errors = [];
+  if (d.fieldErrors) delete d.fieldErrors[field];
+}
+
+function crsDraftUploadMaterial(inputEl) {
+  var d = crsEnsureState().draft;
+  if (!d) return;
+  if (inputEl && inputEl.files && inputEl.files[0]) {
+    var f = inputEl.files[0];
+    var ext = (f.name.split(".").pop() || "PDF").toUpperCase();
+    var mType = ext === "PPTX" || ext === "PPT" ? "Slide" : ext === "MP3" || ext === "WAV" ? "Audio" : ext === "MP4" ? "Video" : ext === "DOCX" || ext === "DOC" ? "DOCX" : "PDF";
+    var sizeMb = f.size ? ((f.size / (1024 * 1024)).toFixed(1) + " MB") : "2.4 MB";
+    d.materials.push({
+      id: "MAT-" + Date.now() + "-" + Math.floor(Math.random() * 99),
+      name: f.name,
+      type: mType,
+      size: sizeMb
+    });
+    d.errors = [];
+    render();
+  }
+}
+
+function crsDraftAddQuickMaterial(libIdx) {
+  var d = crsEnsureState().draft;
+  var lib = CRS_LIBRARY_MATERIALS[libIdx];
+  if (!d || !lib) return;
+  if (d.materials.some(function (m) { return m.name.toLowerCase() === lib.name.toLowerCase(); })) {
+    return toast("Tài liệu này đã có trong danh sách của khóa học.", "warn");
+  }
+  d.materials.push({
+    id: "MAT-" + Date.now() + "-" + libIdx,
+    name: lib.name,
+    type: lib.type,
+    size: lib.size
+  });
+  d.errors = [];
+  render();
+}
+
+function crsDraftAddCustomMaterial() {
+  var d = crsEnsureState().draft;
+  if (!d) return;
+  var name = String(d.newMatName || "").trim();
+  if (!name) {
+    toast("Vui lòng nhập tên tài liệu trước khi thêm.", "warn");
+    return;
+  }
+  d.materials.push({
+    id: "MAT-" + Date.now(),
+    name: name,
+    type: d.newMatType || "PDF",
+    size: "2.1 MB"
+  });
+  d.newMatName = "";
+  d.errors = [];
+  render();
+}
+
+function crsDraftUpdateMaterial(idx, field, val) {
+  var d = crsEnsureState().draft;
+  if (!d || !d.materials[idx]) return;
+  d.materials[idx][field] = val;
+}
+
+function crsDraftRemoveMaterial(idx) {
+  var d = crsEnsureState().draft;
+  if (!d) return;
+  d.materials.splice(idx, 1);
+  render();
+}
+
+function crsSaveCourse(e) {
+  if (e) e.preventDefault();
+  var st = crsEnsureState();
+  var d = st.draft;
+  var u = currentUser();
+  if (!d) return;
+
+  var errs = [];
+  var fErrs = {};
+
+  if (!crsCanManage(u)) {
+    errs.push("Bạn không có quyền tạo hoặc chỉnh sửa khóa học trên hệ thống.");
+  }
+
+  var name = String(d.name || "").trim();
+  var levelKey = String(d.levelKey || "").trim();
+  var totalSessions = parseInt(d.totalSessions, 10);
+
+  if (!name) {
+    errs.push("Vui lòng nhập tên khóa học.");
+    fErrs.name = "Trường này là bắt buộc";
+  } else {
+    var dup = (DB.courses || []).find(function (c) {
+      return c.name.toLowerCase() === name.toLowerCase() && c.id !== st.editingId;
+    });
+    if (dup) {
+      errs.push("Tên khóa học \"" + name + "\" đã tồn tại trên hệ thống.");
+      fErrs.name = "Tên khóa học đã tồn tại";
+    }
+  }
+
+  if (!levelKey) {
+    errs.push("Vui lòng chọn trình độ (Level) cho khóa học.");
+    fErrs.levelKey = "Trường này là bắt buộc";
+  }
+
+  if (isNaN(totalSessions) || totalSessions <= 0 || totalSessions > 120) {
+    errs.push("Tổng số buổi học của level phải là số nguyên dương (từ 1 đến 120 buổi).");
+    fErrs.totalSessions = "Nhập số buổi hợp lệ (1 – 120)";
+  }
+
+  (d.materials || []).forEach(function (m, idx) {
+    if (!String(m.name || "").trim()) {
+      errs.push("Tài liệu dòng " + (idx + 1) + " chưa có tên.");
+    }
+  });
+
+  if (errs.length) {
+    d.errors = errs;
+    d.fieldErrors = fErrs;
+    render();
+    return;
+  }
+
+  var cleanMats = (d.materials || []).map(function (m, i) {
+    return {
+      id: m.id || ("MAT-" + Date.now() + "-" + i),
+      name: String(m.name).trim(),
+      type: m.type || "PDF",
+      size: m.size || "2.0 MB"
+    };
+  });
+
+  if (st.mode === "edit" && st.editingId) {
+    var existing = crsGet(st.editingId);
+    if (!existing) return;
+    existing.name = name;
+    existing.levelKey = levelKey;
+    existing.level = crsLevelLabelByKey(levelKey);
+    existing.totalSessions = totalSessions;
+    existing.description = String(d.description || "").trim();
+    existing.materials = cleanMats;
+    existing.version = (existing.version || 1) + 1;
+    existing.updatedAt = Date.now();
+    existing.updatedBy = u.id;
+    // Lưu ý: KHÔNG ghi đè cấu hình của các lớp học đã mở trước đó!
+    crsSyncGlobalCourseNames();
+    saveDB(DB);
+    st.mode = "list";
+    st.editingId = null;
+    st.draft = null;
+    render();
+    toast("Đã cập nhật khóa học \"" + existing.name + "\" (phiên bản v" + existing.version + "). Thay đổi sẽ áp dụng cho các lớp mở mới.");
+  } else {
+    var newId = "CRS-" + String(DB.nextCourseSeq++).padStart(3, "0");
+    var newCourse = {
+      id: newId,
+      name: name,
+      levelKey: levelKey,
+      level: crsLevelLabelByKey(levelKey),
+      totalSessions: totalSessions,
+      version: 1,
+      description: String(d.description || "").trim(),
+      updatedAt: Date.now(),
+      updatedBy: u.id,
+      materials: cleanMats
+    };
+    DB.courses.push(newCourse);
+    crsSyncGlobalCourseNames();
+    saveDB(DB);
+    st.mode = "list";
+    st.draft = null;
+    render();
+    toast("Đã thêm mới khóa học \"" + newCourse.name + "\" cùng " + cleanMats.length + " tài liệu thành công!");
+  }
+}
+
+/* ==================== Detail & Delete Modals ==================== */
+function crsOpenDetailModal(courseId) {
+  var c = crsGet(courseId);
+  if (!c) return;
+  var clsInfo = crsCountClasses(c.name);
+  var updater = c.updatedBy ? getUser(c.updatedBy) : null;
+
+  var matHtml = (c.materials && c.materials.length)
+    ? c.materials.map(function (m) {
+        return (
+          '<div class="crs-mat-row">' +
+            '<div class="flex items-center gap-8"><span class="chip chip-ok">' + esc(m.type) + '</span><b>' + esc(m.name) + '</b></div>' +
+            '<span class="text-muted">' + esc(m.size) + '</span>' +
+          '</div>'
+        );
+      }).join("")
+    : '<div class="text-muted">Khóa học chưa đính kèm tài liệu nào.</div>';
+
+  UI.modal =
+    '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+      '<div class="modal-box wide">' +
+        '<div class="modal-head">' +
+          '<div><h3>' + esc(c.name) + '</h3><div class="text-muted">' + esc(c.id) + ' · ' + esc(c.level) + ' · Phiên bản v' + (c.version || 1) + '</div></div>' +
+          '<button type="button" class="icon-btn" onclick="closeModal()">' + ic("x") + '</button>' +
+        '</div>' +
+        '<div class="crs-detail-meta">' +
+          '<div><span>Trình độ (Level)</span><b>' + esc(c.level) + '</b></div>' +
+          '<div><span>Tổng số buổi học</span><b>' + c.totalSessions + ' buổi</b></div>' +
+          '<div><span>Lớp đang diễn ra</span><b>' + clsInfo.active + ' lớp</b></div>' +
+          '<div><span>Cập nhật gần nhất</span><b>' + esc(formatDateTime(c.updatedAt)) + (updater ? (' · ' + esc(updater.name)) : '') + '</b></div>' +
+        '</div>' +
+        (c.description ? '<p class="text-muted mt-12">' + esc(c.description) + '</p>' : '') +
+        '<div class="mt-16">' +
+          '<div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">Danh sách tài liệu khóa học (' + (c.materials || []).length + ')</div>' +
+          '<div class="crs-mat-list">' + matHtml + '</div>' +
+        '</div>' +
+        '<div class="modal-foot">' +
+          (crsCanManage(currentUser()) ? '<button type="button" class="btn btn-soft" onclick="closeModal();crsOpenEdit(\'' + c.id + '\')">' + ic("edit", "ic-sm") + ' Sửa khóa học</button>' : '') +
+          '<button type="button" class="btn btn-primary" onclick="closeModal()">Đóng</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  render();
+}
+
+function crsConfirmDeleteModal(courseId) {
+  var u = currentUser();
+  if (!crsCanManage(u)) {
+    return toast("Chỉ Giáo vụ trưởng mới có quyền xóa khóa học.", "warn");
+  }
+  var c = crsGet(courseId);
+  if (!c) return;
+  var clsInfo = crsCountClasses(c.name);
+
+  if (clsInfo.active > 0) {
+    UI.modal =
+      '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+        '<div class="popup-alert-box">' +
+          '<button type="button" class="popup-close-x" onclick="closeModal()" aria-label="Đóng">' + ic("x") + '</button>' +
+          '<div class="popup-icon-circle warn">' + ic("alert", "ic-lg") + '</div>' +
+          '<h3>Không thể xóa khóa học</h3>' +
+          '<p>Khóa học <b>' + esc(c.name) + '</b> hiện đang có <b>' + clsInfo.active + ' lớp học đang diễn ra</b>. Vui lòng kết thúc hoặc chuyển các lớp học đang hoạt động trước khi xóa khóa học này.</p>' +
+          '<div class="popup-alert-actions">' +
+            '<button type="button" class="btn btn-primary" style="min-width:140px;" onclick="closeModal()">Đã hiểu</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    render();
+    return;
+  }
+
+  UI.modal =
+    '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+      '<div class="popup-alert-box">' +
+        '<button type="button" class="popup-close-x" onclick="closeModal()" aria-label="Đóng">' + ic("x") + '</button>' +
+        '<div class="popup-icon-circle">' + ic("trash", "ic-lg") + '</div>' +
+        '<h3>Xác nhận xóa khóa học?</h3>' +
+        '<p>Bạn có chắc chắn muốn xóa khóa học <b>' + esc(c.name) + '</b> (' + esc(c.level) + ' · ' + c.totalSessions + ' buổi · ' + (c.materials || []).length + ' tài liệu)? Thao tác này không thể hoàn tác.</p>' +
+        '<div class="popup-alert-actions">' +
+          '<button type="button" class="btn btn-ghost" onclick="closeModal()">Hủy</button>' +
+          '<button type="button" class="btn btn-danger" onclick="crsExecuteDelete(\'' + c.id + '\')">' + ic("trash", "ic-sm") + ' Xóa khóa học</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  render();
+}
+
+function crsExecuteDelete(courseId) {
+  var u = currentUser();
+  if (!crsCanManage(u)) return;
+  var c = crsGet(courseId);
+  if (!c) return;
+  var clsInfo = crsCountClasses(c.name);
+  if (clsInfo.active > 0) return crsConfirmDeleteModal(courseId);
+
+  DB.courses = (DB.courses || []).filter(function (x) { return x.id !== courseId; });
+  crsSyncGlobalCourseNames();
+  saveDB(DB);
+  UI.modal = null;
+  render();
+  toast("Đã xóa khóa học \"" + c.name + "\" thành công.");
+}
+
+/* ==================== Main Views Renderer ==================== */
+function renderCoursesHub(u) {
+  var st = crsEnsureState();
+  if ((st.mode === "create" || st.mode === "edit") && crsCanManage(u)) {
+    return crsRenderFormView(u);
+  }
+  return crsRenderListView(u);
+}
+
+function crsRenderListView(u) {
+  var st = crsEnsureState();
+  var canEdit = crsCanManage(u);
+  var all = DB.courses || [];
+
+  var kw = String(st.search || "").trim().toLowerCase();
+  var filtered = all.filter(function (c) {
+    if (st.filterLevel !== "all" && c.levelKey !== st.filterLevel) return false;
+    if (st.filterSessions === "le20" && c.totalSessions > 20) return false;
+    if (st.filterSessions === "21_30" && (c.totalSessions < 21 || c.totalSessions > 30)) return false;
+    if (st.filterSessions === "gt30" && c.totalSessions <= 30) return false;
+    if (kw) {
+      var inName = (c.name || "").toLowerCase().indexOf(kw) !== -1;
+      var inLevel = (c.level || "").toLowerCase().indexOf(kw) !== -1;
+      var inDesc = (c.description || "").toLowerCase().indexOf(kw) !== -1;
+      var inMat = (c.materials || []).some(function (m) {
+        return (m.name || "").toLowerCase().indexOf(kw) !== -1;
+      });
+      if (!inName && !inLevel && !inDesc && !inMat) return false;
+    }
+    return true;
+  });
+
+  var totalMats = all.reduce(function (acc, c) { return acc + (c.materials || []).length; }, 0);
+  var totalActiveClasses = (DB.classes || []).filter(function (cl) { return !cl.ended; }).length;
+  var hasActiveFilter = !!(kw || st.filterLevel !== "all" || st.filterSessions !== "all");
+
+  var cardsHtml = filtered.length
+    ? filtered.map(function (c) {
+        var clsInfo = crsCountClasses(c.name);
+        var mats = c.materials || [];
+        return (
+          '<div class="crs-card">' +
+            '<div class="crs-card-head">' +
+              '<div>' +
+                '<div class="flex items-center gap-8 wrap">' +
+                  '<span class="kn-code-id">' + esc(c.id) + '</span>' +
+                  '<span class="chip chip-ok">' + esc(c.level) + '</span>' +
+                  '<span class="chip chip-neu">' + c.totalSessions + ' buổi học</span>' +
+                  '<span class="chip chip-neu">v' + (c.version || 1) + '</span>' +
+                '</div>' +
+                '<h3 class="crs-card-title">' + esc(c.name) + '</h3>' +
+                (c.description ? '<p class="text-muted" style="margin:4px 0 0;">' + esc(c.description) + '</p>' : '') +
+              '</div>' +
+              '<div class="flex items-center gap-6 shrink-0">' +
+                '<button type="button" class="btn btn-white btn-xs" onclick="crsOpenDetailModal(\'' + c.id + '\')">Xem</button>' +
+                (canEdit ? '<button type="button" class="btn btn-soft btn-xs" onclick="crsOpenEdit(\'' + c.id + '\')">' + ic("edit", "ic-sm") + ' Sửa</button>' : '') +
+                (canEdit ? '<button type="button" class="btn btn-danger-soft btn-xs" onclick="crsConfirmDeleteModal(\'' + c.id + '\')">Xóa</button>' : '') +
+              '</div>' +
+            '</div>' +
+            '<div class="crs-card-materials">' +
+              '<div class="crs-mat-label">' + ic("file", "ic-sm") + ' <span>Tài liệu khóa học (' + mats.length + '):</span></div>' +
+              '<div class="crs-mat-chips">' +
+                (mats.length
+                  ? mats.map(function (m) {
+                      var hi = kw && m.name.toLowerCase().indexOf(kw) !== -1;
+                      return '<span class="crs-mat-chip ' + (hi ? "match" : "") + '" onclick="crsOpenDetailModal(\'' + c.id + '\')"><b>' + esc(m.type) + '</b> ' + esc(m.name) + '</span>';
+                    }).join("")
+                  : '<span class="text-muted">Chưa có tài liệu đính kèm</span>') +
+              '</div>' +
+            '</div>' +
+            '<div class="crs-card-foot">' +
+              '<span class="text-muted">' + ic("book", "ic-sm") + ' ' + clsInfo.active + ' lớp đang mở · ' + clsInfo.total + ' tổng lớp từng triển khai</span>' +
+              '<span class="text-muted">Cập nhật: ' + esc(formatDateShort(c.updatedAt)) + '</span>' +
+            '</div>' +
+          '</div>'
+        );
+      }).join("")
+    : '<div class="empty-state">Không tìm thấy khóa học nào khớp với từ khóa hoặc bộ lọc đã chọn.</div>';
+
+  return (
+    '<div class="kicker">QUẢN TRỊ CHƯƠNG TRÌNH ĐÀO TẠO</div>' +
+    '<div class="page-header">' +
+      '<div><h1>Quản lý khóa học</h1><p>Quản lý danh mục khóa học, trình độ (level), tổng số buổi học và kho tài liệu giảng dạy chuẩn hóa của trung tâm.</p></div>' +
+      (canEdit ? '<button type="button" class="btn btn-primary btn-lg" onclick="crsOpenCreate()">' + ic("plus", "ic-sm") + ' Thêm khóa học</button>' : '') +
+    '</div>' +
+    '<div class="stat-grid">' +
+      '<div class="stat-card"><div class="stat-top"><div class="stat-val">' + String(all.length).padStart(2, "0") + '</div><div class="stat-icon">' + ic("book") + '</div></div><div class="stat-label">Tổng số khóa học</div><div class="stat-sub">Theo lộ trình chuẩn IELTS</div></div>' +
+      '<div class="stat-card ok"><div class="stat-top"><div class="stat-val">' + String(totalMats).padStart(2, "0") + '</div><div class="stat-icon">' + ic("file") + '</div></div><div class="stat-label">Tài liệu giảng dạy</div><div class="stat-sub">Giáo trình, slide &amp; audio</div></div>' +
+      '<div class="stat-card warn"><div class="stat-top"><div class="stat-val">' + String(totalActiveClasses).padStart(2, "0") + '</div><div class="stat-icon">' + ic("users") + '</div></div><div class="stat-label">Lớp học đang triển khai</div><div class="stat-sub">Áp dụng theo khung khóa học</div></div>' +
+    '</div>' +
+    '<div class="card">' +
+      '<div class="toolbar-row">' +
+        '<div class="kn-pill-tabs" style="flex-wrap:wrap;">' +
+          '<button type="button" class="kn-pill-tab ' + (st.filterLevel === "all" ? "active" : "") + '" onclick="crsSetLevelFilter(\'all\')">Tất cả level (' + all.length + ')</button>' +
+          CRS_LEVEL_OPTIONS.map(function (lv) {
+            return '<button type="button" class="kn-pill-tab ' + (st.filterLevel === lv.key ? "active" : "") + '" onclick="crsSetLevelFilter(\'' + lv.key + '\')">' + esc(lv.key) + '</button>';
+          }).join("") +
+        '</div>' +
+        '<div class="flex items-center gap-8 wrap">' +
+          '<select class="input" style="width:auto;padding:8px 12px;font-size:13px;" onchange="crsSetSessionsFilter(this.value)" title="Lọc theo tổng số buổi học">' +
+            '<option value="all"' + (st.filterSessions === "all" ? " selected" : "") + '>Mọi số buổi học</option>' +
+            '<option value="le20"' + (st.filterSessions === "le20" ? " selected" : "") + '>≤ 20 buổi</option>' +
+            '<option value="21_30"' + (st.filterSessions === "21_30" ? " selected" : "") + '>21 – 30 buổi</option>' +
+            '<option value="gt30"' + (st.filterSessions === "gt30" ? " selected" : "") + '>&gt; 30 buổi</option>' +
+          '</select>' +
+          '<div class="search-box" style="width:270px;"><span class="search-ic">' + ic("search", "ic-sm") + '</span><input id="crs-search" class="input" placeholder="Tìm tên khóa, level, tên tài liệu..." value="' + esc(st.search) + '" oninput="crsSetSearch(this.value)"></div>' +
+        '</div>' +
+      '</div>' +
+      (hasActiveFilter
+        ? '<div class="flex items-center justify-between mb-12 text-muted"><span>Hiển thị <b>' + filtered.length + '</b> / ' + all.length + ' khóa học phù hợp</span><button type="button" class="btn-link" onclick="crsResetFilters()">Xóa bộ lọc</button></div>'
+        : '') +
+      '<div class="crs-list-stack">' + cardsHtml + '</div>' +
+    '</div>'
+  );
+}
+
+function crsRenderFormView(u) {
+  var st = crsEnsureState();
+  var d = st.draft;
+  if (!d) return crsRenderListView(u);
+  var isEdit = st.mode === "edit";
+  var fErr = d.fieldErrors || {};
+  var editingCourse = isEdit ? crsGet(st.editingId) : null;
+  var clsInfo = editingCourse ? crsCountClasses(editingCourse.name) : { active: 0 };
+
+  var errBox = d.errors && d.errors.length
+    ? '<div class="alert alert-er mb-16">' + ic("alert") + '<div><b>Dữ liệu chưa hợp lệ, vui lòng kiểm tra lại:</b><ul style="margin:6px 0 0 18px;padding:0;">' +
+        d.errors.map(function (er) { return '<li>' + esc(er) + '</li>'; }).join("") +
+      '</ul></div></div>'
+    : '';
+
+  var matRowsHtml = (d.materials || []).length
+    ? d.materials.map(function (m, idx) {
+        return (
+          '<div class="crs-mat-edit-row">' +
+            '<select class="input" style="width:96px;padding:7px 8px;" onchange="crsDraftUpdateMaterial(' + idx + ',\'type\',this.value)">' +
+              CRS_MATERIAL_TYPES.map(function (tp) {
+                return '<option value="' + tp + '"' + (m.type === tp ? " selected" : "") + '>' + tp + '</option>';
+              }).join("") +
+            '</select>' +
+            '<input class="input" style="flex:1;" value="' + esc(m.name) + '" placeholder="Tên tài liệu..." oninput="crsDraftUpdateMaterial(' + idx + ',\'name\',this.value)">' +
+            '<span class="text-muted" style="min-width:58px;text-align:right;">' + esc(m.size || "2.0 MB") + '</span>' +
+            '<button type="button" class="btn btn-danger-soft btn-xs" onclick="crsDraftRemoveMaterial(' + idx + ')" title="Gỡ tài liệu">' + ic("trash", "ic-sm") + ' Gỡ</button>' +
+          '</div>'
+        );
+      }).join("")
+    : '<div class="empty-state" style="padding:20px 12px;">Chưa có tài liệu nào được chọn. Bạn có thể tải tệp lên hoặc chọn nhanh từ thư viện bên dưới.</div>';
+
+  return (
+    '<div class="mb-12"><button type="button" class="btn btn-ghost btn-sm" onclick="crsBackToList()">' + ic("arrowLeft", "ic-sm") + ' Quay lại danh sách khóa học</button></div>' +
+    '<div class="kicker">' + (isEdit ? "CHỈNH SỬA KHÓA HỌC" : "THÊM MỚI KHÓA HỌC") + '</div>' +
+    '<div class="page-header"><div><h1>' + (isEdit ? ('Sửa khóa học: ' + esc(editingCourse ? editingCourse.name : "")) : 'Thêm khóa học mới') + '</h1><p>' +
+      (isEdit
+        ? "Cập nhật thông tin khóa học, tổng số buổi học và thêm/sửa/gỡ tài liệu giảng dạy."
+        : "Nhập thông tin khóa học, trình độ (level), tổng số buổi học và đính kèm tài liệu giảng dạy chuẩn.") +
+    '</p></div></div>' +
+    (isEdit
+      ? '<div class="alert alert-warn mb-16">' + ic("info") + '<div><b>Phạm vi áp dụng thay đổi:</b> Những thay đổi về thông tin khóa học và tài liệu chỉ áp dụng cho <b>các lớp học được mở mới sau thời điểm chỉnh sửa</b>. ' + (clsInfo.active > 0 ? ('Hiện có <b>' + clsInfo.active + ' lớp học đang diễn ra</b> sẽ giữ nguyên cấu hình ban đầu.') : 'Các lớp học đã mở trước đó sẽ không bị thay đổi.') + '</div></div>'
+      : '') +
+    errBox +
+    '<form onsubmit="crsSaveCourse(event)" novalidate>' +
+      '<div class="kn-workspace-grid">' +
+        '<div class="card">' +
+          '<div class="card-header"><h3 class="card-title">1. Thông tin khóa học</h3></div>' +
+          '<label class="field-label" for="crs-name" style="margin-top:0;">Tên khóa học *</label>' +
+          '<input id="crs-name" class="input ' + (fErr.name ? "is-error" : "") + '" placeholder="VD: Khóa 6: IELTS Master 8.0+" value="' + esc(d.name) + '" oninput="crsDraftSet(\'name\',this.value)">' +
+          (fErr.name ? '<div class="field-error show">' + ic("alert", "ic-sm") + '<span>' + esc(fErr.name) + '</span></div>' : '') +
+          '<div class="form-row-2 mt-12">' +
+            '<div>' +
+              '<label class="field-label" for="crs-level" style="margin-top:0;">Trình độ (Level) *</label>' +
+              '<select id="crs-level" class="input ' + (fErr.levelKey ? "is-error" : "") + '" onchange="crsDraftSet(\'levelKey\',this.value)">' +
+                '<option value="">-- Chọn trình độ --</option>' +
+                CRS_LEVEL_OPTIONS.map(function (lv) {
+                  return '<option value="' + lv.key + '"' + (d.levelKey === lv.key ? " selected" : "") + '>' + esc(lv.label) + '</option>';
+                }).join("") +
+              '</select>' +
+              (fErr.levelKey ? '<div class="field-error show">' + ic("alert", "ic-sm") + '<span>' + esc(fErr.levelKey) + '</span></div>' : '') +
+            '</div>' +
+            '<div>' +
+              '<label class="field-label" for="crs-sessions" style="margin-top:0;">Tổng số buổi học của level *</label>' +
+              '<input id="crs-sessions" type="number" min="1" max="120" class="input ' + (fErr.totalSessions ? "is-error" : "") + '" placeholder="VD: 24" value="' + esc(d.totalSessions) + '" oninput="crsDraftSet(\'totalSessions\',this.value)">' +
+              (fErr.totalSessions ? '<div class="field-error show">' + ic("alert", "ic-sm") + '<span>' + esc(fErr.totalSessions) + '</span></div>' : '') +
+            '</div>' +
+          '</div>' +
+          '<label class="field-label" for="crs-desc">Mô tả mục tiêu khóa học</label>' +
+          '<textarea id="crs-desc" class="input" rows="4" placeholder="Mô tả ngắn gọn chuẩn đầu ra, kỹ năng trọng tâm của khóa học..." oninput="crsDraftSet(\'description\',this.value)">' + esc(d.description) + '</textarea>' +
+        '</div>' +
+        '<div class="card">' +
+          '<div class="card-header">' +
+            '<h3 class="card-title">2. Tài liệu khóa học (' + (d.materials || []).length + ')</h3>' +
+            '<label class="btn btn-soft btn-sm" style="cursor:pointer;">' + ic("plus", "ic-sm") + ' Tải tệp lên<input type="file" style="display:none;" onchange="crsDraftUploadMaterial(this)"></label>' +
+          '</div>' +
+          '<div class="crs-mat-list mb-12">' + matRowsHtml + '</div>' +
+          '<div class="crs-add-mat-bar">' +
+            '<select class="input" style="width:92px;padding:8px;" onchange="crsDraftSet(\'newMatType\',this.value)">' +
+              CRS_MATERIAL_TYPES.map(function (tp) { return '<option value="' + tp + '"' + (d.newMatType === tp ? " selected" : "") + '>' + tp + '</option>'; }).join("") +
+            '</select>' +
+            '<input class="input" style="flex:1;" placeholder="Nhập tên tài liệu mới để thêm..." value="' + esc(d.newMatName || "") + '" oninput="crsDraftSet(\'newMatName\',this.value)">' +
+            '<button type="button" class="btn btn-white btn-sm" onclick="crsDraftAddCustomMaterial()">Thêm</button>' +
+          '</div>' +
+          '<div class="mt-12">' +
+            '<div class="text-muted mb-8"><b>Chọn nhanh từ kho tài liệu trung tâm:</b></div>' +
+            '<div class="flex gap-6 wrap">' +
+              CRS_LIBRARY_MATERIALS.map(function (lib, idx) {
+                return '<button type="button" class="quick-chip" onclick="crsDraftAddQuickMaterial(' + idx + ')">+ ' + esc(lib.name) + '</button>';
+              }).join("") +
+            '</div>' +
+          '</div>' +
+          '<div class="flex justify-end gap-8 mt-20">' +
+            '<button type="button" class="btn btn-ghost" onclick="crsBackToList()">Hủy</button>' +
+            '<button type="submit" class="btn btn-primary">' + ic("check", "ic-sm") + ' Lưu</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+    '</form>'
+  );
+}
+
+/* ==================== Direct ?screen=crs_... Routes ==================== */
+function crsApplyScreenParam(sc) {
+  if (sc === "crs_list") {
+    loginAs(getUser("GVT001"));
+    navigateTo("courses");
+    return true;
+  }
+  if (sc === "crs_search") {
+    loginAs(getUser("GVT001"));
+    navigateTo("courses");
+    UI.courses.search = "Writing";
+    UI.courses.filterSessions = "21_30";
+    render();
+    return true;
+  }
+  if (sc === "crs_add") {
+    loginAs(getUser("GVT001"));
+    navigateTo("courses");
+    crsOpenCreate();
+    UI.courses.draft.name = "Khóa 6: IELTS Master";
+    UI.courses.draft.levelKey = "Nâng cao";
+    UI.courses.draft.totalSessions = "40";
+    UI.courses.draft.description = "Luyện đề tăng tốc mục tiêu Band 7.5 – 8.0+ chuyên sâu cả 4 kỹ năng.";
+    UI.courses.draft.materials = [
+      { id: "MAT-NEW-1", name: "Giáo trình IELTS Academic Reading & Listening.pdf", type: "PDF", size: "5.4 MB" },
+      { id: "MAT-NEW-2", name: "Bộ đề Writing Task 1 & 2 Mẫu Band 7.0+.docx", type: "DOCX", size: "1.9 MB" }
+    ];
+    render();
+    return true;
+  }
+  if (sc === "crs_add_err") {
+    loginAs(getUser("GVT001"));
+    navigateTo("courses");
+    crsOpenCreate();
+    UI.courses.draft.name = "Khóa 1: Foundation"; // Trùng tên
+    UI.courses.draft.levelKey = "";
+    UI.courses.draft.totalSessions = "0";
+    crsSaveCourse();
+    return true;
+  }
+  if (sc === "crs_edit") {
+    loginAs(getUser("GVT001"));
+    navigateTo("courses");
+    crsOpenEdit("CRS-004");
+    return true;
+  }
+  if (sc === "crs_edit_err") {
+    loginAs(getUser("GVT001"));
+    navigateTo("courses");
+    crsOpenEdit("CRS-004");
+    UI.courses.draft.name = "";
+    UI.courses.draft.totalSessions = "-5";
+    crsSaveCourse();
+    return true;
+  }
+  if (sc === "crs_delete") {
+    loginAs(getUser("GVT001"));
+    navigateTo("courses");
+    crsConfirmDeleteModal("CRS-005");
+    return true;
+  }
+  if (sc === "crs_delete_blocked") {
+    loginAs(getUser("GVT001"));
+    navigateTo("courses");
+    crsConfirmDeleteModal("CRS-004");
+    return true;
+  }
+  if (sc === "crs_staff_view") {
+    loginAs(getUser("GV001"));
+    navigateTo("courses");
+    return true;
+  }
+  return false;
+}
