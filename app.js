@@ -4172,6 +4172,9 @@ function usrOpenCreate(presetRole) {
     name: "",
     email: "",
     phone: "",
+    address: "",
+    dob: "",
+    gender: "",
     maxCourse: "",
     courses: []
   };
@@ -4206,6 +4209,9 @@ function usrOpenDetailModal(userId) {
             '<div class="kn-kv-row"><span>Vai trò</span><b>' + usrRoleChip(target.role) + '</b></div>' +
             '<div class="kn-kv-row"><span>Email</span><b>' + esc(target.email || "—") + '</b></div>' +
             '<div class="kn-kv-row"><span>Số điện thoại</span><b>' + esc(target.phone || "—") + '</b></div>' +
+            (target.address ? '<div class="kn-kv-row"><span>Địa chỉ thường trú</span><b>' + esc(target.address) + '</b></div>' : '') +
+            (target.dob ? '<div class="kn-kv-row"><span>Ngày sinh</span><b>' + esc(typeof profFormatDob === "function" ? profFormatDob(target.dob) : target.dob) + '</b></div>' : '') +
+            (target.gender ? '<div class="kn-kv-row"><span>Giới tính</span><b>' + esc(target.gender) + '</b></div>' : '') +
             '<div class="kn-kv-row"><span>Trạng thái</span><b>' + (target.status === "inactive" ? '<span class="chip chip-muted">Ngừng hoạt động</span>' : '<span class="chip chip-dot chip-ok">Đang hoạt động</span>') + '</b></div>' +
             (target.courses && target.courses.length
               ? '<div class="kn-kv-row"><span>Khóa học phụ trách</span><b>' + esc(target.courses.join(", ")) + '</b></div>'
@@ -4267,6 +4273,9 @@ function usrSyncDraft() {
   if ($("usr-name")) d.name = $("usr-name").value;
   if ($("usr-email")) d.email = $("usr-email").value;
   if ($("usr-phone")) d.phone = $("usr-phone").value;
+  if ($("usr-address")) d.address = $("usr-address").value;
+  if ($("usr-dob")) d.dob = $("usr-dob").value;
+  if ($("usr-gender")) d.gender = $("usr-gender").value;
   if ($("usr-subrole")) d.staffSubRole = $("usr-subrole").value;
 }
 
@@ -4366,6 +4375,9 @@ function usrSubmitCreate(e) {
     name: name,
     email: email,
     phone: phone,
+    address: (d.address || "").trim(),
+    dob: (d.dob || "").trim(),
+    gender: (d.gender || "").trim(),
     pass: typeof genTempPassword === "function" ? genTempPassword() : "Sk84@9Km",
     mustChangePass: true,
     role: actualRole,
@@ -4567,19 +4579,40 @@ function renderUserCreateForm(u) {
         '<div class="kn-form-row-2">' +
           '<div>' +
             '<label class="field-label" for="usr-name" style="margin-top:0;">Họ và tên <span style="color:var(--danger)">*</span></label>' +
-            '<input id="usr-name" class="input" placeholder="VD: Nguyễn Thị Mai Anh" value="' + esc(d.name) + '" oninput="clearFieldError(\'usr-name\')">' +
+            '<input id="usr-name" class="input" placeholder="Nhập họ và tên đầy đủ" value="' + esc(d.name) + '" oninput="clearFieldError(\'usr-name\')">' +
             '<div id="usr-name-err" class="field-error"></div>' +
           '</div>' +
           '<div>' +
-            '<label class="field-label" for="usr-phone" style="margin-top:0;">Số điện thoại <span style="color:var(--danger)">*</span></label>' +
-            '<input id="usr-phone" class="input" inputmode="tel" placeholder="VD: 0912345678" value="' + esc(d.phone) + '" oninput="clearFieldError(\'usr-phone\')">' +
-            '<div id="usr-phone-err" class="field-error"></div>' +
+            '<label class="field-label" for="usr-email" style="margin-top:0;">Địa chỉ Email <span style="color:var(--danger)">*</span></label>' +
+            '<input id="usr-email" class="input" type="email" placeholder="name@skillup.edu.vn" value="' + esc(d.email) + '" oninput="clearFieldError(\'usr-email\')">' +
+            '<div id="usr-email-err" class="field-error"></div>' +
           '</div>' +
         '</div>' +
-        '<div>' +
-          '<label class="field-label" for="usr-email">Email <span style="color:var(--danger)">*</span></label>' +
-          '<input id="usr-email" class="input" type="email" placeholder="VD: anh.ntm@skillup.edu.vn" value="' + esc(d.email) + '" oninput="clearFieldError(\'usr-email\')">' +
-          '<div id="usr-email-err" class="field-error"></div>' +
+        '<div class="kn-form-row-2 mt-12">' +
+          '<div>' +
+            '<label class="field-label" for="usr-phone" style="margin-top:0;">Số điện thoại <span style="color:var(--danger)">*</span></label>' +
+            '<input id="usr-phone" class="input" inputmode="tel" placeholder="0987xxxxxx" value="' + esc(d.phone) + '" oninput="clearFieldError(\'usr-phone\')">' +
+            '<div id="usr-phone-err" class="field-error"></div>' +
+          '</div>' +
+          '<div>' +
+            '<label class="field-label" for="usr-address" style="margin-top:0;">Địa chỉ thường trú</label>' +
+            '<input id="usr-address" class="input" placeholder="Số nhà, đường, quận/huyện..." value="' + esc(d.address || "") + '">' +
+          '</div>' +
+        '</div>' +
+        '<div class="kn-form-row-2 mt-12">' +
+          '<div>' +
+            '<label class="field-label" for="usr-dob" style="margin-top:0;">Ngày sinh</label>' +
+            '<input id="usr-dob" class="input" type="date" value="' + esc(d.dob || "") + '">' +
+          '</div>' +
+          '<div>' +
+            '<label class="field-label" for="usr-gender" style="margin-top:0;">Giới tính</label>' +
+            '<select id="usr-gender" class="input">' +
+              '<option value=""' + (!d.gender ? " selected" : "") + '>-- Chọn giới tính --</option>' +
+              '<option value="Nam"' + (d.gender === "Nam" ? " selected" : "") + '>Nam</option>' +
+              '<option value="Nữ"' + (d.gender === "Nữ" ? " selected" : "") + '>Nữ</option>' +
+              '<option value="Khác"' + (d.gender === "Khác" ? " selected" : "") + '>Khác</option>' +
+            '</select>' +
+          '</div>' +
         '</div>' +
 
         (isStaff
