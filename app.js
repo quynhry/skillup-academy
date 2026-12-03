@@ -1661,7 +1661,7 @@ function renderForgotView() {
       '<div class="auth-kicker">KHÔI PHỤC TÀI KHOẢN</div>' +
       '<h2>Quên mật khẩu</h2>' +
       '<p class="sub">Nhập mã đăng nhập và địa chỉ email đã đăng ký để nhận mã xác thực.</p>' +
-      '<form onsubmit="fpSubmitInfo(event)" autocomplete="off">' +
+      '<form onsubmit="fpSubmitInfo(event)" novalidate autocomplete="off">' +
         '<label class="field-label" for="fp-id">Mã đăng nhập</label>' +
         '<input id="fp-id" class="input" autocomplete="off" placeholder="VD: GV001, HV001" value="' + esc(fp.userId || "") + '" oninput="clearFieldError(\'fp-id\')">' +
         '<div id="fp-id-err" class="field-error"></div>' +
@@ -5133,6 +5133,19 @@ function applyInitialStateParam() {
         UI.view = "forgot";
         UI.modal = null;
         render();
+      } else if (sc === "fp_empty") {
+        UI.fp = { step: "form", userId: "HV001", email: "", captcha: "", requireCaptcha: false, captchaCode: "", fails: 0, otp: "", otpExpiresAt: 0, otpExpired: false, otpInput: "", tempPass: "" };
+        UI.view = "forgot";
+        UI.modal = null;
+        render();
+        setFieldError("fp-email", "Trường này là bắt buộc");
+      } else if (sc === "fp_empty_all") {
+        UI.fp = { step: "form", userId: "", email: "", captcha: "", requireCaptcha: false, captchaCode: "", fails: 0, otp: "", otpExpiresAt: 0, otpExpired: false, otpInput: "", tempPass: "" };
+        UI.view = "forgot";
+        UI.modal = null;
+        render();
+        setFieldError("fp-id", "Trường này là bắt buộc");
+        setFieldError("fp-email", "Trường này là bắt buộc");
       } else if (sc === "fp_limit") {
         UI.fp = { step: "limit_exceeded", userId: "", email: "", captcha: "", requireCaptcha: false, captchaCode: "", fails: 0, otp: "", otpExpiresAt: 0, otpExpired: false, otpInput: "", tempPass: "" };
         UI.view = "forgot";
