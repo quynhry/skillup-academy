@@ -4400,8 +4400,7 @@ function usrToggleCourse(courseName) {
 function usrRoleChip(role) {
   if (role === "gvt") return '<span class="chip chip-pr">Giáo vụ trưởng</span>';
   if (role === "gvu") return '<span class="chip chip-ok">Giáo vụ</span>';
-  if (role === "gv") return '<span class="chip chip-warn">Nhân sự lớp · GV</span>';
-  if (role === "tg") return '<span class="chip chip-warn">Nhân sự lớp · TG</span>';
+  if (role === "gv" || role === "tg") return '<span class="chip chip-warn">Nhân sự lớp</span>';
   if (role === "coo") return '<span class="chip chip-pr">COO</span>';
   return '<span class="chip chip-muted">Học viên</span>';
 }
@@ -4558,7 +4557,7 @@ function renderUserListView(u) {
     '<div class="stat-grid">' +
       '<div class="stat-card"><div class="stat-top"><div class="stat-val">' + String(all.length).padStart(2, "0") + '</div><div class="stat-icon">' + ic("users") + '</div></div><div class="stat-label">Tổng người dùng</div><div class="stat-sub">Toàn bộ tài khoản hệ thống</div></div>' +
       '<div class="stat-card ok"><div class="stat-top"><div class="stat-val">' + String(gvuCount).padStart(2, "0") + '</div><div class="stat-icon">' + ic("shield") + '</div></div><div class="stat-label">Giáo vụ trưởng &amp; Giáo vụ</div><div class="stat-sub">Quản lý đào tạo &amp; vận hành</div></div>' +
-      '<div class="stat-card warn"><div class="stat-top"><div class="stat-val">' + String(staffCount).padStart(2, "0") + '</div><div class="stat-icon">' + ic("book") + '</div></div><div class="stat-label">Nhân sự lớp</div><div class="stat-sub">Giảng viên &amp; Trợ giảng</div></div>' +
+      '<div class="stat-card warn"><div class="stat-top"><div class="stat-val">' + String(staffCount).padStart(2, "0") + '</div><div class="stat-icon">' + ic("book") + '</div></div><div class="stat-label">Nhân sự lớp</div><div class="stat-sub">Giáo viên phụ trách khóa học</div></div>' +
       '<div class="stat-card"><div class="stat-top"><div class="stat-val">' + String(hvCount).padStart(2, "0") + '</div><div class="stat-icon">' + ic("award") + '</div></div><div class="stat-label">Học viên</div><div class="stat-sub">Đang theo học &amp; lưu trữ</div></div>' +
     '</div>' +
     '<div class="card-table-shell">' +
@@ -4831,21 +4830,13 @@ function openCreateClassModal(presetCourse) {
             '<select id="cls-slot" class="input"><option value="18:30 – 20:30">18:30 – 20:30</option><option value="19:00 – 21:00">19:00 – 21:00</option></select>' +
           '</div>' +
         '</div>' +
-        '<div class="kn-form-row-2">' +
-          '<div>' +
-            '<label class="field-label" for="cls-gv">Giảng viên phụ trách khóa</label>' +
-            (gvList.length
-              ? '<select id="cls-gv" class="input">' + gvList.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + ' (' + esc(x.id) + ')</option>'; }).join("") + '</select>'
-              : '<div class="text-muted" style="padding:10px 12px;border:1px dashed var(--border-strong);border-radius:10px;font-size:12px;">Chưa có giảng viên phụ trách khóa này</div>') +
-          '</div>' +
-          '<div>' +
-            '<label class="field-label" for="cls-tg">Trợ giảng phụ trách khóa</label>' +
-            (tgList.length
-              ? '<select id="cls-tg" class="input"><option value="">— Không chọn —</option>' + tgList.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + ' (' + esc(x.id) + ')</option>'; }).join("") + '</select>'
-              : '<div class="text-muted" style="padding:10px 12px;border:1px dashed var(--border-strong);border-radius:10px;font-size:12px;">Chưa có trợ giảng phụ trách khóa này</div>') +
-          '</div>' +
+        '<div>' +
+          '<label class="field-label" for="cls-gv">Nhân sự lớp phụ trách khóa</label>' +
+          (gvList.length
+            ? '<select id="cls-gv" class="input">' + gvList.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + ' (' + esc(x.id) + ')</option>'; }).join("") + '</select>'
+            : '<div class="text-muted" style="padding:10px 12px;border:1px dashed var(--border-strong);border-radius:10px;font-size:12px;">Chưa có nhân sự lớp phụ trách khóa này</div>') +
         '</div>' +
-        '<div class="alert alert-info mt-12">' + ic("info") + '<div>Danh sách Giảng viên / Trợ giảng trên được tự động lọc theo <b>' + esc(course) + '</b>. Khi thêm Nhân sự lớp mới cho khóa này, họ sẽ tự động hiển thị tại đây.</div></div>' +
+        '<div class="alert alert-info mt-12">' + ic("info") + '<div>Danh sách Nhân sự lớp trên được tự động lọc theo cấp độ <b>' + esc(course) + '</b> trở lên. Khi thêm Nhân sự lớp mới cho khóa này hoặc cao hơn, họ sẽ tự động hiển thị tại đây.</div></div>' +
         '<div class="modal-foot">' +
           '<button type="button" class="btn btn-ghost" onclick="closeModal()">Hủy</button>' +
           '<button type="button" class="btn btn-primary" onclick="submitCreateClass()">' + ic("check", "ic-sm") + ' Tạo lớp học</button>' +
@@ -5680,7 +5671,7 @@ function applyInitialStateParam() {
       } else if (sc === "usr_delete") {
         loginAs(getUser("GVT001"));
         navigateTo("users");
-        usrConfirmDeleteModal("TG001");
+        usrConfirmDeleteModal("GV002");
       } else if (sc === "usr_gvu_list") {
         loginAs(getUser("GVU001"));
         navigateTo("users");

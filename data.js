@@ -3,7 +3,7 @@
    Tuân thủ đầy đủ BR01 – BR15 (Quy trình Điểm danh AS-IS & TO-BE)
    ========================================================================== */
 
-var STORAGE_KEY = "skillup_attendance_db_v12";
+var STORAGE_KEY = "skillup_attendance_db_v13";
 var DAY_MS = 86400000;
 var HOUR_MS = 3600000;
 
@@ -74,7 +74,7 @@ function createInitialDB() {
     { id: "GVT001", email: "trang.lm@skillup.edu.vn", pass: "Abc12345", role: "gvt", name: "Lê Minh Trang", phone: "0912345678", dob: "1992-04-12", address: "Cơ sở Chùa Bộc, Đống Đa, Hà Nội", status: "active", courses: [] },
     { id: "GVU001", email: "nam.dp@skillup.edu.vn", pass: "Abc12345", role: "gvu", name: "Đặng Phương Nam", phone: "0912668899", dob: "1996-08-21", address: "Cơ sở Chùa Bộc, Đống Đa, Hà Nội", status: "active", courses: [] },
     { id: "GV001", email: "lan.nh@skillup.edu.vn", pass: "Abc12345", role: "gv", name: "ThS. Nguyễn Hoàng Lan", phone: "0983112233", dob: "1991-11-05", address: "Cầu Giấy, Hà Nội", status: "active", maxCourse: "Khóa 5: Nâng cao", courses: ["Khóa 1: Foundation", "Khóa 2: Nền tảng", "Khóa 3: Trung cấp", "Khóa 4: Tiền nâng cao", "Khóa 5: Nâng cao"] },
-    { id: "TG001", email: "huy.pg@skillup.edu.vn", pass: "Abc12345", role: "tg", name: "Phạm Gia Huy", phone: "0974556677", dob: "2001-03-19", address: "Thanh Xuân, Hà Nội", status: "active", maxCourse: "Khóa 4: Tiền nâng cao", courses: ["Khóa 1: Foundation", "Khóa 2: Nền tảng", "Khóa 3: Trung cấp", "Khóa 4: Tiền nâng cao"] },
+    { id: "GV002", email: "huy.pg@skillup.edu.vn", pass: "Abc12345", role: "gv", name: "Phạm Gia Huy", phone: "0974556677", dob: "2001-03-19", address: "Thanh Xuân, Hà Nội", status: "active", maxCourse: "Khóa 4: Tiền nâng cao", courses: ["Khóa 1: Foundation", "Khóa 2: Nền tảng", "Khóa 3: Trung cấp", "Khóa 4: Tiền nâng cao"] },
     { id: "HV001", email: "an.nm@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Nguyễn Minh An", phone: "0365112244", dob: "2008-05-14", address: "Số 42 Chùa Bộc, Đống Đa, Hà Nội", parentName: "", parentEmail: "", status: "active", courses: [] },
     { id: "HV002", email: "chau.tb@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Trần Bảo Châu", phone: "0389223355", dob: "2012-09-20", address: "Số 18 Thái Hà, Đống Đa, Hà Nội", parentName: "Trần Quốc Tuấn", parentEmail: "tuan.tq@gmail.com", status: "active", courses: [] },
     { id: "HV003", email: "dung.ld@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Lê Đức Dũng", phone: "0357334466", dob: "2007-11-02", address: "Ba Đình, Hà Nội", parentName: "", parentEmail: "", status: "active", courses: [] },
@@ -96,7 +96,7 @@ function createInitialDB() {
       schedule: "2–4–6",
       timeSlot: "18:30 – 20:30",
       room: "P302 – Cơ sở Chùa Bộc",
-      staff: ["GV001", "TG001"],
+      staff: ["GV001", "GV002"],
       ended: false,
       students: [
         { id: "HV001", droppedAt: null },
@@ -129,7 +129,7 @@ function createInitialDB() {
       schedule: "3–5–7",
       timeSlot: "18:00 – 20:00",
       room: "P105 – Cơ sở Chùa Bộc",
-      staff: ["TG001"], // Chỉ TG001 phụ trách (test BR06)
+      staff: ["GV002"], // Chỉ GV002 phụ trách (test BR06)
       ended: false,
       students: [
         { id: "HV003", droppedAt: null },
@@ -145,7 +145,7 @@ function createInitialDB() {
       schedule: "2–4–6",
       timeSlot: "18:30 – 20:30",
       room: "P201 – Cơ sở Chùa Bộc",
-      staff: ["GV001", "TG001"],
+      staff: ["GV001", "GV002"],
       ended: true, // Lớp đã kết thúc (test BR09)
       students: [
         { id: "HV001", droppedAt: null },
@@ -210,7 +210,7 @@ function createInitialDB() {
     offsetDays: -9,
     topic: "Reading – True / False / Not Given",
     status: "saved",
-    savedBy: "TG001",
+    savedBy: "GV002",
     version: 2,
     results: { HV001: "P", HV002: "P", HV003: "P", HV004: "A", HV005: "P", HV008: "P" },
     auditLogs: [
@@ -219,8 +219,8 @@ function createInitialDB() {
         studentId: "HV003",
         from: "A",
         to: "P",
-        reason: "Học viên vào lớp muộn 10 phút sau khi gọi tên, đã nhận phiếu mã trực tiếp từ trợ giảng.",
-        by: "TG001",
+        reason: "Học viên vào lớp muộn 10 phút sau khi gọi tên, đã nhận phiếu mã trực tiếp từ nhân sự lớp.",
+        by: "GV002",
         at: now - 9 * DAY_MS + 3 * HOUR_MS
       }
     ]
@@ -289,14 +289,14 @@ function createInitialDB() {
     status: "pending"
   }));
 
-  // Lớp 3: FOUND-K05 (Chỉ TG001 phụ trách)
+  // Lớp 3: FOUND-K05 (Chỉ GV002 phụ trách)
   var c3 = classes[2];
   sessions.push(buildSession(c3, {
     no: 1,
     offsetDays: -4,
     topic: "Vocabulary – Academic Collocations",
     status: "saved",
-    savedBy: "TG001",
+    savedBy: "GV002",
     results: { HV003: "P", HV005: "A", HV006: "P", HV008: "P" }
   }));
   sessions.push(buildSession(c3, {
@@ -355,7 +355,7 @@ function createInitialDB() {
       to: "HV003",
       type: "info",
       title: "Điều chỉnh điểm danh – IELTS Intensive 6.5 – K12 (Buổi 2)",
-      body: "Kết quả điểm danh Buổi 2 của bạn đã được Trợ giảng Phạm Gia Huy điều chỉnh từ Vắng sang Có mặt.",
+      body: "Kết quả điểm danh Buổi 2 của bạn đã được Nhân sự lớp Phạm Gia Huy điều chỉnh từ Vắng sang Có mặt.",
       at: now - 9 * DAY_MS + 3 * HOUR_MS,
       read: true
     }
@@ -649,7 +649,7 @@ function createInitialDB() {
       audioName: "",
       passageTitle: "IELTS Speaking Part 2 – Cue Card",
       passageText: "Describe a useful skill you learned recently.\n\nYou should say:\n• What the skill is\n• How and where you learned it\n• Why you decided to learn it\n• And explain how this skill has helped you in daily life or study.\n\nGhi âm phần trả lời dài từ 1 phút 30 giây đến 2 phút.",
-      createdBy: "TG001",
+      createdBy: "GV002",
       createdAt: now - 1 * DAY_MS,
       questions: [
         {
