@@ -1439,14 +1439,14 @@ function hwRenderClassHomeworkList(u) {
           '<div class="stat-card ok"><div class="stat-top"><div class="stat-val">' + String(hvDone).padStart(2, "0") + '</div><div class="stat-icon">' + ic("checkBox") + '</div></div><div class="stat-label">Bài tập đã nộp</div><div class="stat-sub">Đã chấm &amp; đang chờ chấm</div></div>') +
     '</div>' +
     '<div class="card">' +
-      '<div class="toolbar">' +
-        '<div class="seg-tabs">' +
-          '<button type="button" class="seg-tab ' + (st.skillFilter === "all" ? "active" : "") + '" onclick="hwSetSkillFilter(\'all\')">Tất cả (' + allHw.length + ')</button>' +
+      '<div class="toolbar-row">' +
+        '<div class="kn-pill-tabs">' +
+          '<button type="button" class="kn-pill-tab ' + (st.skillFilter === "all" ? "active" : "") + '" onclick="hwSetSkillFilter(\'all\')">Tất cả (' + allHw.length + ')</button>' +
           HW_SKILLS.map(function (sk) {
-            return '<button type="button" class="seg-tab ' + (st.skillFilter === sk ? "active" : "") + '" onclick="hwSetSkillFilter(\'' + sk + '\')">' + sk + '</button>';
+            return '<button type="button" class="kn-pill-tab ' + (st.skillFilter === sk ? "active" : "") + '" onclick="hwSetSkillFilter(\'' + sk + '\')">' + sk + '</button>';
           }).join("") +
         '</div>' +
-        '<div class="search-wrap" style="max-width:260px;">' + ic("search", "ic-sm") + '<input id="hw-search" class="input" placeholder="Tìm tên bài tập..." value="' + esc(st.search) + '" oninput="hwSetSearch(this.value)"></div>' +
+        '<div class="search-box" style="width:260px;"><span class="search-ic">' + ic("search", "ic-sm") + '</span><input id="hw-search" class="input" placeholder="Tìm tên bài tập..." value="' + esc(st.search) + '" oninput="hwSetSearch(this.value)"></div>' +
       '</div>' +
       '<div class="hw-list-stack">' + listHtml + '</div>' +
     '</div>'
