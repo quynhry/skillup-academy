@@ -3,7 +3,7 @@
    Tuân thủ đầy đủ BR01 – BR15 (Quy trình Điểm danh AS-IS & TO-BE)
    ========================================================================== */
 
-var STORAGE_KEY = "skillup_attendance_db_v8";
+var STORAGE_KEY = "skillup_attendance_db_v9";
 var DAY_MS = 86400000;
 var HOUR_MS = 3600000;
 
@@ -529,11 +529,448 @@ function createInitialDB() {
     }
   ];
 
+  function noonOffset(days) {
+    var d = new Date(now + days * DAY_MS);
+    d.setHours(12, 0, 0, 0);
+    return d.getTime();
+  }
+
+  var homeworks = [
+    {
+      id: "HW-001",
+      classId: "IELTS-65-K12",
+      title: "Reading Practice – Academic Passage: Urban Green Architecture",
+      skill: "Reading",
+      creationMode: "manual",
+      durationMin: 30,
+      openAt: now - 2 * DAY_MS,
+      dueAt: noonOffset(2),
+      maxAttempts: 2,
+      showAnswerMode: "after_submit",
+      proctorEnabled: true,
+      maxTabSwitches: 3,
+      audioName: "",
+      passageTitle: "Urban Green Architecture & Microclimate Resilience",
+      passageText: "Over the past two decades, metropolitan planners have increasingly turned to biophilic design to counter the urban heat island effect. Rather than treating vegetation as decorative landscaping, contemporary architects integrate vertical forests, permeable pavements, and rooftop wetlands directly into structural load calculations.\n\nA longitudinal study conducted across twelve coastal cities between 2016 and 2024 revealed that districts with at least 28% canopy and facade coverage experienced summer peak temperatures 3.4°C lower than comparable concrete-dense zones. Equally notable was a 19% decline in peak-hour air-conditioning electricity demand during July and August.\n\nHowever, researchers caution that green infrastructure cannot simply be transplanted without local adaptation. In arid climates, high-maintenance ornamental turf often increases municipal water consumption, offsetting energy savings. Consequently, urban ecologists recommend selecting drought-tolerant native species and pairing facade greenery with rainwater harvesting cisterns.",
+      createdBy: "GV001",
+      createdAt: now - 2 * DAY_MS,
+      questions: [
+        {
+          id: "Q1",
+          type: "mcq",
+          prompt: "According to the passage, how do contemporary architects treat urban vegetation?",
+          options: [
+            "As purely decorative landscaping around buildings",
+            "As integrated elements within structural design and load calculations",
+            "As a temporary solution only for coastal cities",
+            "As a replacement for municipal electricity grids"
+          ],
+          correct: "1",
+          points: 2.5,
+          image: ""
+        },
+        {
+          id: "Q2",
+          type: "mcq",
+          prompt: "What risk do researchers highlight regarding green infrastructure in arid climates?",
+          options: [
+            "It reduces air-conditioning efficiency in summer",
+            "High-maintenance ornamental turf can raise municipal water usage",
+            "Native drought-tolerant plants cannot grow on building facades",
+            "Rainwater cisterns increase summer peak temperatures"
+          ],
+          correct: "1",
+          points: 2.5,
+          image: ""
+        },
+        {
+          id: "Q3",
+          type: "fill",
+          prompt: "Districts with at least 28% canopy and facade coverage recorded summer peak temperatures lower by ______ °C. (Nhập số thập phân)",
+          options: [],
+          correct: "3.4",
+          points: 2.5,
+          image: ""
+        },
+        {
+          id: "Q4",
+          type: "fill",
+          prompt: "Peak-hour air-conditioning electricity demand dropped by ______ % in July and August. (Nhập số nguyên)",
+          options: [],
+          correct: "19",
+          points: 2.5,
+          image: ""
+        }
+      ]
+    },
+    {
+      id: "HW-002",
+      classId: "IELTS-65-K12",
+      title: "Writing Task 2 – Opinion & Discussion: Remote Work vs Office Culture",
+      skill: "Writing",
+      creationMode: "manual",
+      durationMin: 40,
+      openAt: now - 3 * DAY_MS,
+      dueAt: noonOffset(1),
+      maxAttempts: 1,
+      showAnswerMode: "after_due",
+      proctorEnabled: true,
+      maxTabSwitches: 3,
+      audioName: "",
+      passageTitle: "IELTS Academic Writing Task 2",
+      passageText: "You should spend about 40 minutes on this task.\n\nMany companies now allow employees to work from home several days a week. Some people believe this improves productivity and work-life balance, while others argue that it weakens teamwork and company culture.\n\nDiscuss both views and give your own opinion.\n\nWrite at least 250 words.",
+      createdBy: "GV001",
+      createdAt: now - 3 * DAY_MS,
+      questions: [
+        {
+          id: "Q1",
+          type: "writing",
+          prompt: "Viết bài luận IELTS Writing Task 2 (tối thiểu 250 từ) trình bày cả hai quan điểm và nêu quan điểm cá nhân của bạn.",
+          options: [],
+          correct: "",
+          points: 9.0,
+          image: ""
+        }
+      ]
+    },
+    {
+      id: "HW-003",
+      classId: "IELTS-65-K12",
+      title: "Speaking Part 2 – Cue Card: Describe a Skill You Learned Recently",
+      skill: "Speaking",
+      creationMode: "manual",
+      durationMin: 15,
+      openAt: now - 1 * DAY_MS,
+      dueAt: noonOffset(3),
+      maxAttempts: 2,
+      showAnswerMode: "none",
+      proctorEnabled: false,
+      maxTabSwitches: 3,
+      audioName: "",
+      passageTitle: "IELTS Speaking Part 2 – Cue Card",
+      passageText: "Describe a useful skill you learned recently.\n\nYou should say:\n• What the skill is\n• How and where you learned it\n• Why you decided to learn it\n• And explain how this skill has helped you in daily life or study.\n\nGhi âm phần trả lời dài từ 1 phút 30 giây đến 2 phút.",
+      createdBy: "TG001",
+      createdAt: now - 1 * DAY_MS,
+      questions: [
+        {
+          id: "Q1",
+          type: "speaking",
+          prompt: "Thực hiện ghi âm câu trả lời Speaking Part 2 (1:30 – 2:00) đầy đủ 4 gợi ý trên Cue Card.",
+          options: [],
+          correct: "",
+          points: 9.0,
+          image: ""
+        }
+      ]
+    },
+    {
+      id: "HW-004",
+      classId: "IELTS-65-K12",
+      title: "Listening Section 2 & 3 – Campus Library Map & Research Project",
+      skill: "Listening",
+      creationMode: "ai",
+      durationMin: 25,
+      openAt: now + 1 * DAY_MS,
+      dueAt: noonOffset(4),
+      maxAttempts: 1,
+      showAnswerMode: "after_due",
+      proctorEnabled: true,
+      maxTabSwitches: 2,
+      audioName: "cambridge18_test2_section2_3.mp3",
+      passageTitle: "Listening Audio – Campus Library Orientation",
+      passageText: "Nghe tệp âm thanh đính kèm và hoàn thành câu hỏi bản đồ (Map Labelling) và trắc nghiệm bên dưới. Bạn chỉ được nghe một lần liên tục theo đúng chuẩn phòng thi IELTS.",
+      createdBy: "GV001",
+      createdAt: now - 6 * HOUR_MS,
+      questions: [
+        {
+          id: "Q1",
+          type: "map",
+          prompt: "Dựa vào sơ đồ thư viện đính kèm, khu vực Quiet Study Pods nằm ở vị trí ký hiệu nào (A, B, C hay D)?",
+          options: ["Khu vực A – Cánh Bắc tầng 1", "Khu vực B – Gần sảnh chính", "Khu vực C – Cánh Đông tầng 2", "Khu vực D – Đối diện phòng Multimedia"],
+          correct: "2",
+          points: 5.0,
+          image: "campus_library_map.png"
+        },
+        {
+          id: "Q2",
+          type: "mcq",
+          prompt: "What must students bring to reserve a group seminar room?",
+          options: ["A printed syllabus", "Their student ID card", "A lecturer's signed letter", "A refundable deposit"],
+          correct: "1",
+          points: 5.0,
+          image: ""
+        }
+      ]
+    },
+    {
+      id: "HW-005",
+      classId: "IELTS-65-K12",
+      title: "Reading – True / False / Not Given: History of Timekeeping",
+      skill: "Reading",
+      creationMode: "ai",
+      durationMin: 25,
+      openAt: now - 7 * DAY_MS,
+      dueAt: noonOffset(-1),
+      maxAttempts: 1,
+      showAnswerMode: "after_submit",
+      proctorEnabled: true,
+      maxTabSwitches: 3,
+      audioName: "",
+      passageTitle: "The Evolution of Mechanical Timekeeping",
+      passageText: "Long before pocket watches became commonplace, monastic communities in medieval Europe developed weight-driven turret clocks to regulate daily prayer bells. By the 17th century, Christiaan Huygens introduced the pendulum clock, reducing daily error from fifteen minutes to less than fifteen seconds.",
+      createdBy: "GV001",
+      createdAt: now - 7 * DAY_MS,
+      questions: [
+        {
+          id: "Q1",
+          type: "mcq",
+          prompt: "Medieval turret clocks were initially created to help merchants schedule ship departures.",
+          options: ["TRUE", "FALSE", "NOT GIVEN"],
+          correct: "1",
+          points: 5.0,
+          image: ""
+        },
+        {
+          id: "Q2",
+          type: "mcq",
+          prompt: "Christiaan Huygens' pendulum clock improved accuracy to under fifteen seconds per day.",
+          options: ["TRUE", "FALSE", "NOT GIVEN"],
+          correct: "0",
+          points: 5.0,
+          image: ""
+        }
+      ]
+    },
+    {
+      id: "HW-006",
+      classId: "PRE-IELTS-K08",
+      title: "Reading Foundation – Skimming & Scanning Practice (Unit 4)",
+      skill: "Reading",
+      creationMode: "manual",
+      durationMin: 20,
+      openAt: now - 1 * DAY_MS,
+      dueAt: noonOffset(2),
+      maxAttempts: 2,
+      showAnswerMode: "after_submit",
+      proctorEnabled: false,
+      maxTabSwitches: 3,
+      audioName: "",
+      passageTitle: "Why Public Parks Matter in Growing Cities",
+      passageText: "Urban parks provide free spaces for exercise, social connection, and biodiversity. Studies show that residents living within 500 metres of a park walk an average of 35 minutes more per week than those without nearby green space.",
+      createdBy: "GV001",
+      createdAt: now - 1 * DAY_MS,
+      questions: [
+        {
+          id: "Q1",
+          type: "fill",
+          prompt: "Residents living within ______ metres of a park walk more each week.",
+          options: [],
+          correct: "500",
+          points: 5.0,
+          image: ""
+        },
+        {
+          id: "Q2",
+          type: "fill",
+          prompt: "On average, they walk ______ minutes more per week.",
+          options: [],
+          correct: "35",
+          points: 5.0,
+          image: ""
+        }
+      ]
+    }
+  ];
+
+  var hwSubmissions = [
+    {
+      id: "SUB-001",
+      hwId: "HW-001",
+      classId: "IELTS-65-K12",
+      studentId: "HV002",
+      attemptNo: 1,
+      submittedAt: now - 10 * HOUR_MS,
+      status: "Đã chấm",
+      tabSwitches: 0,
+      flagged: false,
+      answers: { Q1: "1", Q2: "1", Q3: "3.4", Q4: "19" },
+      autoScore: 10.0,
+      maxScore: 10.0,
+      totalScore: 10.0,
+      manualGrades: {},
+      generalFeedback: "Hoàn thành xuất sắc, nắm chắc kỹ năng đọc định vị số liệu.",
+      gradedBy: "SYSTEM",
+      gradedAt: now - 10 * HOUR_MS
+    },
+    {
+      id: "SUB-002",
+      hwId: "HW-001",
+      classId: "IELTS-65-K12",
+      studentId: "HV003",
+      attemptNo: 1,
+      submittedAt: now - 7 * HOUR_MS,
+      status: "Đã chấm",
+      tabSwitches: 4,
+      flagged: true,
+      answers: { Q1: "1", Q2: "0", Q3: "3.4", Q4: "19" },
+      autoScore: 7.5,
+      maxScore: 10.0,
+      totalScore: 7.5,
+      manualGrades: {},
+      generalFeedback: "",
+      gradedBy: "SYSTEM",
+      gradedAt: now - 7 * HOUR_MS
+    },
+    {
+      id: "SUB-003",
+      hwId: "HW-002",
+      classId: "IELTS-65-K12",
+      studentId: "HV001",
+      attemptNo: 1,
+      submittedAt: now - 3 * HOUR_MS,
+      status: "Chờ chấm",
+      tabSwitches: 1,
+      flagged: false,
+      answers: {
+        Q1: "In recent years, hybrid and remote working arrangements have become standard practice across numerous industries. While critics warn that physical separation can erode organizational cohesion, I firmly believe that flexible home-working policies generate stronger long-term benefits when managed thoughtfully.\n\nOn the one hand, opponents of remote work raise valid concerns regarding collaboration and workplace culture. Spontaneous conversations in shared offices frequently spark creative problem-solving and help junior employees absorb professional norms from experienced mentors. Without regular face-to-face interaction, misunderstandings in digital messages may arise more easily, and new hires might feel isolated from team objectives.\n\nOn the other hand, working from home offers substantial gains in both individual efficiency and personal well-being. Eliminating daily commutes saves employees up to two hours each day, allowing them to start tasks with higher mental energy and devote more time to family or health. Moreover, quieter home environments often enable deeper concentration on analytical work compared to noisy open-plan offices. Companies also benefit from reduced overhead expenses and access to broader talent pools beyond a single city.\n\nIn conclusion, although full-time isolation can challenge team bonding, adopting a balanced model where staff work remotely several days a week combines the best of both worlds. By scheduling intentional in-office collaboration days alongside focused remote work, businesses can sustain a vibrant culture while empowering employees to thrive."
+      },
+      autoScore: 0,
+      maxScore: 9.0,
+      totalScore: null,
+      manualGrades: {},
+      generalFeedback: "",
+      gradedBy: null,
+      gradedAt: null
+    },
+    {
+      id: "SUB-004",
+      hwId: "HW-002",
+      classId: "IELTS-65-K12",
+      studentId: "HV002",
+      attemptNo: 1,
+      submittedAt: now - 5 * HOUR_MS,
+      status: "Chờ chấm",
+      isDraft: true,
+      tabSwitches: 0,
+      flagged: false,
+      answers: {
+        Q1: "Nowadays, remote work is becoming very popular in many companies around the world. Some people think it helps workers save time and stay productive, whereas others believe office attendance is essential for teamwork. This essay will discuss both perspectives before presenting my own opinion.\n\nFirst of all, working from home allows staff to avoid traffic jams and organize their daily schedule more flexibly. As a result, many employees report lower stress levels and better concentration when completing independent reports. Nevertheless, working remotely can make quick discussions harder because team members have to wait for emails or online meetings, which may slow down urgent projects and weaken social relationships among colleagues.\n\nIn my view, a hybrid working policy of two to three days at home each week is the most practical approach for modern enterprises."
+      },
+      autoScore: 0,
+      maxScore: 9.0,
+      totalScore: null,
+      manualGrades: {
+        Q1: {
+          criteria: { c1: 6.5, c2: 6.0, c3: "", c4: "" },
+          band: null,
+          comment: "Bố cục rõ ràng, cần mở rộng thêm ví dụ ở thân bài 2."
+        }
+      },
+      generalFeedback: "Đang chấm nháp, sẽ bổ sung nhận xét ngữ pháp và từ vựng.",
+      gradedBy: "GV001",
+      gradedAt: null
+    },
+    {
+      id: "SUB-005",
+      hwId: "HW-002",
+      classId: "IELTS-65-K12",
+      studentId: "HV003",
+      attemptNo: 1,
+      submittedAt: now - 14 * HOUR_MS,
+      status: "Đã chấm",
+      tabSwitches: 0,
+      flagged: false,
+      answers: {
+        Q1: "Remote work policies have reshaped modern employment. While working in a shared office strengthens spontaneous teamwork, working from home increases autonomy and reduces commuting fatigue. Overall, combining scheduled office days with remote flexibility enables companies to preserve culture while boosting productivity."
+      },
+      autoScore: 0,
+      maxScore: 9.0,
+      totalScore: 6.5,
+      manualGrades: {
+        Q1: {
+          criteria: { c1: 6.5, c2: 6.5, c3: 6.0, c4: 6.5 },
+          band: 6.5,
+          comment: "Trả lời đúng trọng tâm đề bài, liên kết đoạn mượt mà. Cần đa dạng hóa collocations học thuật hơn."
+        }
+      },
+      generalFeedback: "Bài làm tốt, đạt mục tiêu Band 6.5. Chú ý mở rộng độ dài lập luận cho mỗi quan điểm.",
+      gradedBy: "GV001",
+      gradedAt: now - 8 * HOUR_MS
+    },
+    {
+      id: "SUB-006",
+      hwId: "HW-002",
+      classId: "IELTS-65-K12",
+      studentId: "HV005",
+      attemptNo: 1,
+      submittedAt: now - 2 * HOUR_MS,
+      status: "Chờ chấm",
+      tabSwitches: 5,
+      flagged: true,
+      answers: {
+        Q1: "Working from home has become increasingly common since digital communication tools improved rapidly. Supporters highlight better work-life balance and higher productivity, while critics emphasize the importance of face-to-face collaboration for maintaining a strong corporate identity. In my opinion, flexible hybrid schedules provide the strongest long-term outcomes for both employers and staff."
+      },
+      autoScore: 0,
+      maxScore: 9.0,
+      totalScore: null,
+      manualGrades: {},
+      generalFeedback: "",
+      gradedBy: null,
+      gradedAt: null
+    },
+    {
+      id: "SUB-007",
+      hwId: "HW-003",
+      classId: "IELTS-65-K12",
+      studentId: "HV001",
+      attemptNo: 1,
+      submittedAt: now - 4 * HOUR_MS,
+      status: "Chờ chấm",
+      tabSwitches: 0,
+      flagged: false,
+      answers: {
+        Q1: {
+          audioName: "speaking_hv001_part2_skill.webm",
+          durationSec: 114,
+          note: "Em đã ghi âm đủ 4 ý trên Cue Card về kỹ năng lập trình phân tích dữ liệu Python học trong 2 tháng gần đây."
+        }
+      },
+      autoScore: 0,
+      maxScore: 9.0,
+      totalScore: null,
+      manualGrades: {},
+      generalFeedback: "",
+      gradedBy: null,
+      gradedAt: null
+    },
+    {
+      id: "SUB-008",
+      hwId: "HW-005",
+      classId: "IELTS-65-K12",
+      studentId: "HV001",
+      attemptNo: 1,
+      submittedAt: now - 2 * DAY_MS,
+      status: "Đã chấm",
+      tabSwitches: 0,
+      flagged: false,
+      answers: { Q1: "1", Q2: "0" },
+      autoScore: 10.0,
+      maxScore: 10.0,
+      totalScore: 10.0,
+      manualGrades: {},
+      generalFeedback: "Chính xác tuyệt đối cả 2 câu True/False/Not Given.",
+      gradedBy: "SYSTEM",
+      gradedAt: now - 2 * DAY_MS
+    }
+  ];
+
   return {
     users: users,
     classes: classes,
     sessions: sessions,
     exams: exams,
+    homeworks: homeworks,
+    hwSubmissions: hwSubmissions,
     notifications: notifications,
     complaints: complaints,
     fails: {},
@@ -541,7 +978,9 @@ function createInitialDB() {
     fpFails: {},
     fpLockedUntil: {},
     fpDailyAccess: { date: new Date().toISOString().slice(0, 10), count: 0 },
-    nextComplaintSeq: 7
+    nextComplaintSeq: 7,
+    nextHwSeq: 7,
+    nextSubSeq: 9
   };
 }
 

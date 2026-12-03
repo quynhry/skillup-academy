@@ -117,6 +117,7 @@ var UI = {
   classMgmt: {
     courseFilter: "all"
   },
+  hw: null,
   modal: null,
   drawer: null,
   adjDraft: null
@@ -424,6 +425,8 @@ function addUpcomingSessionForClass(classId, silent) {
 /* ==================== Auth Actions ==================== */
 function loginAs(u) {
   fpStopTimer();
+  if (typeof hwStopTimer === "function") hwStopTimer();
+  UI.hw = typeof hwDefaultState === "function" ? hwDefaultState() : null;
   UI.userId = u.id;
   UI.view = "app";
   UI.nav = u.mustChangePass
@@ -1280,6 +1283,9 @@ function navigateTo(key) {
     UI.userMgmt.mode = "list";
     UI.userMgmt.search = "";
     UI.userMgmt.filterRole = "all";
+  } else if (key === "homework") {
+    if (typeof hwStopTimer === "function") hwStopTimer();
+    UI.hw = typeof hwDefaultState === "function" ? hwDefaultState() : null;
   }
   render();
 }
@@ -4886,7 +4892,7 @@ function renderAppView() {
           { key: "classes", icon: "book", label: "Lớp học phụ trách", badge: 0 },
           { key: "attendance", icon: "checkBox", label: "Điểm danh", badge: staffNeedCount, warn: true },
           { key: "audit", icon: "history", label: "Lịch sử điều chỉnh", badge: 0 },
-          { key: "homework", icon: "clipboard", label: "Bài tập về nhà", badge: 0 },
+          { key: "homework", icon: "clipboard", label: "Bài tập về nhà", badge: typeof hwCountPendingForUser === "function" ? hwCountPendingForUser(u) : 0, warn: true },
           { key: "exams", icon: "file", label: "Kết quả kiểm tra", badge: 0 },
           { key: "makeup", icon: "video", label: "Lịch học bù", badge: 0 }
         ]
@@ -4906,7 +4912,7 @@ function renderAppView() {
           { key: "overview", icon: "home", label: "Tổng quan", badge: 0 },
           { key: "classes", icon: "book", label: "Lớp học & Lịch học", badge: 0 },
           { key: "attendance", icon: "checkBox", label: "Điểm danh", badge: 0 },
-          { key: "homework", icon: "clipboard", label: "Bài tập về nhà", badge: 0 },
+          { key: "homework", icon: "clipboard", label: "Bài tập về nhà", badge: typeof hwCountPendingForUser === "function" ? hwCountPendingForUser(u) : 0, warn: true },
           { key: "exams", icon: "file", label: "Kết quả kiểm tra", badge: 0 },
           { key: "makeup", icon: "video", label: "Đăng ký học bù", badge: 0 }
         ]
@@ -4935,7 +4941,7 @@ function renderAppView() {
           { key: "reports", icon: "barChart", label: "Báo cáo cơ sở", badge: 0 },
           { key: "classes", icon: "book", label: "Quản lý lớp học", badge: 0 },
           { key: "attendance", icon: "checkBox", label: "Điểm danh", badge: 0 },
-          { key: "homework", icon: "clipboard", label: "Bài tập về nhà", badge: 0 },
+          { key: "homework", icon: "clipboard", label: "Bài tập về nhà", badge: typeof hwCountPendingForUser === "function" ? hwCountPendingForUser(u) : 0, warn: true },
           { key: "exams", icon: "file", label: "Kết quả kiểm tra", badge: 0 },
           { key: "makeup", icon: "video", label: "Điều phối học bù", badge: 0 }
         ]
@@ -4988,6 +4994,11 @@ function renderAppView() {
   } else if (UI.nav === "complaints") {
     if (UI.complaint.mode === "create") subCrumb = "Gửi khiếu nại mới";
     else if (UI.complaint.mode === "detail" && UI.complaint.selectedCode) subCrumb = UI.complaint.selectedCode;
+  } else if (UI.nav === "homework") {
+    if (UI.hw && UI.hw.classId) {
+      var hwCls = getClass(UI.hw.classId);
+      if (hwCls) subCrumb = hwCls.name;
+    }
   } else if (UI.nav === "attendance") {
     if (isStaffRole(u.role) && UI.staff.classId) {
       var stCls = getClass(UI.staff.classId);
@@ -5007,7 +5018,9 @@ function renderAppView() {
     mainContent = renderUserManagementHub(u);
   } else if (UI.nav === "complaints") {
     mainContent = renderComplaintsHub();
-  } else if (["classes", "homework", "exams", "makeup", "commitment", "ielts", "retake", "reports"].indexOf(UI.nav) !== -1) {
+  } else if (UI.nav === "homework" && typeof renderHomeworkHub === "function") {
+    mainContent = renderHomeworkHub(u);
+  } else if (["classes", "exams", "makeup", "commitment", "ielts", "retake", "reports"].indexOf(UI.nav) !== -1) {
     mainContent = renderPvdModuleView(UI.nav, u);
   } else if (isStaffRole(u.role)) {
     mainContent = UI.nav === "overview" ? renderStaffOverview(u) : UI.nav === "audit" ? renderStaffAllAuditView(u) : renderStaffView();
@@ -5072,7 +5085,7 @@ function render() {
   var root = $("root");
   if (!root) return;
   var activeEl = document.activeElement;
-  var focusIds = ["staff-search", "class-search", "kn-search", "usr-search"];
+  var focusIds = ["staff-search", "class-search", "kn-search", "usr-search", "hw-search"];
   var focusId = activeEl && focusIds.indexOf(activeEl.id) !== -1 ? activeEl.id : null;
   var selStart = focusId ? activeEl.selectionStart : null;
   var selEnd = focusId ? activeEl.selectionEnd : null;
@@ -5108,6 +5121,9 @@ function applyInitialStateParam() {
     var sc = params.get("screen");
 
     if (sc) {
+      if (sc.indexOf("hw_") === 0 && typeof hwApplyScreenParam === "function" && hwApplyScreenParam(sc)) {
+        return;
+      }
       if (sc === "staff_classes") {
         loginAs(getUser("GV001"));
         navigateTo("attendance");
