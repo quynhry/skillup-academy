@@ -42,6 +42,12 @@ var CLS_WINDOW_TYPE_LABEL = {
   cancel: "Hủy lớp"
 };
 
+var CLS_WINDOW_DURATION = {
+  register: 3,
+  transfer: 2,
+  cancel: 2
+};
+
 function clsInitState() {
   if (!UI.cls) {
     UI.cls = {
@@ -618,7 +624,7 @@ function renderClassListView(u) {
                   '<td>' + clsStatusChip(c) + '</td>' +
                   '<td style="text-align:right;white-space:nowrap;">' +
                     '<div class="tbl-icon-actions" style="justify-content:flex-end;">' +
-                      ((isGvu || isGvt) && st === "draft"
+                      (isGvt && st === "draft"
                         ? '<button type="button" class="btn btn-primary btn-sm" onclick="event.stopPropagation();clsOpenImportPage(\'' + esc(c.id) + '\')">Nhập DS HV</button>'
                         : '') +
                       ((isAssignedGvu || isGvt) && st === "waiting" && n < 17
@@ -2044,10 +2050,48 @@ function clsSendActivationEmails(classId, singleStudentId) {
 }
 
 function clsNotifyCskhActivation(classId) {
+  var cls = getClass(classId);
   var batch = (DB.activationBatches || []).find(function (b) { return b.classId === classId; });
   if (!batch) return;
-  var pending = batch.items.filter(function (it) { return it.emailStatus === "failed" || it.activationStatus === "pending"; });
-  toast("Đã tổng hợp " + pending.length + " trường hợp gửi thất bại / chưa kích hoạt và gửi thông báo tới CSKH liên hệ nhắc nhở.");
+  var sel = UI.cls.selectedActIds || {};
+  var selIds = Object.keys(sel).filter(function (k) { return sel[k]; });
+  var pending = batch.items.filter(function (it) {
+    var needHelp = it.emailStatus === "failed" || it.activationStatus === "pending";
+    return selIds.length ? (needHelp && !!sel[it.studentId]) : needHelp;
+  });
+  if (!pending.length) {
+    toast("Không có trường hợp gửi thất bại hoặc chưa kích hoạt nào được chọn.", "warn");
+    return;
+  }
+  var csv = "\uFEFFMaDangNhap,HoTen,EmailNhanThongBao,LaPhuHuynh,TrangThaiKichHoat,TrangThaiEmail,Loi\n" + pending.map(function (it) {
+    return [
+      it.studentId,
+      it.name,
+      it.recipientEmail,
+      it.isParentRecipient ? "Phu huynh (<16t)" : "Hoc vien",
+      it.activationStatus === "activated" ? "Da kich hoat" : "Chua kich hoat",
+      it.emailStatus === "failed" ? "Gui that bai" : (it.emailStatus === "sent" ? "Da gui" : "Chua gui"),
+      it.error || ""
+    ].map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(",");
+  }).join("\n");
+  try {
+    if (typeof Blob !== "undefined" && typeof URL !== "undefined" && URL.createObjectURL) {
+      var blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "DS_GuiCSKH_KichHoat_" + classId + ".csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+  } catch (ex) {}
+  clsAddAuditLog(classId, "Tải danh sách chưa kích hoạt / gửi lỗi chuyển CSKH", "Xuất danh sách " + pending.length + " học viên lớp " + (cls ? cls.name : classId) + " để CSKH liên hệ trực tiếp.", currentUser().id, {
+    category: "student",
+    badgeLabel: "Chuyển CSKH"
+  });
+  saveDB(DB);
+  toast("Đã tải xuống danh sách " + pending.length + " trường hợp gửi thất bại / chưa kích hoạt và gửi thông báo tới CSKH liên hệ trực tiếp.");
+  render();
 }
 
 function clsExportActivationList(classId) {
@@ -2105,7 +2149,7 @@ function renderClassActivationTab(cls, u) {
         '</div>' +
         '<div class="flex items-center gap-8 wrap">' +
           '<button type="button" class="btn btn-primary btn-sm" onclick="clsSendActivationEmails(\'' + esc(cls.id) + '\')">' + ic("send", "ic-sm") + ' Gửi Email đã chọn</button>' +
-          ((failedCount > 0 || pendingAct > 0) ? '<button type="button" class="btn btn-soft btn-sm" onclick="clsNotifyCskhActivation(\'' + esc(cls.id) + '\')">Báo CSKH nhắc kích hoạt (' + (failedCount + pendingAct) + ')</button>' : '') +
+          ((failedCount > 0 || pendingAct > 0) ? '<button type="button" class="btn btn-soft btn-sm" onclick="clsNotifyCskhActivation(\'' + esc(cls.id) + '\')">' + ic("download", "ic-sm") + ' Tải DS báo CSKH (' + (failedCount + pendingAct) + ')</button>' : '') +
           '<button type="button" class="btn btn-white btn-sm" onclick="clsExportActivationList(\'' + esc(cls.id) + '\')">' + ic("download", "ic-sm") + ' Xuất file</button>' +
         '</div>' +
       '</div>' +
@@ -2223,7 +2267,7 @@ function renderClassDetailPage(u) {
         '<div class="card-table-head">' +
           '<h3 class="card-title" style="margin:0;">Danh sách học viên (' + n + '/17 đang học)</h3>' +
           '<div class="flex items-center gap-8">' +
-            ((isGvt || u.role === "gvu") && st === "draft"
+            (isGvt && st === "draft"
               ? '<button type="button" class="btn btn-primary btn-sm" onclick="clsOpenImportPage(\'' + esc(cls.id) + '\')">' + ic("upload", "ic-sm") + ' Upload danh sách học viên</button>'
               : '') +
             ((isGvt || isAssignedGvu) && st === "waiting" && n < 17
@@ -2607,7 +2651,7 @@ function clsOpenPrivateHolidayModal(classId, pholId) {
         '<div class="modal-head"><h3>' + (existing ? "Chỉnh sửa ngày nghỉ riêng" : "Thêm mới ngày nghỉ riêng") + '</h3><button type="button" class="popup-close-x" style="position:static;" onclick="closeModal()">' + ic("x") + '</button></div>' +
         '<div class="text-muted mt-8" style="font-size:12.5px;">Áp dụng riêng cho lớp <b>' + esc(cls.name) + ' (' + esc(cls.id) + ')</b> · Tự động điều chỉnh lịch và thông báo tới Nhân sự lớp &amp; Học viên.</div>' +
         (isPast
-          ? '<div class="alert alert-warn mt-12" style="padding:10px 12px;font-size:12.5px;">' + ic("lock", "ic-sm") + '<div>Ngày nghỉ đã bắt đầu hoặc đã qua nên <b>khóa trường Ngày nghỉ</b>. Chỉ được chỉnh sửa Lý do nghỉ.</div></div>'
+          ? '<div class="alert alert-warn mt-12" style="padding:10px 12px;font-size:12.5px;">' + ic("lock", "ic-sm") + '<div>Ngày nghỉ đã bắt đầu hoặc đã qua nên <b>khóa trường Ngày nghỉ</b>. Chỉ được chỉnh sửa Lý do nghỉ và Ghi chú.</div></div>'
           : '') +
         '<form class="mt-12" onsubmit="clsSavePrivateHoliday(event,\'' + esc(classId) + '\',\'' + esc(pholId || "") + '\')" novalidate>' +
           '<label class="field-label" for="phol-date" style="margin-top:0;">Ngày nghỉ <span style="color:var(--danger)">*</span></label>' +
@@ -2615,7 +2659,10 @@ function clsOpenPrivateHolidayModal(classId, pholId) {
           '<div id="phol-date-err" class="field-error"></div>' +
 
           '<label class="field-label" for="phol-reason">Lý do nghỉ</label>' +
-          '<textarea id="phol-reason" class="input" rows="2" placeholder="VD: Bảo trì phòng học hoặc điều chỉnh lịch giảng viên...">' + esc(existing ? (existing.reason || "") : "") + '</textarea>' +
+          '<input id="phol-reason" class="input" placeholder="VD: Bảo trì phòng học hoặc điều chỉnh lịch giảng viên..." value="' + esc(existing ? (existing.reason || "") : "") + '">' +
+
+          '<label class="field-label" for="phol-note">Ghi chú</label>' +
+          '<textarea id="phol-note" class="input" rows="2" placeholder="Ghi chú thêm cho lớp (nếu có)...">' + esc(existing ? (existing.note || "") : "") + '</textarea>' +
 
           '<div class="flex justify-end gap-8 mt-16">' +
             '<button type="button" class="btn btn-ghost" onclick="closeModal()">Hủy</button>' +
@@ -2637,6 +2684,7 @@ function clsSavePrivateHoliday(e, classId, pholId) {
 
   var dateVal = isPast ? existing.date : (($("phol-date") ? $("phol-date").value : "").trim());
   var reasonVal = ($("phol-reason") ? $("phol-reason").value : "").trim();
+  var noteVal = ($("phol-note") ? $("phol-note").value : "").trim();
 
   if (!dateVal) {
     setFieldError("phol-date", "Vui lòng chọn ngày nghỉ riêng");
@@ -2656,15 +2704,18 @@ function clsSavePrivateHoliday(e, classId, pholId) {
   var dateChanged = !existing || existing.date !== dateVal;
   var oldDate = existing ? existing.date : "";
   var oldReason = existing ? (existing.reason || "") : "";
+  var oldNote = existing ? (existing.note || "") : "";
 
   if (existing) {
     existing.date = dateVal;
     existing.reason = reasonVal;
+    existing.note = noteVal;
   } else {
     cls.privateHolidays.push({
       id: "PHOL-" + String(Date.now()).slice(-5),
       date: dateVal,
       reason: reasonVal || "Ngày nghỉ riêng của lớp",
+      note: noteVal,
       createdBy: actor.id,
       createdAt: Date.now()
     });
@@ -2684,11 +2735,14 @@ function clsSavePrivateHoliday(e, classId, pholId) {
           : [{ field: "Ngày nghỉ riêng", oldVal: "Chưa có", newVal: clsFormatVN(dateVal) + " (" + (reasonVal || "Ngày nghỉ riêng") + ")" }]
       });
     }
-  } else if (existing && oldReason !== reasonVal) {
-    clsAddAuditLog(cls.id, "Cập nhật lý do ngày nghỉ riêng (" + clsFormatVN(dateVal) + ")", "Cập nhật lý do ngày nghỉ riêng của lớp.", actor.id, {
+  } else if (existing && (oldReason !== reasonVal || oldNote !== noteVal)) {
+    clsAddAuditLog(cls.id, "Cập nhật thông tin ngày nghỉ riêng (" + clsFormatVN(dateVal) + ")", "Cập nhật lý do / ghi chú ngày nghỉ riêng của lớp.", actor.id, {
       category: "holiday",
       badgeLabel: "Lịch nghỉ riêng",
-      changes: [{ field: "Lý do ngày nghỉ", oldVal: oldReason || "—", newVal: reasonVal || "—" }]
+      changes: [
+        oldReason !== reasonVal ? { field: "Lý do ngày nghỉ", oldVal: oldReason || "—", newVal: reasonVal || "—" } : null,
+        oldNote !== noteVal ? { field: "Ghi chú", oldVal: oldNote || "—", newVal: noteVal || "—" } : null
+      ].filter(Boolean)
     });
   }
   saveDB(DB);
@@ -3327,7 +3381,8 @@ function rtGvtSyncWindowDraft(autoEnd) {
   if ($("rw-type")) d.type = $("rw-type").value;
   if ($("rw-start")) d.startDate = $("rw-start").value;
   if (autoEnd && d.startDate) {
-    d.endDate = clsAddDays(d.startDate, 3);
+    var durDays = CLS_WINDOW_DURATION[d.type] || 3;
+    d.endDate = clsAddDays(d.startDate, durDays);
   }
   if ($("rw-note")) d.note = $("rw-note").value;
 }
@@ -3499,19 +3554,20 @@ function renderStaffRetakeWindowsHub(u) {
 
   if (isGvt && mode === "create") {
     var d = UI.retake.windowDraft || { type: "register", startDate: "2026-12-10", endDate: "2026-12-13", note: "", errors: {} };
+    var durDays = CLS_WINDOW_DURATION[d.type] || 3;
     var errs = d.errors || {};
     return (
       '<div class="mb-12"><button type="button" class="btn-link" onclick="UI.retake.gvtMode=\'list\';render()">' + ic("arrowLeft", "ic-sm") + ' Quay lại danh sách đợt</button></div>' +
       '<div class="kicker">QUẢN LÝ ĐĂNG KÝ HỌC LẠI / TẠO ĐỢT MỚI</div>' +
-      '<div class="page-header"><div><h1>Tạo đợt mới</h1><p>Thiết lập đợt Đăng ký học lại, Chuyển lớp hoặc Hủy lớp. Thời lượng đợt tự động tính 3 ngày theo chính sách trung tâm.</p></div></div>' +
+      '<div class="page-header"><div><h1>Tạo đợt mới</h1><p>Thiết lập đợt Đăng ký học lại (3 ngày), Chuyển lớp (2 ngày) hoặc Hủy lớp (2 ngày) theo chính sách trung tâm.</p></div></div>' +
       '<form class="card usr-edit-form" style="max-width:660px;" onsubmit="rtGvtValidateAndPreview(event)" novalidate>' +
         '<div class="kn-form-row-2">' +
           '<div>' +
             '<label class="field-label" for="rw-type" style="margin-top:0;">Loại đợt <span style="color:var(--danger)">*</span></label>' +
             '<select id="rw-type" class="input" onchange="rtGvtSyncWindowDraft(true);render()">' +
-              '<option value="register"' + (d.type === "register" ? " selected" : "") + '>Đăng ký học lại</option>' +
-              '<option value="transfer"' + (d.type === "transfer" ? " selected" : "") + '>Chuyển lớp</option>' +
-              '<option value="cancel"' + (d.type === "cancel" ? " selected" : "") + '>Hủy lớp</option>' +
+              '<option value="register"' + (d.type === "register" ? " selected" : "") + '>Đăng ký học lại (3 ngày)</option>' +
+              '<option value="transfer"' + (d.type === "transfer" ? " selected" : "") + '>Chuyển lớp (2 ngày)</option>' +
+              '<option value="cancel"' + (d.type === "cancel" ? " selected" : "") + '>Hủy lớp (2 ngày)</option>' +
             '</select>' +
           '</div>' +
           '<div>' +
@@ -3522,7 +3578,7 @@ function renderStaffRetakeWindowsHub(u) {
         '</div>' +
         '<div class="kn-form-row-2 mt-12">' +
           '<div>' +
-            '<label class="field-label" style="margin-top:0;">Ngày kết thúc (tự động +3 ngày)</label>' +
+            '<label class="field-label" style="margin-top:0;">Ngày kết thúc (tự động +' + durDays + ' ngày)</label>' +
             '<input class="input" type="date" value="' + esc(d.endDate) + '" disabled>' +
           '</div>' +
           '<div>' +
@@ -4115,7 +4171,7 @@ function handleClassesScreenRoute(sc) {
     return true;
   }
   if (sc === "cls_import_draft") {
-    loginAs(getUser("GVU001"));
+    loginAs(getUser("GVT001"));
     navigateTo("classes");
     clsOpenImportPage("B1-SK006-161226-170227", "with_issues");
     return true;

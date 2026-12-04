@@ -3,7 +3,7 @@
    Tuân thủ đầy đủ BR01 – BR15 (Quy trình Điểm danh AS-IS & TO-BE)
    ========================================================================== */
 
-var STORAGE_KEY = "skillup_attendance_db_v25";
+var STORAGE_KEY = "skillup_attendance_db_v26";
 var DAY_MS = 86400000;
 var HOUR_MS = 3600000;
 
@@ -1611,7 +1611,7 @@ function createInitialDB() {
     {
       id: "DOT-CL-001",
       type: "transfer",
-      startDate: "2026-12-03",
+      startDate: "2026-12-04",
       endDate: "2026-12-06",
       note: "Đợt hỗ trợ học viên học lại chuyển đổi ca/lớp cùng trình độ trước khai giảng",
       createdBy: "GVT001",
@@ -1625,7 +1625,7 @@ function createInitialDB() {
     {
       id: "DOT-HL-001",
       type: "cancel",
-      startDate: "2026-12-03",
+      startDate: "2026-12-04",
       endDate: "2026-12-06",
       note: "Đợt tiếp nhận yêu cầu hủy lớp học lại trước ngày khai giảng tối thiểu 5 ngày",
       createdBy: "GVT001",
