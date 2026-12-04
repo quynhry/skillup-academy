@@ -2251,6 +2251,147 @@ function renderClassActivationTab(cls, u) {
 }
 
 /* ==================== Class Detail Page (Students, Schedule, 2.8 Private Holidays, Audit) ==================== */
+function clsGetDropRecipient(su) {
+  if (!su) return { email: "hocvien@student.skillup.edu.vn", isParent: false, label: "Học viên" };
+  var under16 = su.dob && clsCalcAge(su.dob) < 16;
+  if (under16 && su.parentEmail) {
+    return { email: su.parentEmail, isParent: true, label: "Phụ huynh (" + (su.parentName || "HV dưới 16 tuổi") + ")" };
+  }
+  return { email: su.email || "hocvien@student.skillup.edu.vn", isParent: false, label: "Học viên" };
+}
+
+function clsOpenDropStudentModal(classId, stuId) {
+  var cls = getClass(classId);
+  if (!cls) return;
+  var su = getUser(stuId);
+  var rec = clsGetDropRecipient(su);
+  var todayStr = clsFormatVN(clsTodayStr());
+
+  UI.modal =
+    '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+      '<div class="modal-box" style="max-width:560px;">' +
+        '<div class="modal-head">' +
+          '<h3>Xác nhận ngừng học &amp; Gửi email thông báo</h3>' +
+          '<button type="button" class="popup-close-x" style="position:static;" onclick="closeModal()">' + ic("x") + '</button>' +
+        '</div>' +
+        '<div class="kn-summary-box mt-12">' +
+          '<div class="kn-summary-row"><span>Học viên</span><b>' + esc(su ? su.name : stuId) + ' (' + esc(stuId) + ')</b></div>' +
+          '<div class="kn-summary-row"><span>Lớp học</span><b>' + esc(cls.name) + ' (' + esc(cls.id) + ')</b></div>' +
+          '<div class="kn-summary-row"><span>Email nhận thông báo</span><b>' + esc(rec.email) + (rec.isParent ? ' <span class="chip chip-warn" style="font-size:10.5px;padding:1px 6px;">Phụ huynh &lt;16t</span>' : '') + '</b></div>' +
+        '</div>' +
+        '<div class="mt-12">' +
+          '<label class="field-label" for="cls-drop-reason" style="margin-top:0;">Lý do ngừng học (tùy chọn)</label>' +
+          '<textarea id="cls-drop-reason" class="input" rows="2" placeholder="VD: Học viên xin bảo lưu / thay đổi lịch học theo nguyện vọng gia đình..."></textarea>' +
+        '</div>' +
+        '<div class="email-preview-card mt-12">' +
+          '<div class="email-preview-meta">' +
+            '<div><b>Tiêu đề email:</b> [SkillUp Academy] Thông báo xác nhận ngừng học – ' + esc(cls.name) + '</div>' +
+            '<div><b>Người nhận:</b> ' + esc(rec.email) + ' (' + esc(rec.label) + ')</div>' +
+          '</div>' +
+          '<div class="email-preview-body" style="font-size:12.5px;line-height:1.55;">' +
+            '<p style="margin:0 0 6px;">Kính gửi ' + (rec.isParent ? ('Quý phụ huynh của học viên <b>' + esc(su ? su.name : stuId) + '</b>') : ('học viên <b>' + esc(su ? su.name : stuId) + '</b>')) + ',</p>' +
+            '<p style="margin:0;">SkillUp Academy xác nhận cập nhật trạng thái <b>Ngừng học</b> tại lớp <b>' + esc(cls.name) + '</b> kể từ ngày <b>' + todayStr + '</b>. Toàn bộ lịch sử điểm danh và kết quả học tập trước thời điểm này vẫn được hệ thống bảo toàn.</p>' +
+          '</div>' +
+        '</div>' +
+        '<div class="flex justify-end gap-8 mt-16">' +
+          '<button type="button" class="btn btn-ghost" onclick="closeModal()">Hủy</button>' +
+          '<button type="button" class="btn btn-danger" onclick="clsConfirmDropStudent(\'' + esc(cls.id) + '\',\'' + esc(stuId) + '\')">' + ic("send", "ic-sm") + ' Xác nhận ngừng học &amp; Gửi email</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  render();
+}
+
+function clsConfirmDropStudent(classId, stuId) {
+  var cls = getClass(classId);
+  if (!cls) return;
+  var entry = (cls.students || []).find(function (s) { return s.id === stuId; });
+  if (!entry || entry.droppedAt) return;
+  var su = getUser(stuId);
+  var rec = clsGetDropRecipient(su);
+  var reasonEl = $("cls-drop-reason");
+  var reason = reasonEl ? reasonEl.value.trim() : "";
+
+  var beforeDrop = clsActiveStudentCount(cls);
+  entry.droppedAt = Date.now();
+  entry.dropReason = reason;
+  entry.dropEmailSentTo = rec.email;
+  entry.dropEmailSentAt = Date.now();
+  var afterDrop = clsActiveStudentCount(cls);
+
+  var auditChanges = [
+    { field: "Trạng thái " + stuId, oldVal: "Đang học", newVal: "Ngừng học" },
+    { field: "Sĩ số đang học", oldVal: beforeDrop + " / 17 học viên", newVal: afterDrop + " / 17 học viên" },
+    { field: "Email thông báo", oldVal: "—", newVal: "Đã gửi tới " + rec.email }
+  ];
+  if (reason) {
+    auditChanges.push({ field: "Lý do ngừng học", oldVal: "—", newVal: reason });
+  }
+
+  clsAddAuditLog(
+    cls.id,
+    "Cập nhật học viên ngừng học & gửi email thông báo",
+    "Học viên " + (su ? su.name : stuId) + " (" + stuId + ") ngừng học · Đã gửi email thông báo tới " + rec.email + (reason ? (" · Lý do: " + reason) : ""),
+    currentUser().id,
+    {
+      category: "student",
+      badgeLabel: "Học viên ngừng học",
+      changes: auditChanges
+    }
+  );
+
+  pushNotification(
+    stuId,
+    "Xác nhận ngừng học – " + cls.name,
+    "Trạng thái học tập của bạn tại lớp " + cls.name + " (" + cls.id + ") đã được chuyển sang Ngừng học. Email xác nhận đã được gửi tới " + rec.email + ".",
+    "info"
+  );
+  clsNotifyClassStakeholders(
+    cls,
+    "Học viên ngừng học – " + cls.name,
+    "Học viên " + (su ? su.name : stuId) + " (" + stuId + ") đã được đánh dấu Ngừng học (sĩ số còn " + afterDrop + "/17). Email thông báo đã gửi tới " + rec.email + ".",
+    { includeGvu: true, includeStaff: true, includeStudents: false, skipUserId: currentUser().id, kind: "info" }
+  );
+
+  UI.modal = null;
+  saveDB(DB);
+  toast("Đã cập nhật Ngừng học cho " + (su ? su.name : stuId) + " và gửi email thông báo tới " + rec.email + ".");
+  render();
+}
+
+function clsOpenDropEmailPreview(classId, stuId) {
+  var cls = getClass(classId);
+  if (!cls) return;
+  var entry = (cls.students || []).find(function (s) { return s.id === stuId; });
+  if (!entry) return;
+  var su = getUser(stuId);
+  var rec = clsGetDropRecipient(su);
+  var emailTo = entry.dropEmailSentTo || rec.email;
+  var sentDate = entry.dropEmailSentAt ? formatDateShort(entry.dropEmailSentAt) : (entry.droppedAt ? formatDateShort(entry.droppedAt) : clsFormatVN(clsTodayStr()));
+
+  UI.modal =
+    '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+      '<div class="modal-box" style="max-width:540px;">' +
+        '<div class="modal-head"><h3>Email thông báo ngừng học đã gửi</h3><button type="button" class="popup-close-x" style="position:static;" onclick="closeModal()">' + ic("x") + '</button></div>' +
+        '<div class="email-preview-card mt-12">' +
+          '<div class="email-preview-meta">' +
+            '<div><b>Người nhận:</b> ' + esc(emailTo) + (rec.isParent ? ' <span class="chip chip-warn">Phụ huynh &lt;16t</span>' : '') + '</div>' +
+            '<div><b>Thời gian gửi:</b> ' + esc(sentDate) + ' · <span class="chip chip-ok" style="padding:1px 7px;font-size:10.5px;">Đã gửi</span></div>' +
+            '<div><b>Tiêu đề:</b> [SkillUp Academy] Thông báo xác nhận ngừng học – ' + esc(cls.name) + '</div>' +
+          '</div>' +
+          '<div class="email-preview-body" style="font-size:13px;line-height:1.6;">' +
+            '<p>Kính gửi ' + (rec.isParent ? ('Quý phụ huynh của học viên <b>' + esc(su ? su.name : stuId) + '</b>') : ('học viên <b>' + esc(su ? su.name : stuId) + '</b>')) + ',</p>' +
+            '<p>Trung tâm xác nhận cập nhật trạng thái <b>Ngừng học</b> tại lớp <b>' + esc(cls.name) + ' (' + esc(cls.id) + ')</b> kể từ ngày <b>' + esc(sentDate) + '</b>.</p>' +
+            (entry.dropReason ? '<p><b>Lý do ghi nhận:</b> ' + esc(entry.dropReason) + '</p>' : '') +
+            '<p>Toàn bộ lịch sử điểm danh và bài tập các buổi học trước thời điểm ngừng học đều được bảo toàn trên hệ thống.</p>' +
+          '</div>' +
+        '</div>' +
+        '<div class="flex justify-end mt-16"><button type="button" class="btn btn-primary" onclick="closeModal()">Đóng</button></div>' +
+      '</div>' +
+    '</div>';
+  render();
+}
+
 function clsToggleStudentDropped(classId, stuId) {
   var cls = getClass(classId);
   if (!cls) return;
@@ -2258,46 +2399,32 @@ function clsToggleStudentDropped(classId, stuId) {
   if (!entry) return;
   var su = getUser(stuId);
   if (entry.droppedAt) {
+    var rec = clsGetDropRecipient(su);
     var beforeN = clsActiveStudentCount(cls);
     entry.droppedAt = null;
     var afterN = clsActiveStudentCount(cls);
     clsAddAuditLog(
       cls.id,
       "Khôi phục trạng thái đang học",
-      "Học viên " + (su ? su.name : stuId) + " (" + stuId + ") quay lại học lớp " + cls.name,
+      "Học viên " + (su ? su.name : stuId) + " (" + stuId + ") quay lại học lớp " + cls.name + " · Đã gửi email thông báo tới " + rec.email,
       currentUser().id,
       {
         category: "student",
         badgeLabel: "Khôi phục học viên",
         changes: [
           { field: "Trạng thái " + stuId, oldVal: "Ngừng học", newVal: "Đang học" },
-          { field: "Sĩ số đang học", oldVal: beforeN + " / 17 học viên", newVal: afterN + " / 17 học viên" }
+          { field: "Sĩ số đang học", oldVal: beforeN + " / 17 học viên", newVal: afterN + " / 17 học viên" },
+          { field: "Email thông báo", oldVal: "—", newVal: "Đã gửi tới " + rec.email }
         ]
       }
     );
-    toast("Đã khôi phục trạng thái Đang học cho " + (su ? su.name : stuId) + ".");
+    pushNotification(stuId, "Khôi phục trạng thái học tập – " + cls.name, "Bạn đã được khôi phục trạng thái Đang học tại lớp " + cls.name + ". Email thông báo đã gửi tới " + rec.email + ".", "ok");
+    toast("Đã khôi phục trạng thái Đang học cho " + (su ? su.name : stuId) + " và gửi email thông báo tới " + rec.email + ".");
+    saveDB(DB);
+    render();
   } else {
-    var beforeDrop = clsActiveStudentCount(cls);
-    entry.droppedAt = Date.now();
-    var afterDrop = clsActiveStudentCount(cls);
-    clsAddAuditLog(
-      cls.id,
-      "Cập nhật học viên ngừng học",
-      "Học viên " + (su ? su.name : stuId) + " (" + stuId + ") ngừng học từ hôm nay · Bảo toàn lịch sử điểm danh trước đó",
-      currentUser().id,
-      {
-        category: "student",
-        badgeLabel: "Học viên ngừng học",
-        changes: [
-          { field: "Trạng thái " + stuId, oldVal: "Đang học", newVal: "Ngừng học" },
-          { field: "Sĩ số đang học", oldVal: beforeDrop + " / 17 học viên", newVal: afterDrop + " / 17 học viên" }
-        ]
-      }
-    );
-    toast("Đã cập nhật trạng thái Ngừng học cho " + (su ? su.name : stuId) + " (bảo toàn lịch sử trước đó).");
+    clsOpenDropStudentModal(classId, stuId);
   }
-  saveDB(DB);
-  render();
 }
 
 function renderClassDetailPage(u) {
@@ -2339,9 +2466,15 @@ function renderClassDetailPage(u) {
                     '<td><span class="kn-code-id">' + esc(entry.id) + '</span></td>' +
                     '<td><b>' + esc(su ? su.name : entry.id) + '</b>' + (entry.isRetake ? ' <span class="chip chip-info" style="font-size:10.5px;padding:1px 7px;">Học lại</span>' : '') + '</td>' +
                     '<td class="text-sm">' + esc(su ? (su.phone + " · " + su.email) : "—") + '</td>' +
-                    '<td>' + (entry.droppedAt ? '<span class="chip chip-muted">Ngừng học từ ' + esc(formatDateShort(entry.droppedAt)) + '</span>' : '<span class="chip chip-dot chip-ok">Đang học</span>') + '</td>' +
+                    '<td>' + (entry.droppedAt
+                      ? '<span class="chip chip-muted">Ngừng học từ ' + esc(formatDateShort(entry.droppedAt)) + '</span>' +
+                        '<div class="text-muted" style="font-size:11px;margin-top:3px;">Đã gửi email tới ' + esc(entry.dropEmailSentTo || clsGetDropRecipient(su).email) + '</div>'
+                      : '<span class="chip chip-dot chip-ok">Đang học</span>') + '</td>' +
                     ((isGvt || isAssignedGvu)
-                      ? '<td style="text-align:right;">' +
+                      ? '<td style="text-align:right;white-space:nowrap;">' +
+                          (entry.droppedAt
+                            ? '<button type="button" class="btn btn-soft btn-sm" onclick="clsOpenDropEmailPreview(\'' + esc(cls.id) + '\',\'' + esc(entry.id) + '\')">Xem email</button> '
+                            : '') +
                           '<button type="button" class="btn btn-ghost btn-sm" onclick="clsToggleStudentDropped(\'' + esc(cls.id) + '\',\'' + esc(entry.id) + '\')">' +
                             (entry.droppedAt ? 'Khôi phục' : 'Đánh dấu ngừng học') +
                           '</button>' +
@@ -4227,6 +4360,13 @@ function handleClassesScreenRoute(sc) {
     loginAs(getUser("GVT001"));
     navigateTo("classes");
     clsOpenDetail("IELTS-65-K12", "students");
+    return true;
+  }
+  if (sc === "cls_drop_student") {
+    loginAs(getUser("GVT001"));
+    navigateTo("classes");
+    clsOpenDetail("IELTS-65-K12", "students");
+    clsOpenDropStudentModal("IELTS-65-K12", "HV001");
     return true;
   }
   if (sc === "cls_detail_audit") {
