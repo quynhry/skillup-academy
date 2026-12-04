@@ -227,7 +227,7 @@ function clsCapacityChip(c) {
   var st = clsGetStatus(c);
   var n = clsActiveStudentCount(c);
   if (st === "draft") return '<span class="chip chip-muted">Chưa nhập HV (' + n + '/17)</span>';
-  if (st === "ended" || c.ended) return '<span class="chip chip-muted">' + n + ' / 17 HV</span>';
+  if (st !== "waiting") return '<span class="chip chip-muted">' + n + ' / 17 HV</span>';
   if (n >= 17) return '<span class="chip chip-er">Đã đạt giới hạn tối đa (' + n + '/17)</span>';
   if (n >= 15) return '<span class="chip chip-warn">Có thể xếp lớp (' + n + '/17)</span>';
   if (n >= 10) return '<span class="chip chip-ok">Ưu tiên xếp lớp (' + n + '/17)</span>';
@@ -564,7 +564,7 @@ function renderClassListView(u) {
     ((isGvt || isGvu)
       ? '<div class="stat-grid">' +
           '<div class="stat-card"><div class="stat-top"><div class="stat-val">' + String(baseList.length).padStart(2, "0") + '</div><div class="stat-icon">' + ic("book") + '</div></div><div class="stat-label">Tổng số lớp học</div><div class="stat-sub">Toàn bộ cơ sở đào tạo</div></div>' +
-          '<div class="stat-card warn"><div class="stat-top"><div class="stat-val">' + String(draftCount).padStart(2, "0") + '</div><div class="stat-icon">' + ic("file") + '</div></div><div class="stat-label">Lớp Nháp</div><div class="stat-sub">Chờ Giáo vụ nhập danh sách HV</div></div>' +
+          '<div class="stat-card warn"><div class="stat-top"><div class="stat-val">' + String(draftCount).padStart(2, "0") + '</div><div class="stat-icon">' + ic("file") + '</div></div><div class="stat-label">Lớp Nháp</div><div class="stat-sub">Chờ GVT nhập danh sách HV</div></div>' +
           '<div class="stat-card"><div class="stat-top"><div class="stat-val">' + String(waitCount).padStart(2, "0") + '</div><div class="stat-icon">' + ic("calendar") + '</div></div><div class="stat-label">Chờ khai giảng</div><div class="stat-sub">Nhận thêm HV / đăng ký học lại</div></div>' +
           '<div class="stat-card ok"><div class="stat-top"><div class="stat-val">' + String(activeCount).padStart(2, "0") + '</div><div class="stat-icon">' + ic("checkBox") + '</div></div><div class="stat-label">Đang diễn ra</div><div class="stat-sub">Đang hoạt động &amp; điểm danh</div></div>' +
         '</div>'
