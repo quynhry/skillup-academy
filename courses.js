@@ -143,6 +143,79 @@ function crsBackToList() {
   render();
 }
 
+function crsSerializeMaterial(m) {
+  var isFld = !!(m && (m.isFolder || m.type === "Folder"));
+  return JSON.stringify({
+    name: String((m && m.name) || "").trim(),
+    category: crsGetMaterialCategoryKey(m),
+    type: isFld ? "Folder" : String((m && m.type) || "PDF"),
+    size: String((m && m.size) || "2.0 MB"),
+    isFolder: isFld,
+    files: isFld && Array.isArray(m.files)
+      ? m.files.map(function (cf) {
+          return (cf.relativePath || cf.name) + "|" + (cf.type || "") + "|" + (cf.size || "");
+        })
+      : []
+  });
+}
+
+function crsHasUnsavedChanges() {
+  var st = crsEnsureState();
+  var d = st.draft;
+  if (!d) return false;
+  if (st.mode === "create") {
+    return !!(
+      String(d.name || "").trim() ||
+      String(d.levelKey || "").trim() ||
+      String(d.targetScore || "").trim() ||
+      String(d.totalSessions || "").trim() ||
+      String(d.description || "").trim() ||
+      (d.materials && d.materials.length > 0)
+    );
+  }
+  if (st.mode === "edit" && st.editingId) {
+    var ex = crsGet(st.editingId);
+    if (!ex) return false;
+    var exHw = ex.totalHomeworks != null ? ex.totalHomeworks : Math.max(0, (ex.totalSessions || 0) - 2);
+    var exPct = ex.minHomeworkPct != null ? ex.minHomeworkPct : 80;
+    var exAbs = ex.maxAbsences != null ? ex.maxAbsences : 3;
+    var exMk = ex.maxMakeups != null ? ex.maxMakeups : 3;
+    if (String(d.name || "").trim() !== String(ex.name || "").trim()) return true;
+    if (String(d.levelKey || "") !== String(ex.levelKey || "Foundation")) return true;
+    if (String(d.targetScore || "").trim() !== String(ex.targetScore || "").trim()) return true;
+    if (String(d.totalSessions || "").trim() !== String(ex.totalSessions)) return true;
+    if (String(d.totalHomeworks || "").trim() !== String(exHw)) return true;
+    if (String(d.minHomeworkPct != null ? d.minHomeworkPct : "80").trim() !== String(exPct)) return true;
+    if (String(d.maxAbsences != null ? d.maxAbsences : "3").trim() !== String(exAbs)) return true;
+    if (String(d.maxMakeups != null ? d.maxMakeups : "3").trim() !== String(exMk)) return true;
+    if (String(d.description || "").trim() !== String(ex.description || "").trim()) return true;
+    var oldMats = (ex.materials || []).map(crsSerializeMaterial).join(";;");
+    var newMats = (d.materials || []).map(crsSerializeMaterial).join(";;");
+    if (oldMats !== newMats) return true;
+  }
+  return false;
+}
+
+function crsRequestCancelForm() {
+  if (!crsHasUnsavedChanges()) {
+    return crsBackToList();
+  }
+  UI.modal =
+    '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+      '<div class="popup-alert-box">' +
+        '<button type="button" class="popup-close-x" onclick="closeModal()" aria-label="Đóng">' + ic("x") + '</button>' +
+        '<div class="popup-icon-circle warn">' + ic("alert", "ic-lg") + '</div>' +
+        '<h3>Hủy các thay đổi chưa lưu?</h3>' +
+        '<p>Bạn có các thông tin hoặc tài liệu đã chỉnh sửa nhưng chưa lưu. Nếu rời khỏi trang, toàn bộ thay đổi này sẽ bị hủy bỏ.</p>' +
+        '<div class="popup-alert-actions">' +
+          '<button type="button" class="btn btn-ghost" onclick="closeModal()">Tiếp tục chỉnh sửa</button>' +
+          '<button type="button" class="btn btn-danger" onclick="crsBackToList()">Rời đi và hủy thay đổi</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  render();
+}
+
 /* ==================== Create & Edit Actions ==================== */
 function crsOpenCreate() {
   var u = currentUser();
@@ -214,6 +287,7 @@ function crsDraftSet(field, val, shouldRender) {
   if (!d) return;
   d[field] = val;
   d.errors = [];
+  d.notice = null;
   if (d.fieldErrors) delete d.fieldErrors[field];
   if (field === "levelKey") {
     var lv = CRS_LEVEL_OPTIONS.find(function (o) { return o.key === val; });
@@ -531,6 +605,8 @@ function crsMatSubmit(e) {
 
   if (m.fromCourseForm && st.draft) {
     createdItems.forEach(function (it) { st.draft.materials.push(it); });
+    st.draft.notice = null;
+    st.draft.errors = [];
     if (st.draft.matCategoryFilter && st.draft.matCategoryFilter !== "all" && st.draft.matCategoryFilter !== m.category) {
       st.draft.matCategoryFilter = "all";
     }
@@ -805,6 +881,8 @@ function crsDraftUpdateMaterial(idx, field, val, shouldRender) {
   var d = crsEnsureState().draft;
   if (!d || !d.materials[idx]) return;
   d.materials[idx][field] = val;
+  d.notice = null;
+  d.errors = [];
   if (field === "category") {
     var catObj = CRS_MATERIAL_CATEGORIES.find(function (c) { return c.key === val; });
     if (catObj) d.materials[idx].categoryLabel = catObj.title;
@@ -1130,6 +1208,7 @@ function crsSaveCourse(e) {
 
   var errs = [];
   var fErrs = {};
+  d.notice = null;
 
   if (!crsCanManage(u)) {
     errs.push("Bạn không có quyền tạo hoặc chỉnh sửa khóa học trên hệ thống.");
@@ -1168,9 +1247,9 @@ function crsSaveCourse(e) {
     fErrs.levelKey = "Trường này là bắt buộc";
   }
 
-  if (!targetScoreRaw || isNaN(targetScoreNum) || targetScoreNum < 1 || targetScoreNum > 9) {
-    errs.push("Điểm mục tiêu IELTS phải nằm trong khoảng 1.0 – 9.0.");
-    fErrs.targetScore = "Nhập điểm mục tiêu hợp lệ (1.0 – 9.0)";
+  if (!targetScoreRaw || isNaN(targetScoreNum) || targetScoreNum < 1 || targetScoreNum > 9 || Math.abs(Math.round(targetScoreNum * 2) - targetScoreNum * 2) > 0.001) {
+    errs.push("Điểm mục tiêu IELTS phải nằm trong khoảng 1.0 – 9.0 theo bước 0.5 (VD: 3.5, 4.5, 6.5).");
+    fErrs.targetScore = "Nhập điểm IELTS hợp lệ (1.0 – 9.0, bước 0.5)";
   }
 
   if (isNaN(totalSessions) || totalSessions <= 0 || totalSessions > 120) {
@@ -1183,13 +1262,13 @@ function crsSaveCourse(e) {
     fErrs.totalHomeworks = "Nhập số BTVN hợp lệ";
   }
 
-  if (isNaN(maxAbsencesNum) || maxAbsencesNum < 0 || maxAbsencesNum > 20) {
-    errs.push("Số buổi nghỉ tối đa phải là số nguyên từ 0 đến 20.");
+  if (isNaN(maxAbsencesNum) || maxAbsencesNum < 0 || maxAbsencesNum > 20 || (!isNaN(totalSessions) && totalSessions > 0 && maxAbsencesNum > totalSessions)) {
+    errs.push("Số buổi nghỉ tối đa phải là số nguyên từ 0 đến 20 và không vượt quá tổng số buổi học.");
     fErrs.maxAbsences = "Nhập số buổi nghỉ hợp lệ";
   }
 
-  if (isNaN(maxMakeupsNum) || maxMakeupsNum < 0 || maxMakeupsNum > 20) {
-    errs.push("Số buổi học bù tối đa phải là số nguyên từ 0 đến 20.");
+  if (isNaN(maxMakeupsNum) || maxMakeupsNum < 0 || maxMakeupsNum > 20 || (!isNaN(totalSessions) && totalSessions > 0 && maxMakeupsNum > totalSessions)) {
+    errs.push("Số buổi học bù tối đa phải là số nguyên từ 0 đến 20 và không vượt quá tổng số buổi học.");
     fErrs.maxMakeups = "Nhập số buổi học bù hợp lệ";
   }
 
@@ -1201,9 +1280,17 @@ function crsSaveCourse(e) {
 
   var derivedHw = crsCalcHomeworkSpecs(totalSessions, totalHomeworksNum, isNaN(minPctNum) ? 80 : minPctNum);
 
+  var seenMatKeys = {};
   (d.materials || []).forEach(function (m, idx) {
-    if (!String(m.name || "").trim()) {
-      errs.push("Tài liệu dòng " + (idx + 1) + " chưa có tên.");
+    var mName = String(m.name || "").trim();
+    if (!mName) {
+      errs.push("Tài liệu mục " + (idx + 1) + " chưa có tên.");
+    } else {
+      var dupKey = crsGetMaterialCategoryKey(m) + "::" + mName.toLowerCase();
+      if (seenMatKeys[dupKey]) {
+        errs.push("Tài liệu \"" + mName + "\" bị trùng lặp trong nhóm " + crsInferMaterialCategory(m) + ".");
+      }
+      seenMatKeys[dupKey] = true;
     }
   });
 
@@ -1251,13 +1338,27 @@ function crsSaveCourse(e) {
     }
     if ((existing.maxAbsences != null ? existing.maxAbsences : 3) !== maxAbsencesNum) diffs.push({ field: "Số buổi nghỉ tối đa", oldVal: (existing.maxAbsences != null ? existing.maxAbsences : 3) + " buổi", newVal: maxAbsencesNum + " buổi" });
     if ((existing.maxMakeups != null ? existing.maxMakeups : 3) !== maxMakeupsNum) diffs.push({ field: "Số buổi học bù tối đa", oldVal: (existing.maxMakeups != null ? existing.maxMakeups : 3) + " buổi", newVal: maxMakeupsNum + " buổi" });
-    var oldMatKey = (existing.materials || []).map(function (m) { return m.name; }).join("|");
-    var newMatKey = cleanMats.map(function (m) { return m.name; }).join("|");
-    if (oldMatKey !== newMatKey) {
-      diffs.push({ field: "Tài liệu khóa học", oldVal: (existing.materials || []).length + " tài liệu", newVal: cleanMats.length + " tài liệu" });
+    var oldMatSig = (existing.materials || []).map(crsSerializeMaterial).join(";;");
+    var newMatSig = cleanMats.map(crsSerializeMaterial).join(";;");
+    if (oldMatSig !== newMatSig) {
+      diffs.push({ field: "Tài liệu khóa học", oldVal: (existing.materials || []).length + " tài liệu", newVal: cleanMats.length + " tài liệu (đã cập nhật)" });
     }
     if ((existing.description || "") !== String(d.description || "").trim()) {
       diffs.push({ field: "Mô tả mục tiêu", oldVal: existing.description ? "Bản cũ" : "Trống", newVal: "Đã cập nhật mô tả" });
+    }
+
+    if (diffs.length === 0) {
+      d.editingMatIdx = null;
+      d.errors = [];
+      d.fieldErrors = {};
+      d.notice = {
+        kind: "warn",
+        title: "Chưa có thay đổi nào để lưu",
+        text: "Thông tin khóa học và danh sách học liệu hiện tại giống hoàn toàn với phiên bản đang lưu (v" + (existing.version || 1) + "). Vui lòng chỉnh sửa ít nhất một thông tin hoặc học liệu trước khi bấm Lưu thay đổi."
+      };
+      render();
+      toast("Chưa có thay đổi nào để lưu.", "warn");
+      return;
     }
 
     var oldVer = existing.version || 1;
@@ -1852,8 +1953,12 @@ function crsRenderFormView(u) {
     );
   }).join("");
 
+  var noticeBox = d.notice
+    ? '<div class="alert alert-warn mb-16">' + ic("alert") + '<div><b>' + esc(d.notice.title) + ':</b> ' + esc(d.notice.text) + '</div></div>'
+    : '';
+
   return (
-    '<div class="mb-12"><button type="button" class="btn btn-ghost btn-sm" onclick="crsBackToList()">' + ic("arrowLeft", "ic-sm") + ' Quay lại danh sách khóa học</button></div>' +
+    '<div class="mb-12"><button type="button" class="btn btn-ghost btn-sm" onclick="crsRequestCancelForm()">' + ic("arrowLeft", "ic-sm") + ' Quay lại danh sách khóa học</button></div>' +
     '<div class="kicker">' + (isEdit ? "CHỈNH SỬA KHÓA HỌC" : "THÊM MỚI KHÓA HỌC") + '</div>' +
     '<form id="crs-course-form" onsubmit="crsSaveCourse(event)" novalidate>' +
       '<div class="page-header">' +
@@ -1863,13 +1968,14 @@ function crsRenderFormView(u) {
             : "Nhập thông tin khóa học, trình độ (level), tổng số buổi học và đính kèm tài liệu giảng dạy chuẩn.") +
         '</p></div>' +
         '<div class="flex items-center gap-8 shrink-0">' +
-          '<button type="button" class="btn btn-white" onclick="crsBackToList()">Hủy</button>' +
+          '<button type="button" class="btn btn-white" onclick="crsRequestCancelForm()">Hủy</button>' +
           '<button type="submit" class="btn btn-primary btn-lg">' + ic("check", "ic-sm") + (isEdit ? ' Lưu thay đổi' : ' Lưu khóa học') + '</button>' +
         '</div>' +
       '</div>' +
       (isEdit
         ? '<div class="alert alert-warn mb-16">' + ic("info") + '<div><b>Phạm vi áp dụng thay đổi:</b> Những thay đổi về thông tin khóa học và tài liệu chỉ áp dụng cho <b>các lớp học được mở mới sau thời điểm chỉnh sửa</b>. ' + (clsInfo.active > 0 ? ('Hiện có <b>' + clsInfo.active + ' lớp học đang diễn ra</b> sẽ giữ nguyên cấu hình ban đầu.') : 'Các lớp học đã mở trước đó sẽ không bị thay đổi.') + '</div></div>'
         : '') +
+      noticeBox +
       errBox +
       '<div class="crs-form-grid">' +
         '<div class="card usr-edit-form" style="margin-bottom:0;">' +
@@ -2062,6 +2168,21 @@ function crsApplyScreenParam(sc) {
     loginAs(getUser("GVT001"));
     navigateTo("courses");
     crsOpenEdit("CRS-004");
+    return true;
+  }
+  if (sc === "crs_edit_nochange") {
+    loginAs(getUser("GVT001"));
+    navigateTo("courses");
+    crsOpenEdit("CRS-004");
+    crsSaveCourse();
+    return true;
+  }
+  if (sc === "crs_edit_discard") {
+    loginAs(getUser("GVT001"));
+    navigateTo("courses");
+    crsOpenEdit("CRS-004");
+    crsDraftSet("totalSessions", "44", false);
+    crsRequestCancelForm();
     return true;
   }
   if (sc === "crs_edit_err") {
