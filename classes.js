@@ -2948,7 +2948,7 @@ function clsOpenPrivateHolidayModal(classId, pholId) {
         '<div class="modal-head"><h3>' + (existing ? "Chỉnh sửa ngày nghỉ riêng" : "Thêm mới ngày nghỉ riêng") + '</h3><button type="button" class="popup-close-x" style="position:static;" onclick="closeModal()">' + ic("x") + '</button></div>' +
         '<div class="text-muted mt-8" style="font-size:12.5px;">Áp dụng riêng cho lớp <b>' + esc(cls.name) + ' (' + esc(cls.id) + ')</b> · Tự động điều chỉnh lịch và thông báo tới Nhân sự lớp &amp; Học viên.</div>' +
         (isPast
-          ? '<div class="alert alert-warn mt-12" style="padding:10px 12px;font-size:12.5px;">' + ic("lock", "ic-sm") + '<div>Ngày nghỉ đã bắt đầu hoặc đã qua nên <b>khóa khoảng thời gian nghỉ</b>. Chỉ được chỉnh sửa Lý do nghỉ và Ghi chú.</div></div>'
+          ? '<div class="alert alert-warn mt-12" style="padding:10px 12px;font-size:12.5px;">' + ic("lock", "ic-sm") + '<div>Ngày nghỉ đã bắt đầu hoặc đã qua nên <b>khóa khoảng thời gian nghỉ</b>. Chỉ được chỉnh sửa Lý do nghỉ.</div></div>'
           : '') +
         '<form class="mt-12" onsubmit="clsSavePrivateHoliday(event,\'' + esc(classId) + '\',\'' + esc(pholId || "") + '\')" novalidate>' +
           '<div class="kn-form-row-2">' +
@@ -2964,11 +2964,8 @@ function clsOpenPrivateHolidayModal(classId, pholId) {
             '</div>' +
           '</div>' +
 
-          '<label class="field-label" for="phol-reason">Lý do nghỉ</label>' +
-          '<input id="phol-reason" class="input" placeholder="VD: Bảo trì phòng học hoặc điều chỉnh lịch giảng viên..." value="' + esc(existing ? (existing.reason || "") : "") + '">' +
-
-          '<label class="field-label" for="phol-note">Ghi chú</label>' +
-          '<textarea id="phol-note" class="input" rows="2" placeholder="Ghi chú thêm cho lớp (nếu có)...">' + esc(existing ? (existing.note || "") : "") + '</textarea>' +
+          '<label class="field-label" for="phol-reason">Lý do nghỉ (nếu có)</label>' +
+          '<textarea id="phol-reason" class="input" rows="2" placeholder="VD: Bảo trì phòng học hoặc điều chỉnh lịch giảng viên...">' + esc(existing ? (existing.reason || "") : "") + '</textarea>' +
 
           '<div class="flex justify-end gap-8 mt-16">' +
             '<button type="button" class="btn btn-ghost" onclick="closeModal()">Hủy</button>' +
@@ -4652,6 +4649,31 @@ function handleClassesScreenRoute(sc) {
     clsOpenCommonHolidayModal();
     return true;
   }
+  if (sc === "cls_holiday_common_err") {
+    loginAs(getUser("GVT001"));
+    navigateTo("classes");
+    clsOpenList("holidays");
+    clsOpenCommonHolidayModal();
+    if ($("chol-start")) $("chol-start").value = "2027-02-18";
+    if ($("chol-end")) $("chol-end").value = "2027-02-22";
+    if ($("chol-name")) $("chol-name").value = "";
+    clsSaveCommonHoliday();
+    return true;
+  }
+  if (sc === "cls_holiday_common_edit") {
+    loginAs(getUser("GVT001"));
+    navigateTo("classes");
+    clsOpenList("holidays");
+    clsOpenCommonHolidayModal("CHOL-003");
+    return true;
+  }
+  if (sc === "cls_holiday_common_delete") {
+    loginAs(getUser("GVT001"));
+    navigateTo("classes");
+    clsOpenList("holidays");
+    clsConfirmDeleteCommonHoliday("CHOL-002");
+    return true;
+  }
   if (sc === "cls_holidays_private") {
     loginAs(getUser("GVU001"));
     navigateTo("classes");
@@ -4663,6 +4685,37 @@ function handleClassesScreenRoute(sc) {
     navigateTo("classes");
     clsOpenDetail("IELTS-65-K12", "private_holidays");
     clsOpenPrivateHolidayModal("IELTS-65-K12");
+    return true;
+  }
+  if (sc === "cls_holiday_private_err") {
+    loginAs(getUser("GVU001"));
+    navigateTo("classes");
+    clsOpenDetail("IELTS-65-K12", "private_holidays");
+    clsOpenPrivateHolidayModal("IELTS-65-K12");
+    if ($("phol-start")) $("phol-start").value = "2026-12-18";
+    if ($("phol-end")) $("phol-end").value = "2026-12-18";
+    clsSavePrivateHoliday(null, "IELTS-65-K12", "");
+    return true;
+  }
+  if (sc === "cls_holiday_private_edit") {
+    loginAs(getUser("GVU001"));
+    navigateTo("classes");
+    clsOpenDetail("IELTS-65-K12", "private_holidays");
+    clsOpenPrivateHolidayModal("IELTS-65-K12", "PHOL-002");
+    return true;
+  }
+  if (sc === "cls_holiday_private_edit_past") {
+    loginAs(getUser("GVU001"));
+    navigateTo("classes");
+    clsOpenDetail("IELTS-65-K12", "private_holidays");
+    clsOpenPrivateHolidayModal("IELTS-65-K12", "PHOL-001");
+    return true;
+  }
+  if (sc === "cls_holiday_private_delete") {
+    loginAs(getUser("GVU001"));
+    navigateTo("classes");
+    clsOpenDetail("IELTS-65-K12", "private_holidays");
+    clsConfirmDeletePrivateHoliday("IELTS-65-K12", "PHOL-002");
     return true;
   }
   if (sc === "cls_schedule_logs") {
