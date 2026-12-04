@@ -603,7 +603,7 @@ function clsSyncCreateDraft() {
   if ($("cc-slot")) d.timeSlot = $("cc-slot").value;
   if ($("cc-start")) d.startDate = $("cc-start").value;
   if ($("cc-sessions")) {
-    var rawSess = $("cc-sessions").value;
+    var rawSess = String($("cc-sessions").value || "").replace(/[^0-9]/g, "");
     d.totalSessions = rawSess === "" ? "" : (parseInt(rawSess, 10) || "");
   }
   if ($("cc-campus")) d.campus = $("cc-campus").value;
@@ -629,15 +629,15 @@ function clsCreateFieldChange(resetStaff) {
   if (resetStaff && d) {
     if (!d.course) {
       d.staffId = "";
+      d.totalSessions = "";
     } else {
       var elig = clsGetEligibleStaff(d.course);
       if (!elig.some(function (x) { return x.id === d.staffId; })) {
         d.staffId = "";
       }
-      if (!d.totalSessions) {
-        var courseObj = (DB.courses || []).find(function (x) { return x.name === d.course; });
-        if (courseObj && courseObj.totalSessions) d.totalSessions = courseObj.totalSessions;
-      }
+      var courseObj = (DB.courses || []).find(function (x) { return x.name === d.course; });
+      d.totalSessions = courseObj && courseObj.totalSessions ? courseObj.totalSessions : "";
+      if (d.errors && d.totalSessions) delete d.errors.totalSessions;
     }
   }
   render();
@@ -733,6 +733,8 @@ function renderClassCreatePage(u) {
   var d = UI.cls.createDraft;
   if (!d) { clsOpenCreatePage(); return ""; }
   var errs = d.errors || {};
+  var selectedCourse = d.course ? (DB.courses || []).find(function (x) { return x.name === d.course; }) : null;
+  if (selectedCourse && !d.totalSessions) d.totalSessions = selectedCourse.totalSessions;
   var lvlCode = d.course ? (CLS_LEVEL_MAP[d.course] || "B1") : "";
   var sessNum = parseInt(d.totalSessions, 10) || 0;
   var canPreview = !!(d.course && d.schedule && d.startDate && sessNum >= 6);
@@ -772,6 +774,20 @@ function renderClassCreatePage(u) {
           '</div>' +
         '</div>' +
 
+        (selectedCourse
+          ? '<div class="cls-course-spec-card mt-12">' +
+              '<div class="cls-course-spec-head">' + ic("book", "ic-sm") + ' <b>Thông tin chuẩn hóa: ' + esc(selectedCourse.name) + '</b> <span class="chip chip-ok">Mục tiêu IELTS ' + esc(selectedCourse.targetScore || "—") + '</span></div>' +
+              '<div class="cls-course-spec-grid">' +
+                '<div class="cls-spec-pill"><span>Số buổi học</span><b>' + (selectedCourse.totalSessions || 0) + ' buổi</b></div>' +
+                '<div class="cls-spec-pill"><span>Số BTVN</span><b>' + (selectedCourse.totalHomeworks || 0) + ' bài</b></div>' +
+                '<div class="cls-spec-pill"><span>Nghỉ tối đa</span><b>' + (selectedCourse.maxAbsences || 3) + ' buổi</b></div>' +
+                '<div class="cls-spec-pill"><span>Học bù tối đa</span><b>' + (selectedCourse.maxMakeups || 3) + ' buổi</b></div>' +
+                '<div class="cls-spec-pill"><span>BTVN tối thiểu (80%)</span><b>' + (selectedCourse.minHomeworks || 0) + ' bài</b></div>' +
+                '<div class="cls-spec-pill"><span>Thiếu BTVN tối đa</span><b>' + (selectedCourse.maxMissingHomeworks || 0) + ' bài</b></div>' +
+              '</div>' +
+            '</div>'
+          : '') +
+
         '<div class="kn-form-row-2 mt-12">' +
           '<div>' +
             '<label class="field-label" for="cc-sched" style="margin-top:0;">Lịch học cố định trong tuần <span style="color:var(--danger)">*</span></label>' +
@@ -803,7 +819,7 @@ function renderClassCreatePage(u) {
           '</div>' +
           '<div>' +
             '<label class="field-label" for="cc-sessions" style="margin-top:0;">Tổng số buổi học <span style="color:var(--danger)">*</span></label>' +
-            '<input id="cc-sessions" class="input' + (errs.totalSessions ? ' is-error' : '') + '" type="number" min="6" max="60" placeholder="VD: 24" value="' + esc(d.totalSessions === "" ? "" : String(d.totalSessions)) + '" onchange="clsCreateFieldChange(false)">' +
+            '<input id="cc-sessions" class="input' + (errs.totalSessions ? ' is-error' : '') + '" type="text" readonly placeholder="Tự động hiện khi chọn khóa học" value="' + esc(d.totalSessions ? (d.totalSessions + " buổi") : "") + '" style="background:var(--bg-subtle);font-weight:700;color:var(--primary);">' +
             clsRenderFieldErr(errs.totalSessions) +
           '</div>' +
         '</div>' +
@@ -3625,7 +3641,7 @@ function handleClassesScreenRoute(sc) {
     UI.cls.createDraft.schedule = "2–4–6";
     UI.cls.createDraft.timeSlot = "18:30 – 20:30";
     UI.cls.createDraft.startDate = "2026-12-21";
-    UI.cls.createDraft.totalSessions = 24;
+    UI.cls.createDraft.totalSessions = 42;
     UI.cls.createDraft.campus = "Cơ sở Chùa Bộc";
     UI.cls.createDraft.room = "P305";
     UI.cls.createDraft.gvuId = "GVU003";

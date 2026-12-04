@@ -661,7 +661,7 @@ function crsApplyScreenParam(sc) {
     loginAs(getUser("GVT001"));
     navigateTo("courses");
     UI.courses.search = "Writing";
-    UI.courses.filterSessions = "21_30";
+    UI.courses.filterSessions = "gt30";
     render();
     return true;
   }
