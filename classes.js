@@ -4118,6 +4118,16 @@ function handleClassesScreenRoute(sc) {
     clsOpenEditPage("IELTS-65-K12");
     return true;
   }
+  if (sc === "cls_edit_conflict") {
+    loginAs(getUser("GVT001"));
+    navigateTo("classes");
+    clsOpenEditPage("IELTS-65-K12");
+    UI.cls.editDraft.roomCode = "P206";
+    UI.cls.editDraft.staff = ["GV002"];
+    render();
+    clsSubmitEdit();
+    return true;
+  }
   if (sc === "cls_create") {
     loginAs(getUser("GVT001"));
     navigateTo("classes");
