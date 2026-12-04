@@ -258,13 +258,17 @@ function clsFindStudentByNamePhone(name, phone) {
   }) || null;
 }
 
-function clsAddAuditLog(classId, action, detail, actorId) {
+function clsAddAuditLog(classId, action, detail, actorId, meta) {
+  meta = meta || {};
   DB.classAuditLogs = DB.classAuditLogs || [];
   DB.classAuditLogs.unshift({
     id: "CLOG-" + String(Date.now()).slice(-6),
     classId: classId,
+    category: meta.category || "class", // schedule | student | staff | class
+    badgeLabel: meta.badgeLabel || "Nghiệp vụ lớp",
     action: action,
     detail: detail,
+    changes: meta.changes || [],
     by: actorId || (currentUser() ? currentUser().id : "SYSTEM"),
     at: Date.now()
   });
@@ -1166,11 +1170,21 @@ function clsCommitStudentsToClass(cls, validRows, isSupplement) {
   }
 
   var newTotal = clsActiveStudentCount(cls);
+  var prevTotal = Math.max(0, newTotal - validRows.length);
+  var addedNames = batchItems.map(function (b) { return b.name + " (" + b.studentId + ")"; });
+  var namesPreview = addedNames.slice(0, 4).join(", ") + (addedNames.length > 4 ? " và " + (addedNames.length - 4) + " học viên khác" : "");
   clsAddAuditLog(
     cls.id,
     isSupplement ? ("Thêm bổ sung " + validRows.length + " học viên") : ("Nhập danh sách " + validRows.length + " học viên & mở lớp"),
-    "Tạo mới " + createdCount + " TK, dùng lại " + reusedCount + " TK cũ · Sĩ số mới: " + newTotal + "/17 · Đồng bộ Điểm danh & BTVN",
-    actor.id
+    "Học viên mới: " + namesPreview + " · Tạo mới " + createdCount + " TK, dùng lại " + reusedCount + " TK cũ · Đồng bộ Điểm danh & BTVN",
+    actor.id,
+    {
+      category: "student",
+      badgeLabel: isSupplement ? "Thêm học viên mới" : "Nhập DS học viên",
+      changes: [
+        { field: "Sĩ số lớp", oldVal: prevTotal + " / 17 học viên", newVal: newTotal + " / 17 học viên" }
+      ]
+    }
   );
 
   clsNotifyClassStakeholders(
@@ -1751,12 +1765,42 @@ function clsToggleStudentDropped(classId, stuId) {
   if (!entry) return;
   var su = getUser(stuId);
   if (entry.droppedAt) {
+    var beforeN = clsActiveStudentCount(cls);
     entry.droppedAt = null;
-    clsAddAuditLog(cls.id, "Khôi phục trạng thái đang học", "Học viên " + (su ? su.name : stuId) + " (" + stuId + ")", currentUser().id);
+    var afterN = clsActiveStudentCount(cls);
+    clsAddAuditLog(
+      cls.id,
+      "Khôi phục trạng thái đang học",
+      "Học viên " + (su ? su.name : stuId) + " (" + stuId + ") quay lại học lớp " + cls.name,
+      currentUser().id,
+      {
+        category: "student",
+        badgeLabel: "Khôi phục học viên",
+        changes: [
+          { field: "Trạng thái " + stuId, oldVal: "Ngừng học", newVal: "Đang học" },
+          { field: "Sĩ số đang học", oldVal: beforeN + " / 17 học viên", newVal: afterN + " / 17 học viên" }
+        ]
+      }
+    );
     toast("Đã khôi phục trạng thái Đang học cho " + (su ? su.name : stuId) + ".");
   } else {
+    var beforeDrop = clsActiveStudentCount(cls);
     entry.droppedAt = Date.now();
-    clsAddAuditLog(cls.id, "Cập nhật học viên ngừng học", "Học viên " + (su ? su.name : stuId) + " (" + stuId + ") ngừng học từ hôm nay; giữ nguyên lịch sử điểm danh trước đó", currentUser().id);
+    var afterDrop = clsActiveStudentCount(cls);
+    clsAddAuditLog(
+      cls.id,
+      "Cập nhật học viên ngừng học",
+      "Học viên " + (su ? su.name : stuId) + " (" + stuId + ") ngừng học từ hôm nay · Bảo toàn lịch sử điểm danh trước đó",
+      currentUser().id,
+      {
+        category: "student",
+        badgeLabel: "Học viên ngừng học",
+        changes: [
+          { field: "Trạng thái " + stuId, oldVal: "Đang học", newVal: "Ngừng học" },
+          { field: "Sĩ số đang học", oldVal: beforeDrop + " / 17 học viên", newVal: afterDrop + " / 17 học viên" }
+        ]
+      }
+    );
     toast("Đã cập nhật trạng thái Ngừng học cho " + (su ? su.name : stuId) + " (bảo toàn lịch sử trước đó).");
   }
   saveDB(DB);
@@ -1847,39 +1891,84 @@ function renderClassDetailPage(u) {
   } else if (tab === "private_holidays") {
     tabBody = renderPrivateHolidaysTab(cls, u);
   } else {
+    var auditFlt = UI.cls.auditFilter || "all";
+    var unified = [];
+
+    schedLogs.forEach(function (l) {
+      unified.push({
+        at: l.at,
+        by: l.by,
+        category: "schedule",
+        badgeClass: l.scope === "common" ? "chip-pr" : "chip-warn",
+        badgeLabel: l.scope === "common" ? "Lịch học · Nghỉ chung" : "Lịch học · Nghỉ riêng",
+        title: l.reason,
+        detail: l.notifiedRoles ? ("Đã gửi thông báo tới: " + l.notifiedRoles) : "",
+        changes: [{ field: "Điều chỉnh lịch", oldVal: l.beforeText, newVal: l.afterText }]
+      });
+    });
+
+    clsLogs.forEach(function (l) {
+      var cat = l.category || "class";
+      var bCls = cat === "schedule" ? "chip-pr" : cat === "staff" ? "chip-info" : cat === "student" ? ((l.badgeLabel || "").indexOf("ngừng") !== -1 || (l.badgeLabel || "").indexOf("Hủy") !== -1 ? "chip-er" : "chip-ok") : "chip-muted";
+      unified.push({
+        at: l.at,
+        by: l.by,
+        category: cat,
+        badgeClass: bCls,
+        badgeLabel: l.badgeLabel || "Nghiệp vụ lớp",
+        title: l.action,
+        detail: l.detail,
+        changes: l.changes || []
+      });
+    });
+
+    unified.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+
+    var countSched = unified.filter(function (x) { return x.category === "schedule"; }).length;
+    var countStu = unified.filter(function (x) { return x.category === "student"; }).length;
+    var countStaff = unified.filter(function (x) { return x.category === "staff"; }).length;
+    var filteredLogs = auditFlt === "all" ? unified : unified.filter(function (x) { return x.category === auditFlt; });
+
     tabBody =
       '<div class="card">' +
-        '<h3 class="card-title mb-12">Lịch sử thay đổi lớp &amp; điều chỉnh lịch học</h3>' +
-        (schedLogs.length || clsLogs.length
+        '<div class="flex items-center justify-between wrap gap-8 mb-12">' +
+          '<div>' +
+            '<h3 class="card-title" style="margin:0;">Lịch sử thay đổi toàn diện của lớp (' + unified.length + ')</h3>' +
+            '<div class="text-muted" style="font-size:12px;">Ghi nhận đầy đủ mọi biến động: lịch học, thêm/ngừng học viên, đăng ký/chuyển/hủy học lại, thay đổi Giáo vụ &amp; Nhân sự lớp (không thể xóa).</div>' +
+          '</div>' +
+          '<div class="kn-pill-tabs">' +
+            '<button type="button" class="kn-pill-tab ' + (auditFlt === "all" ? "active" : "") + '" onclick="UI.cls.auditFilter=\'all\';render()">Tất cả (' + unified.length + ')</button>' +
+            '<button type="button" class="kn-pill-tab ' + (auditFlt === "schedule" ? "active" : "") + '" onclick="UI.cls.auditFilter=\'schedule\';render()">Lịch học (' + countSched + ')</button>' +
+            '<button type="button" class="kn-pill-tab ' + (auditFlt === "student" ? "active" : "") + '" onclick="UI.cls.auditFilter=\'student\';render()">Học viên (' + countStu + ')</button>' +
+            '<button type="button" class="kn-pill-tab ' + (auditFlt === "staff" ? "active" : "") + '" onclick="UI.cls.auditFilter=\'staff\';render()">Giáo vụ &amp; NSL (' + countStaff + ')</button>' +
+          '</div>' +
+        '</div>' +
+        (filteredLogs.length
           ? '<div class="usr-timeline">' +
-              schedLogs.map(function (l) {
-                var act = getUser(l.by);
+              filteredLogs.map(function (item) {
+                var act = getUser(item.by);
+                var roleTxt = act && ROLE_SHORT[act.role] ? (" · " + ROLE_SHORT[act.role]) : "";
                 return (
                   '<div class="usr-tl-item">' +
                     '<div class="usr-tl-dot"></div>' +
                     '<div class="usr-tl-body">' +
-                      '<div class="usr-tl-head"><div><b>' + esc(act ? act.name : l.by) + '</b> · <span class="text-muted">' + formatDateTime(l.at) + '</span></div><span class="chip ' + (l.scope === "common" ? "chip-pr" : "chip-warn") + '">' + (l.scope === "common" ? "Lịch nghỉ chung" : "Lịch nghỉ riêng") + '</span></div>' +
-                      '<div class="text-sm mt-8"><b>' + esc(l.reason) + '</b></div>' +
-                      '<div class="usr-tl-diff mt-8"><span class="usr-diff-old">' + esc(l.beforeText) + '</span> → <span class="usr-diff-new">' + esc(l.afterText) + '</span></div>' +
-                      '<div class="text-muted" style="font-size:11.5px;margin-top:4px;">Đã thông báo: ' + esc(l.notifiedRoles) + '</div>' +
-                    '</div>' +
-                  '</div>'
-                );
-              }).join("") +
-              clsLogs.map(function (l) {
-                var act = getUser(l.by);
-                return (
-                  '<div class="usr-tl-item">' +
-                    '<div class="usr-tl-dot"></div>' +
-                    '<div class="usr-tl-body">' +
-                      '<div class="usr-tl-head"><div><b>' + esc(act ? act.name : l.by) + '</b> · <span class="text-muted">' + formatDateTime(l.at) + '</span></div><span class="chip chip-ok">Nghiệp vụ lớp</span></div>' +
-                      '<div class="text-sm mt-8"><b>' + esc(l.action) + '</b> — ' + esc(l.detail) + '</div>' +
+                      '<div class="usr-tl-head">' +
+                        '<div><b>' + esc(act ? act.name : item.by) + '</b> <span class="text-muted">(' + esc(item.by) + esc(roleTxt) + ') · ' + formatDateTime(item.at) + '</span></div>' +
+                        '<span class="chip ' + item.badgeClass + '">' + esc(item.badgeLabel) + '</span>' +
+                      '</div>' +
+                      '<div class="text-sm mt-8"><b>' + esc(item.title) + '</b></div>' +
+                      (item.changes && item.changes.length
+                        ? item.changes.map(function (ch) {
+                            return '<div class="usr-tl-diff mt-8"><span class="text-muted" style="font-weight:600;">' + esc(ch.field) + ':</span> <span class="usr-diff-old">' + esc(ch.oldVal) + '</span> → <span class="usr-diff-new">' + esc(ch.newVal) + '</span></div>';
+                          }).join("")
+                        : '') +
+                      (item.detail ? '<div class="text-muted" style="font-size:12px;margin-top:5px;">' + esc(item.detail) + '</div>' : '') +
                     '</div>' +
                   '</div>'
                 );
               }).join("") +
             '</div>'
-          : '<div class="empty-state">Chưa có lịch sử thay đổi nào cho lớp học này.</div>') +
+          : '<div class="empty-state">Chưa có bản ghi nào thuộc nhóm lọc này.</div>') +
       '</div>';
   }
 
@@ -2401,7 +2490,11 @@ function rtHvRegisterClass(entId, classId) {
   ent.registeredClassId = cls.id;
   var newCount = clsActiveStudentCount(cls);
 
-  clsAddAuditLog(cls.id, "Học viên đăng ký học lại", u.name + " (" + u.id + ") đăng ký lớp học lại · Sĩ số mới: " + newCount + "/17", u.id);
+  clsAddAuditLog(cls.id, "Học viên đăng ký học lại", u.name + " (" + u.id + ") đăng ký lớp học lại", u.id, {
+    category: "student",
+    badgeLabel: "Đăng ký học lại",
+    changes: [{ field: "Sĩ số lớp", oldVal: Math.max(0, newCount - 1) + " / 17 học viên", newVal: newCount + " / 17 học viên (+ " + u.name + ")" }]
+  });
   clsNotifyClassStakeholders(
     cls,
     "Đăng ký học lại mới – " + cls.name,
@@ -2457,8 +2550,16 @@ function rtHvTransferClass(entId, newClassId) {
 
   var oldN = clsActiveStudentCount(oldCls);
   var newN = clsActiveStudentCount(newCls);
-  clsAddAuditLog(oldCls.id, "Học viên chuyển sang lớp khác", u.name + " (" + u.id + ") chuyển sang " + newCls.name + " · Sĩ số mới: " + oldN + "/17", u.id);
-  clsAddAuditLog(newCls.id, "Học viên chuyển lớp học lại đến", u.name + " (" + u.id + ") chuyển từ " + oldCls.name + " · Sĩ số mới: " + newN + "/17", u.id);
+  clsAddAuditLog(oldCls.id, "Học viên chuyển sang lớp khác", u.name + " (" + u.id + ") chuyển sang " + newCls.name, u.id, {
+    category: "student",
+    badgeLabel: "Chuyển lớp học lại",
+    changes: [{ field: "Sĩ số lớp", oldVal: (oldN + 1) + " / 17 học viên", newVal: oldN + " / 17 học viên (- " + u.name + ")" }]
+  });
+  clsAddAuditLog(newCls.id, "Học viên chuyển lớp học lại đến", u.name + " (" + u.id + ") chuyển từ " + oldCls.name, u.id, {
+    category: "student",
+    badgeLabel: "Chuyển lớp học lại",
+    changes: [{ field: "Sĩ số lớp", oldVal: Math.max(0, newN - 1) + " / 17 học viên", newVal: newN + " / 17 học viên (+ " + u.name + ")" }]
+  });
 
   clsNotifyClassStakeholders(
     newCls,
@@ -2557,7 +2658,11 @@ function rtHvDoCancel(entId) {
   ent.registeredClassId = null;
   ent.cancelUsed = (ent.cancelUsed || 0) + 1;
 
-  clsAddAuditLog(cls.id, "Học viên hủy lớp học lại", u.name + " (" + u.id + ") hủy đăng ký lớp · Sĩ số mới: " + newN + "/17 · Đồng bộ Điểm danh & BTVN", u.id);
+  clsAddAuditLog(cls.id, "Học viên hủy lớp học lại", u.name + " (" + u.id + ") hủy đăng ký lớp · Đồng bộ Điểm danh & BTVN", u.id, {
+    category: "student",
+    badgeLabel: "Hủy lớp học lại",
+    changes: [{ field: "Sĩ số lớp", oldVal: (newN + 1) + " / 17 học viên", newVal: newN + " / 17 học viên (- " + u.name + ")" }]
+  });
   clsNotifyClassStakeholders(
     cls,
     "Hủy lớp học lại – " + cls.name,
@@ -3189,24 +3294,31 @@ function clsSubmitEdit(e) {
   }
 
   var actor = currentUser();
-  var diffs = [];
+  var changes = [];
+  var hasStaffChange = false;
+  var hasSchedChange = false;
   var oldGvu = cls.gvuId;
   var oldStaff = (cls.staff || []).slice();
   var newRoom = (d.roomCode ? d.roomCode.trim() + " – " : "") + d.campus;
 
   if (cls.name !== d.name.trim()) {
-    diffs.push("Tên lớp: " + cls.name + " → " + d.name.trim());
+    changes.push({ field: "Tên lớp", oldVal: cls.name, newVal: d.name.trim() });
     cls.name = d.name.trim();
   }
   if (cls.room !== newRoom || cls.campus !== d.campus) {
-    diffs.push("Phòng học: " + cls.room + " → " + newRoom);
+    changes.push({ field: "Phòng học", oldVal: cls.room, newVal: newRoom });
     cls.campus = d.campus;
     cls.room = newRoom;
   }
   if (oldGvu !== d.gvuId) {
+    hasStaffChange = true;
     var oldGvuU = getUser(oldGvu);
     var newGvuU = getUser(d.gvuId);
-    diffs.push("Giáo vụ phụ trách: " + (oldGvuU ? oldGvuU.name : oldGvu) + " → " + (newGvuU ? newGvuU.name : d.gvuId));
+    changes.push({
+      field: "Giáo vụ phụ trách",
+      oldVal: oldGvuU ? (oldGvuU.name + " (" + oldGvuU.id + ")") : (oldGvu || "—"),
+      newVal: newGvuU ? (newGvuU.name + " (" + newGvuU.id + ")") : d.gvuId
+    });
     cls.gvuId = d.gvuId;
     if (oldGvu) {
       pushNotification(oldGvu, "Bàn giao phụ trách lớp – " + cls.name, "Giáo vụ trưởng đã chuyển quyền phụ trách lớp " + cls.name + " (" + cls.id + ") sang " + (newGvuU ? newGvuU.name : d.gvuId) + ".", "info");
@@ -3217,9 +3329,10 @@ function clsSubmitEdit(e) {
   var oldStaffKey = oldStaff.slice().sort().join(",");
   var newStaffKey = d.staff.slice().sort().join(",");
   if (oldStaffKey !== newStaffKey) {
-    var oldNames = oldStaff.map(function (id) { var x = getUser(id); return x ? x.name : id; }).join(", ");
-    var newNames = d.staff.map(function (id) { var x = getUser(id); return x ? x.name : id; }).join(", ");
-    diffs.push("Nhân sự lớp phụ trách: " + (oldNames || "—") + " → " + newNames);
+    hasStaffChange = true;
+    var oldNames = oldStaff.map(function (id) { var x = getUser(id); return x ? (x.name + " (" + x.id + ")") : id; }).join(", ");
+    var newNames = d.staff.map(function (id) { var x = getUser(id); return x ? (x.name + " (" + x.id + ")") : id; }).join(", ");
+    changes.push({ field: "Nhân sự lớp phụ trách", oldVal: oldNames || "—", newVal: newNames });
     cls.staff = d.staff.slice();
 
     oldStaff.forEach(function (sid) {
@@ -3237,6 +3350,7 @@ function clsSubmitEdit(e) {
   if (!isRunning) {
     var schedChanged = cls.schedule !== d.schedule || cls.timeSlot !== d.timeSlot || cls.startDate !== d.startDate || cls.totalSessions !== d.totalSessions;
     if (schedChanged) {
+      hasSchedChange = true;
       var prevSched = cls.schedule + " (" + cls.timeSlot + "), KG " + clsFormatVN(cls.startDate);
       cls.schedule = d.schedule;
       cls.timeSlot = d.timeSlot;
@@ -3245,21 +3359,31 @@ function clsSubmitEdit(e) {
       var newSched = clsGenerateSchedule(cls.startDate, cls.schedule, cls.totalSessions, cls.privateHolidays || []);
       cls.endDate = newSched.expectedEndDate;
       clsSyncUpcomingSessions(cls, newSched.dates);
-      diffs.push("Lịch học: " + prevSched + " → " + cls.schedule + " (" + cls.timeSlot + "), KG " + clsFormatVN(cls.startDate));
+      changes.push({ field: "Lịch học lớp", oldVal: prevSched, newVal: cls.schedule + " (" + cls.timeSlot + "), KG " + clsFormatVN(cls.startDate) });
     }
   }
 
-  if (!diffs.length) {
+  if (!changes.length) {
     toast("Chưa có thông tin nào thay đổi.");
     clsOpenDetail(cls.id, "students");
     return;
   }
 
-  clsAddAuditLog(cls.id, "Chỉnh sửa thông tin & phân công lớp", diffs.join(" · "), actor.id);
+  clsAddAuditLog(
+    cls.id,
+    hasStaffChange ? "Thay đổi phân công Giáo vụ / Nhân sự lớp" : (hasSchedChange ? "Cập nhật lịch học lớp" : "Chỉnh sửa thông tin lớp học"),
+    "Đã đồng bộ phân quyền truy cập và gửi thông báo tới nhân sự liên quan",
+    actor.id,
+    {
+      category: hasStaffChange ? "staff" : (hasSchedChange ? "schedule" : "class"),
+      badgeLabel: hasStaffChange ? "Thay đổi Giáo vụ & NSL" : (hasSchedChange ? "Lịch học" : "Thông tin lớp"),
+      changes: changes
+    }
+  );
   saveDB(DB);
   UI.cls.editDraft = null;
   toast("Đã cập nhật thông tin lớp " + cls.name + ", lưu nhật ký và gửi thông báo tới nhân sự liên quan.");
-  clsOpenDetail(cls.id, "students");
+  clsOpenDetail(cls.id, "audit");
 }
 
 function renderClassEditPage(u) {
@@ -3420,6 +3544,13 @@ function handleClassesScreenRoute(sc) {
     loginAs(getUser("GVT001"));
     navigateTo("classes");
     clsOpenDetail("IELTS-65-K12", "students");
+    return true;
+  }
+  if (sc === "cls_detail_audit") {
+    loginAs(getUser("GVT001"));
+    navigateTo("classes");
+    UI.cls.auditFilter = "all";
+    clsOpenDetail("IELTS-65-K12", "audit");
     return true;
   }
   if (sc === "cls_import_draft") {

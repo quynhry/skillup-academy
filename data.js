@@ -3,7 +3,7 @@
    Tuân thủ đầy đủ BR01 – BR15 (Quy trình Điểm danh AS-IS & TO-BE)
    ========================================================================== */
 
-var STORAGE_KEY = "skillup_attendance_db_v18";
+var STORAGE_KEY = "skillup_attendance_db_v19";
 var DAY_MS = 86400000;
 var HOUR_MS = 3600000;
 
@@ -1553,18 +1553,108 @@ function createInitialDB() {
 
   var classAuditLogs = [
     {
+      id: "CLOG-010",
+      classId: "IELTS-65-K12",
+      category: "staff",
+      badgeLabel: "Thay đổi NSL phụ trách",
+      action: "Bổ sung Nhân sự lớp phụ trách",
+      detail: "Cập nhật phân quyền điểm danh, BTVN và gửi thông báo tới nhân sự liên quan",
+      changes: [
+        { field: "Nhân sự lớp phụ trách", oldVal: "ThS. Nguyễn Hoàng Lan (GV001)", newVal: "ThS. Nguyễn Hoàng Lan (GV001), Phạm Gia Huy (GV002)" }
+      ],
+      by: "GVT001",
+      at: now - 5 * DAY_MS
+    },
+    {
+      id: "CLOG-009",
+      classId: "IELTS-65-K12",
+      category: "student",
+      badgeLabel: "Học viên ngừng học",
+      action: "Cập nhật trạng thái học viên ngừng học",
+      detail: "Học viên Phạm Khánh Linh (HV004) ngừng học giữa khóa · Bảo toàn toàn bộ lịch sử điểm danh trước đó",
+      changes: [
+        { field: "Trạng thái HV004", oldVal: "Đang học", newVal: "Ngừng học" },
+        { field: "Sĩ số đang học", oldVal: "6 / 17 học viên", newVal: "5 / 17 học viên" }
+      ],
+      by: "GVU001",
+      at: now - 8 * DAY_MS
+    },
+    {
+      id: "CLOG-008",
+      classId: "IELTS-65-K12",
+      category: "staff",
+      badgeLabel: "Thay đổi Giáo vụ",
+      action: "Bàn giao Giáo vụ phụ trách lớp",
+      detail: "Chuyển quyền điều phối lớp, lịch nghỉ riêng và hỗ trợ học viên sang Đặng Phương Nam (GVU001)",
+      changes: [
+        { field: "Giáo vụ phụ trách", oldVal: "Vũ Thị Thảo My (GVU002)", newVal: "Đặng Phương Nam (GVU001)" }
+      ],
+      by: "GVT001",
+      at: now - 11 * DAY_MS
+    },
+    {
+      id: "CLOG-007",
+      classId: "IELTS-65-K12",
+      category: "student",
+      badgeLabel: "Thêm học viên mới",
+      action: "Thêm bổ sung 1 học viên vào lớp",
+      detail: "Học viên mới: Hoàng Gia Khánh (HV008) · Đồng bộ danh sách sang Điểm danh và BTVN",
+      changes: [
+        { field: "Danh sách học viên", oldVal: "5 học viên", newVal: "6 học viên (+ Hoàng Gia Khánh · HV008)" }
+      ],
+      by: "GVU001",
+      at: now - 13 * DAY_MS
+    },
+    {
+      id: "CLOG-006",
+      classId: "B2-SK007-221226-230227",
+      category: "staff",
+      badgeLabel: "Thay đổi NSL & Giáo vụ",
+      action: "Cập nhật phân công phụ trách lớp",
+      detail: "Điều phối nhân sự phụ trách lớp trước ngày khai giảng và gửi thông báo bàn giao",
+      changes: [
+        { field: "Giáo vụ phụ trách", oldVal: "Bùi Quốc Khánh (GVU003)", newVal: "Đặng Phương Nam (GVU001)" },
+        { field: "Nhân sự lớp phụ trách", oldVal: "ThS. Nguyễn Hoàng Lan (GV001)", newVal: "Phạm Gia Huy (GV002)" }
+      ],
+      by: "GVT001",
+      at: now - 1 * DAY_MS
+    },
+    {
+      id: "CLOG-005",
+      classId: "B2-SK007-221226-230227",
+      category: "student",
+      badgeLabel: "Thêm học viên mới",
+      action: "Thêm bổ sung 2 học viên vào lớp",
+      detail: "Học viên mới: Trần Quốc Bảo (HV023), Lê Khánh Chi (HV024) · Đã tạo danh sách gửi email kích hoạt",
+      changes: [
+        { field: "Sĩ số lớp", oldVal: "10 / 17 học viên", newVal: "12 / 17 học viên (Ưu tiên xếp lớp)" }
+      ],
+      by: "GVU001",
+      at: now - 2 * DAY_MS
+    },
+    {
       id: "CLOG-001",
       classId: "B2-SK007-221226-230227",
-      action: "Tạo lớp mới (Nháp) & nhập danh sách 12 học viên",
-      detail: "Chuyển trạng thái từ Nháp sang Chờ khai giảng · Đồng bộ sang Điểm danh và BTVN",
+      category: "class",
+      badgeLabel: "Khởi tạo & Mở lớp",
+      action: "Tạo lớp mới (Nháp) & nhập danh sách 10 học viên ban đầu",
+      detail: "Đồng bộ danh sách học viên sang Điểm danh, BTVN và Quản lý người dùng",
+      changes: [
+        { field: "Trạng thái lớp", oldVal: "Nháp", newVal: "Chờ khai giảng" }
+      ],
       by: "GVU001",
       at: now - 3 * DAY_MS
     },
     {
       id: "CLOG-002",
       classId: "B1-SK006-161226-170227",
-      action: "Tạo lớp mới",
-      detail: "Sinh mã lớp B1-SK006-161226-170227 · Trạng thái Nháp · Phân công GVU001 & GV004",
+      category: "class",
+      badgeLabel: "Tạo lớp mới",
+      action: "Khởi tạo lớp mới ở trạng thái Nháp",
+      detail: "Sinh mã lớp B1-SK006-161226-170227 · Phân công GVU001 & GV004",
+      changes: [
+        { field: "Trạng thái lớp", oldVal: "Chưa khởi tạo", newVal: "Nháp" }
+      ],
       by: "GVT001",
       at: now - 1 * DAY_MS
     }
