@@ -3168,7 +3168,7 @@ function knOpenAttVerifyModal(classId, sessionId, opts) {
           '<label class="field-label" for="kn-verify-code" style="margin-top:0;">Mã định danh điểm danh (6 ký tự) <span style="color:var(--danger)">*</span></label>' +
           '<div class="code-input-bar">' +
             '<div class="code-input-box">' +
-              '<input id="kn-verify-code" class="input" maxlength="6" autocomplete="off" placeholder="Nhập mã 6 ký tự trên phiếu" value="' + esc(preCode) + '" oninput="knUpdateVerifyCodeCounter(this)">' +
+              '<input id="kn-verify-code" class="input" maxlength="6" autocomplete="off" placeholder="Nhập mã 6 ký tự..." value="' + esc(preCode) + '" oninput="knUpdateVerifyCodeCounter(this)">' +
               '<span id="kn-verify-cnt" class="code-char-count">' + preCode.length + '/6</span>' +
             '</div>' +
             '<div class="tries-indicator">' +
