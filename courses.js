@@ -34,13 +34,39 @@ var CRS_LIBRARY_MATERIALS = [
 
 function crsDefaultState() {
   return {
-    mode: "list", // "list" | "create" | "edit"
+    mode: "list", // "list" | "create" | "edit" | "audit"
     search: "",
     filterLevel: "all",
     filterSessions: "all", // "all" | "le20" | "21_30" | "gt30"
+    auditFilterType: "all",
+    auditFilterCourse: "all",
     editingId: null,
     draft: null
   };
+}
+
+function crsAddAuditLog(entry) {
+  DB.courseAuditLogs = DB.courseAuditLogs || [];
+  DB.courseAuditLogs.unshift({
+    id: "CRSLOG-" + String(Date.now()).slice(-6),
+    courseId: entry.courseId,
+    courseName: entry.courseName,
+    actionType: entry.actionType || "edit", // create | edit | delete
+    versionLabel: entry.versionLabel || "",
+    summary: entry.summary || "",
+    changes: entry.changes || [],
+    by: entry.by || (currentUser() ? currentUser().id : "SYSTEM"),
+    at: Date.now()
+  });
+}
+
+function crsOpenAuditPage(courseId) {
+  var st = crsEnsureState();
+  st.mode = "audit";
+  st.auditFilterType = "all";
+  st.auditFilterCourse = courseId || "all";
+  UI.modal = null;
+  render();
 }
 
 function crsEnsureState() {
@@ -404,6 +430,32 @@ function crsSaveCourse(e) {
   if (st.mode === "edit" && st.editingId) {
     var existing = crsGet(st.editingId);
     if (!existing) return;
+    var diffs = [];
+    if (existing.name !== name) diffs.push({ field: "Tên khóa học", oldVal: existing.name, newVal: name });
+    if (existing.levelKey !== levelKey) diffs.push({ field: "Trình độ", oldVal: existing.level, newVal: crsLevelLabelByKey(levelKey) });
+    if (String(existing.targetScore || "") !== targetScoreRaw) diffs.push({ field: "Điểm mục tiêu IELTS", oldVal: String(existing.targetScore || "—"), newVal: targetScoreRaw });
+    if (existing.totalSessions !== totalSessions) diffs.push({ field: "Số buổi học", oldVal: existing.totalSessions + " buổi", newVal: totalSessions + " buổi" });
+    if ((existing.totalHomeworks || 0) !== derivedHw.totalHomeworks) diffs.push({ field: "Số BTVN", oldVal: (existing.totalHomeworks || 0) + " bài", newVal: derivedHw.totalHomeworks + " bài" });
+    if ((existing.minHomeworkPct != null ? existing.minHomeworkPct : 80) !== minPctNum) {
+      diffs.push({
+        field: "Tỷ lệ BTVN tối thiểu",
+        oldVal: (existing.minHomeworkPct != null ? existing.minHomeworkPct : 80) + "% (" + (existing.minHomeworks || 0) + " bài)",
+        newVal: minPctNum + "% (" + derivedHw.minHomeworks + " bài · thiếu tối đa " + derivedHw.maxMissingHomeworks + ")"
+      });
+    }
+    if ((existing.maxAbsences != null ? existing.maxAbsences : 3) !== maxAbsencesNum) diffs.push({ field: "Số buổi nghỉ tối đa", oldVal: (existing.maxAbsences != null ? existing.maxAbsences : 3) + " buổi", newVal: maxAbsencesNum + " buổi" });
+    if ((existing.maxMakeups != null ? existing.maxMakeups : 3) !== maxMakeupsNum) diffs.push({ field: "Số buổi học bù tối đa", oldVal: (existing.maxMakeups != null ? existing.maxMakeups : 3) + " buổi", newVal: maxMakeupsNum + " buổi" });
+    var oldMatKey = (existing.materials || []).map(function (m) { return m.name; }).join("|");
+    var newMatKey = cleanMats.map(function (m) { return m.name; }).join("|");
+    if (oldMatKey !== newMatKey) {
+      diffs.push({ field: "Tài liệu khóa học", oldVal: (existing.materials || []).length + " tài liệu", newVal: cleanMats.length + " tài liệu" });
+    }
+    if ((existing.description || "") !== String(d.description || "").trim()) {
+      diffs.push({ field: "Mô tả mục tiêu", oldVal: existing.description ? "Bản cũ" : "Trống", newVal: "Đã cập nhật mô tả" });
+    }
+
+    var oldVer = existing.version || 1;
+    var newVer = oldVer + 1;
     existing.name = name;
     existing.levelKey = levelKey;
     existing.level = crsLevelLabelByKey(levelKey);
@@ -417,10 +469,19 @@ function crsSaveCourse(e) {
     existing.maxMissingHomeworks = derivedHw.maxMissingHomeworks;
     existing.description = String(d.description || "").trim();
     existing.materials = cleanMats;
-    existing.version = (existing.version || 1) + 1;
+    existing.version = newVer;
     existing.updatedAt = Date.now();
     existing.updatedBy = u.id;
     // Lưu ý: KHÔNG ghi đè cấu hình của các lớp học đã mở trước đó!
+    crsAddAuditLog({
+      courseId: existing.id,
+      courseName: existing.name,
+      actionType: "edit",
+      versionLabel: "v" + oldVer + " → v" + newVer,
+      summary: "Chỉnh sửa cấu hình khóa học (chỉ áp dụng cho các lớp mở mới sau thời điểm cập nhật)",
+      changes: diffs,
+      by: u.id
+    });
     crsSyncGlobalCourseNames();
     saveDB(DB);
     st.mode = "list";
@@ -450,6 +511,15 @@ function crsSaveCourse(e) {
       materials: cleanMats
     };
     DB.courses.push(newCourse);
+    crsAddAuditLog({
+      courseId: newCourse.id,
+      courseName: newCourse.name,
+      actionType: "create",
+      versionLabel: "v1",
+      summary: "Thêm mới khóa học (Mục tiêu " + targetScoreRaw + " · " + totalSessions + " buổi · " + derivedHw.totalHomeworks + " BTVN · tối thiểu " + minPctNum + "% · " + cleanMats.length + " tài liệu)",
+      changes: [],
+      by: u.id
+    });
     crsSyncGlobalCourseNames();
     saveDB(DB);
     st.mode = "list";
@@ -498,6 +568,38 @@ function crsOpenDetailModal(courseId) {
           '<div style="font-weight:700;font-size:13.5px;margin-bottom:8px;">Danh sách tài liệu khóa học (' + (c.materials || []).length + ')</div>' +
           '<div class="crs-mat-list">' + matHtml + '</div>' +
         '</div>' +
+        (function () {
+          var cLogs = (DB.courseAuditLogs || []).filter(function (l) { return l.courseId === c.id; });
+          return (
+            '<div class="mt-16">' +
+              '<div class="flex items-center justify-between mb-8">' +
+                '<div style="font-weight:700;font-size:13.5px;">' + ic("history", "ic-sm") + ' Lịch sử chỉnh sửa khóa học (' + cLogs.length + ')</div>' +
+                (cLogs.length ? '<button type="button" class="btn-link" style="font-size:12px;" onclick="crsOpenAuditPage(\'' + esc(c.id) + '\')">Xem toàn bộ</button>' : '') +
+              '</div>' +
+              (cLogs.length
+                ? '<div class="usr-timeline">' +
+                    cLogs.slice(0, 3).map(function (l) {
+                      var act = getUser(l.by);
+                      return (
+                        '<div class="usr-tl-item">' +
+                          '<div class="usr-tl-dot"></div>' +
+                          '<div class="usr-tl-body">' +
+                            '<div class="usr-tl-head"><div><b>' + esc(act ? act.name : l.by) + '</b> · <span class="text-muted">' + formatDateTime(l.at) + '</span></div><span class="chip ' + (l.actionType === "create" ? "chip-ok" : "chip-warn") + '">' + esc(l.versionLabel || (l.actionType === "create" ? "Tạo mới" : "Chỉnh sửa")) + '</span></div>' +
+                            '<div class="text-sm mt-8">' + esc(l.summary) + '</div>' +
+                            (l.changes && l.changes.length
+                              ? l.changes.map(function (ch) {
+                                  return '<div class="usr-tl-diff mt-8"><span class="text-muted" style="font-weight:600;">' + esc(ch.field) + ':</span> <span class="usr-diff-old">' + esc(ch.oldVal) + '</span> → <span class="usr-diff-new">' + esc(ch.newVal) + '</span></div>';
+                                }).join("")
+                              : '') +
+                          '</div>' +
+                        '</div>'
+                      );
+                    }).join("") +
+                  '</div>'
+                : '<div class="text-muted text-sm">Chưa có lịch sử chỉnh sửa nào cho khóa học này.</div>') +
+            '</div>'
+          );
+        })() +
         '<div class="modal-foot">' +
           (crsCanManage(currentUser()) ? '<button type="button" class="btn btn-soft" onclick="closeModal();crsOpenEdit(\'' + c.id + '\')">' + ic("edit", "ic-sm") + ' Sửa khóa học</button>' : '') +
           '<button type="button" class="btn btn-primary" onclick="closeModal()">Đóng</button>' +
@@ -558,6 +660,15 @@ function crsExecuteDelete(courseId) {
   if (clsInfo.active > 0) return crsConfirmDeleteModal(courseId);
 
   DB.courses = (DB.courses || []).filter(function (x) { return x.id !== courseId; });
+  crsAddAuditLog({
+    courseId: c.id,
+    courseName: c.name,
+    actionType: "delete",
+    versionLabel: "v" + (c.version || 1),
+    summary: "Xóa khóa học khỏi danh mục đào tạo (không có lớp đang hoạt động)",
+    changes: [],
+    by: u.id
+  });
   crsSyncGlobalCourseNames();
   saveDB(DB);
   UI.modal = null;
@@ -565,9 +676,94 @@ function crsExecuteDelete(courseId) {
   toast("Đã xóa khóa học \"" + c.name + "\" thành công.");
 }
 
+/* ==================== Course Audit History Page ==================== */
+function crsRenderAuditView(u) {
+  var st = crsEnsureState();
+  var logs = (DB.courseAuditLogs || []).slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+  var ft = st.auditFilterType || "all";
+  var fc = st.auditFilterCourse || "all";
+
+  var courseOpts = [];
+  var seenC = {};
+  (DB.courses || []).forEach(function (c) {
+    seenC[c.id] = true;
+    courseOpts.push({ id: c.id, name: c.name });
+  });
+  logs.forEach(function (l) {
+    if (!seenC[l.courseId]) {
+      seenC[l.courseId] = true;
+      courseOpts.push({ id: l.courseId, name: l.courseName + " (đã xóa)" });
+    }
+  });
+
+  var filtered = logs.filter(function (l) {
+    if (ft !== "all" && l.actionType !== ft) return false;
+    if (fc !== "all" && l.courseId !== fc) return false;
+    return true;
+  });
+
+  var cEdit = logs.filter(function (l) { return l.actionType === "edit"; }).length;
+  var cCreate = logs.filter(function (l) { return l.actionType === "create"; }).length;
+  var cDelete = logs.filter(function (l) { return l.actionType === "delete"; }).length;
+
+  return (
+    '<div class="mb-12"><button type="button" class="btn-link" onclick="crsBackToList()">' + ic("arrowLeft", "ic-sm") + ' Quay lại danh sách khóa học</button></div>' +
+    '<div class="kicker">QUẢN LÝ KHÓA HỌC / LỊCH SỬ CHỈNH SỬA</div>' +
+    '<div class="page-header">' +
+      '<div><h1>Lịch sử chỉnh sửa khóa học</h1><p>Lưu vết toàn bộ thao tác thêm mới, cập nhật thông số (số buổi, BTVN, tỷ lệ %, tài liệu) và xóa khóa học theo từng phiên bản.</p></div>' +
+    '</div>' +
+    '<div class="card">' +
+      '<div class="toolbar-row" style="margin-bottom:14px;">' +
+        '<div class="kn-pill-tabs">' +
+          '<button type="button" class="kn-pill-tab ' + (ft === "all" ? "active" : "") + '" onclick="UI.courses.auditFilterType=\'all\';render()">Tất cả (' + logs.length + ')</button>' +
+          '<button type="button" class="kn-pill-tab ' + (ft === "edit" ? "active" : "") + '" onclick="UI.courses.auditFilterType=\'edit\';render()">Chỉnh sửa (' + cEdit + ')</button>' +
+          '<button type="button" class="kn-pill-tab ' + (ft === "create" ? "active" : "") + '" onclick="UI.courses.auditFilterType=\'create\';render()">Thêm mới (' + cCreate + ')</button>' +
+          '<button type="button" class="kn-pill-tab ' + (ft === "delete" ? "active" : "") + '" onclick="UI.courses.auditFilterType=\'delete\';render()">Xóa khóa học (' + cDelete + ')</button>' +
+        '</div>' +
+        '<select class="input" style="width:230px;height:36px;padding:6px 10px;" onchange="UI.courses.auditFilterCourse=this.value;render()">' +
+          '<option value="all"' + (fc === "all" ? " selected" : "") + '>Tất cả khóa học</option>' +
+          courseOpts.map(function (co) {
+            return '<option value="' + esc(co.id) + '"' + (fc === co.id ? " selected" : "") + '>' + esc(co.name) + ' (' + esc(co.id) + ')</option>';
+          }).join("") +
+        '</select>' +
+      '</div>' +
+      (filtered.length
+        ? '<div class="usr-timeline">' +
+            filtered.map(function (l) {
+              var act = getUser(l.by);
+              var roleTxt = act && ROLE_SHORT[act.role] ? (" · " + ROLE_SHORT[act.role]) : "";
+              var badgeCls = l.actionType === "create" ? "chip-ok" : l.actionType === "delete" ? "chip-er" : "chip-warn";
+              var badgeTxt = l.actionType === "create" ? "Thêm mới" : l.actionType === "delete" ? "Đã xóa" : "Chỉnh sửa";
+              return (
+                '<div class="usr-tl-item">' +
+                  '<div class="usr-tl-dot"></div>' +
+                  '<div class="usr-tl-body">' +
+                    '<div class="usr-tl-head">' +
+                      '<div><b>' + esc(l.courseName) + '</b> <span class="kn-code-id">' + esc(l.courseId) + '</span>' + (l.versionLabel ? ' <span class="chip chip-muted" style="padding:1px 7px;font-size:11px;">' + esc(l.versionLabel) + '</span>' : '') + ' · <span class="text-muted">' + esc(act ? act.name : l.by) + esc(roleTxt) + ' · ' + formatDateTime(l.at) + '</span></div>' +
+                      '<span class="chip ' + badgeCls + '">' + badgeTxt + '</span>' +
+                    '</div>' +
+                    '<div class="text-sm mt-8"><b>' + esc(l.summary) + '</b></div>' +
+                    (l.changes && l.changes.length
+                      ? l.changes.map(function (ch) {
+                          return '<div class="usr-tl-diff mt-8"><span class="text-muted" style="font-weight:600;">' + esc(ch.field) + ':</span> <span class="usr-diff-old">' + esc(ch.oldVal) + '</span> → <span class="usr-diff-new">' + esc(ch.newVal) + '</span></div>';
+                        }).join("")
+                      : '') +
+                  '</div>' +
+                '</div>'
+              );
+            }).join("") +
+          '</div>'
+        : '<div class="empty-state">Chưa có bản ghi lịch sử chỉnh sửa nào phù hợp bộ lọc.</div>') +
+    '</div>'
+  );
+}
+
 /* ==================== Main Views Renderer ==================== */
 function renderCoursesHub(u) {
   var st = crsEnsureState();
+  if (st.mode === "audit") {
+    return crsRenderAuditView(u);
+  }
   if ((st.mode === "create" || st.mode === "edit") && crsCanManage(u)) {
     return crsRenderFormView(u);
   }
@@ -650,7 +846,10 @@ function crsRenderListView(u) {
     '<div class="kicker">QUẢN TRỊ CHƯƠNG TRÌNH ĐÀO TẠO</div>' +
     '<div class="page-header">' +
       '<div><h1>Quản lý khóa học</h1><p>Quản lý danh mục khóa học, trình độ (level), tổng số buổi học và kho tài liệu giảng dạy chuẩn hóa của trung tâm.</p></div>' +
-      (canEdit ? '<button type="button" class="btn btn-primary btn-lg" onclick="crsOpenCreate()">' + ic("plus", "ic-sm") + ' Thêm khóa học</button>' : '') +
+      '<div class="flex items-center gap-8">' +
+        '<button type="button" class="btn btn-white" onclick="crsOpenAuditPage()">' + ic("history", "ic-sm") + ' Lịch sử chỉnh sửa</button>' +
+        (canEdit ? '<button type="button" class="btn btn-primary btn-lg" onclick="crsOpenCreate()">' + ic("plus", "ic-sm") + ' Thêm khóa học</button>' : '') +
+      '</div>' +
     '</div>' +
     '<div class="stat-grid">' +
       '<div class="stat-card"><div class="stat-top"><div class="stat-val">' + String(all.length).padStart(2, "0") + '</div><div class="stat-icon">' + ic("book") + '</div></div><div class="stat-label">Tổng số khóa học</div><div class="stat-sub">Theo lộ trình chuẩn IELTS</div></div>' +
@@ -832,6 +1031,12 @@ function crsApplyScreenParam(sc) {
   if (sc === "crs_list") {
     loginAs(getUser("GVT001"));
     navigateTo("courses");
+    return true;
+  }
+  if (sc === "crs_audit") {
+    loginAs(getUser("GVT001"));
+    navigateTo("courses");
+    crsOpenAuditPage();
     return true;
   }
   if (sc === "crs_search") {

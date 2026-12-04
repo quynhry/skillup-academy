@@ -3,7 +3,7 @@
    Tuân thủ đầy đủ BR01 – BR15 (Quy trình Điểm danh AS-IS & TO-BE)
    ========================================================================== */
 
-var STORAGE_KEY = "skillup_attendance_db_v22";
+var STORAGE_KEY = "skillup_attendance_db_v23";
 var DAY_MS = 86400000;
 var HOUR_MS = 3600000;
 
@@ -1740,9 +1740,65 @@ function createInitialDB() {
     }
   ];
 
+  var courseAuditLogs = [
+    {
+      id: "CRSLOG-004",
+      courseId: "CRS-004",
+      courseName: "Khóa 4: Tiền nâng cao",
+      actionType: "edit",
+      versionLabel: "v1 → v2",
+      summary: "Cập nhật số buổi học, số BTVN và bổ sung tài liệu nghe chuyên sâu (áp dụng cho lớp mở mới)",
+      changes: [
+        { field: "Số buổi học", oldVal: "36 buổi", newVal: "42 buổi" },
+        { field: "Số BTVN", oldVal: "34 bài (tối thiểu 28)", newVal: "40 bài (tối thiểu 32)" },
+        { field: "Tài liệu khóa học", oldVal: "2 tài liệu", newVal: "3 tài liệu (+ Audio Listening Intensive Section 3 & 4.mp3)" }
+      ],
+      by: "GVT001",
+      at: now - 7 * DAY_MS
+    },
+    {
+      id: "CRSLOG-003",
+      courseId: "CRS-003",
+      courseName: "Khóa 3: Trung cấp",
+      actionType: "edit",
+      versionLabel: "v1 → v2",
+      summary: "Bổ sung bộ đề Speaking Cue Card Quý 4 và chuẩn hóa số buổi học của level (áp dụng cho lớp mở mới)",
+      changes: [
+        { field: "Số buổi học", oldVal: "30 buổi", newVal: "36 buổi" },
+        { field: "Số BTVN", oldVal: "28 bài", newVal: "34 bài (tối thiểu 28 · 80%)" },
+        { field: "Tài liệu khóa học", oldVal: "2 tài liệu", newVal: "3 tài liệu (+ Bộ đề Speaking Cue Card Quý 4.docx)" }
+      ],
+      by: "GVT001",
+      at: now - 14 * DAY_MS
+    },
+    {
+      id: "CRSLOG-002",
+      courseId: "CRS-005",
+      courseName: "Khóa 5: Nâng cao",
+      actionType: "create",
+      versionLabel: "v1",
+      summary: "Khởi tạo khóa học mới theo lộ trình IELTS 7.0 (36 buổi · 34 BTVN · 80% tối thiểu · 2 tài liệu)",
+      changes: [],
+      by: "GVT001",
+      at: now - 3 * DAY_MS
+    },
+    {
+      id: "CRSLOG-001",
+      courseId: "CRS-001",
+      courseName: "Khóa 1: Foundation",
+      actionType: "create",
+      versionLabel: "v1",
+      summary: "Khởi tạo khóa học nền tảng mục tiêu 3.5 IELTS (30 buổi · 28 BTVN · 80% tối thiểu · 3 tài liệu)",
+      changes: [],
+      by: "GVT001",
+      at: now - 30 * DAY_MS
+    }
+  ];
+
   return {
     users: users,
     courses: courses,
+    courseAuditLogs: courseAuditLogs,
     classes: classes,
     sessions: sessions,
     exams: exams,

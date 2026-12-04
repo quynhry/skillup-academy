@@ -5738,6 +5738,7 @@ function renderAppView() {
   } else if (UI.nav === "courses") {
     if (UI.courses && UI.courses.mode === "create") subCrumb = "Thêm khóa học";
     else if (UI.courses && UI.courses.mode === "edit") subCrumb = "Sửa khóa học";
+    else if (UI.courses && UI.courses.mode === "audit") subCrumb = "Lịch sử chỉnh sửa";
   } else if (UI.nav === "classes" && UI.cls) {
     if (UI.cls.mode === "create") subCrumb = "Tạo lớp mới";
     else if (UI.cls.mode === "edit") subCrumb = "Chỉnh sửa lớp";
