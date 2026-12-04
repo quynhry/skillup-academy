@@ -572,24 +572,18 @@ function renderClassListView(u) {
 /* ==================== 2.2 Tạo lớp mới (Giáo vụ trưởng) ==================== */
 function clsOpenCreatePage(presetCourse) {
   clsInitState();
-  var course = presetCourse || SKILLUP_COURSES[3];
-  var gvuList = (DB.users || []).filter(function (x) { return x.role === "gvu" && x.status !== "deleted"; });
-  gvuList.sort(function (a, b) { return clsCountGvuClasses(a.id) - clsCountGvuClasses(b.id); });
-  var eligStaff = clsGetEligibleStaff(course).slice();
-  eligStaff.sort(function (a, b) { return clsCountStaffClasses(a.id) - clsCountStaffClasses(b.id); });
-
   UI.cls.mode = "create";
   UI.cls.createDraft = {
-    course: course,
+    course: presetCourse || "",
     name: "",
-    schedule: "2–4–6",
-    timeSlot: "18:30 – 20:30",
-    startDate: "2026-12-21",
-    totalSessions: 24,
-    campus: "Cơ sở Chùa Bộc",
-    room: "P305",
-    gvuId: gvuList[0] ? gvuList[0].id : "",
-    staffId: eligStaff[0] ? eligStaff[0].id : "",
+    schedule: "",
+    timeSlot: "",
+    startDate: "",
+    totalSessions: "",
+    campus: "",
+    room: "",
+    gvuId: "",
+    staffId: "",
     errors: {}
   };
   render();
@@ -603,7 +597,10 @@ function clsSyncCreateDraft() {
   if ($("cc-sched")) d.schedule = $("cc-sched").value;
   if ($("cc-slot")) d.timeSlot = $("cc-slot").value;
   if ($("cc-start")) d.startDate = $("cc-start").value;
-  if ($("cc-sessions")) d.totalSessions = parseInt($("cc-sessions").value, 10) || 0;
+  if ($("cc-sessions")) {
+    var rawSess = $("cc-sessions").value;
+    d.totalSessions = rawSess === "" ? "" : (parseInt(rawSess, 10) || "");
+  }
   if ($("cc-campus")) d.campus = $("cc-campus").value;
   if ($("cc-room")) d.room = $("cc-room").value;
   if ($("cc-gvu")) d.gvuId = $("cc-gvu").value;
@@ -614,9 +611,17 @@ function clsCreateFieldChange(resetStaff) {
   clsSyncCreateDraft();
   var d = UI.cls.createDraft;
   if (resetStaff && d) {
-    var elig = clsGetEligibleStaff(d.course);
-    if (!elig.some(function (x) { return x.id === d.staffId; })) {
-      d.staffId = elig[0] ? elig[0].id : "";
+    if (!d.course) {
+      d.staffId = "";
+    } else {
+      var elig = clsGetEligibleStaff(d.course);
+      if (!elig.some(function (x) { return x.id === d.staffId; })) {
+        d.staffId = "";
+      }
+      if (!d.totalSessions) {
+        var courseObj = (DB.courses || []).find(function (x) { return x.name === d.course; });
+        if (courseObj && courseObj.totalSessions) d.totalSessions = courseObj.totalSessions;
+      }
     }
   }
   render();
@@ -630,9 +635,13 @@ function clsSubmitCreate(e) {
 
   if (!d.course) errs.course = "Vui lòng chọn khóa học";
   if (!(d.name || "").trim()) errs.name = "Vui lòng nhập tên lớp học";
+  if (!d.schedule) errs.schedule = "Vui lòng chọn lịch học cố định";
+  if (!d.timeSlot) errs.timeSlot = "Vui lòng chọn ca học";
   if (!d.startDate) errs.startDate = "Vui lòng chọn ngày bắt đầu";
   else if (clsIsPastOrStarted(d.startDate)) errs.startDate = "Ngày bắt đầu phải sau ngày hiện tại";
-  if (!d.totalSessions || d.totalSessions < 6 || d.totalSessions > 60) errs.totalSessions = "Tổng số buổi phải từ 6 đến 60 buổi";
+  var sessNum = parseInt(d.totalSessions, 10) || 0;
+  if (!sessNum || sessNum < 6 || sessNum > 60) errs.totalSessions = "Tổng số buổi phải từ 6 đến 60 buổi";
+  if (!d.campus) errs.campus = "Vui lòng chọn cơ sở đào tạo";
   if (!d.gvuId) errs.gvuId = "Vui lòng phân công Giáo vụ phụ trách";
   if (!d.staffId) errs.staffId = "Vui lòng phân công Nhân sự lớp phụ trách";
 
@@ -642,7 +651,7 @@ function clsSubmitCreate(e) {
     return;
   }
 
-  var sched = clsGenerateSchedule(d.startDate, d.schedule, d.totalSessions, []);
+  var sched = clsGenerateSchedule(d.startDate, d.schedule, sessNum, []);
   var lvlCode = CLS_LEVEL_MAP[d.course] || "B1";
   var seq = DB.nextClassSeq || 12;
   DB.nextClassSeq = seq + 1;
@@ -661,7 +670,7 @@ function clsSubmitCreate(e) {
     room: (d.room ? d.room.trim() + " – " : "") + d.campus,
     startDate: d.startDate,
     endDate: sched.expectedEndDate,
-    totalSessions: d.totalSessions,
+    totalSessions: sessNum,
     gvuId: d.gvuId,
     staff: [d.staffId],
     status: "draft",
@@ -708,21 +717,23 @@ function renderClassCreatePage(u) {
   var d = UI.cls.createDraft;
   if (!d) { clsOpenCreatePage(); return ""; }
   var errs = d.errors || {};
-  var lvlCode = CLS_LEVEL_MAP[d.course] || "B1";
-  var sched = clsGenerateSchedule(d.startDate, d.schedule, d.totalSessions, []);
-  var previewId = lvlCode + "-SK" + String(DB.nextClassSeq || 12).padStart(3, "0") + "-" + clsFormatCodeDate(d.startDate) + "-" + clsFormatCodeDate(sched.expectedEndDate);
+  var lvlCode = d.course ? (CLS_LEVEL_MAP[d.course] || "B1") : "";
+  var sessNum = parseInt(d.totalSessions, 10) || 0;
+  var canPreview = !!(d.course && d.schedule && d.startDate && sessNum >= 6);
+  var sched = canPreview ? clsGenerateSchedule(d.startDate, d.schedule, sessNum, []) : { dates: [], skippedHolidays: [], lastSessionDate: "", expectedEndDate: "" };
+  var previewId = canPreview ? (lvlCode + "-SK" + String(DB.nextClassSeq || 12).padStart(3, "0") + "-" + clsFormatCodeDate(d.startDate) + "-" + clsFormatCodeDate(sched.expectedEndDate)) : "—";
 
   var gvuList = (DB.users || []).filter(function (x) { return x.role === "gvu" && x.status !== "deleted"; });
   gvuList.sort(function (a, b) { return clsCountGvuClasses(a.id) - clsCountGvuClasses(b.id); });
 
-  var staffList = clsGetEligibleStaff(d.course).slice();
+  var staffList = d.course ? clsGetEligibleStaff(d.course).slice() : [];
   staffList.sort(function (a, b) { return clsCountStaffClasses(a.id) - clsCountStaffClasses(b.id); });
 
   return (
     '<div class="mb-12"><button type="button" class="btn-link" onclick="clsOpenList(\'list\')">' + ic("arrowLeft", "ic-sm") + ' Quay lại danh sách lớp học</button></div>' +
     '<div class="kicker">QUẢN LÝ LỚP HỌC / TẠO LỚP MỚI</div>' +
     '<div class="page-header">' +
-      '<div><h1>Tạo lớp học mới</h1><p>Thiết lập thông tin khóa học, nhân sự phụ trách và kiểm tra trước lịch học tự động trừ ngày nghỉ chung.</p></div>' +
+      '<div><h1>Tạo lớp học mới</h1><p>Thiết lập thông tin khóa học, nhân sự phụ trách và kiểm tra trước lịch học dự kiến.</p></div>' +
     '</div>' +
     '<div class="kn-workspace-grid cls-create-grid">' +
       '<form class="card usr-edit-form" style="margin-bottom:0;" onsubmit="clsSubmitCreate(event)" novalidate>' +
@@ -731,6 +742,7 @@ function renderClassCreatePage(u) {
           '<div>' +
             '<label class="field-label" for="cc-course" style="margin-top:0;">Khóa học &amp; Level <span style="color:var(--danger)">*</span></label>' +
             '<select id="cc-course" class="input" onchange="clsCreateFieldChange(true)">' +
+              '<option value=""' + (!d.course ? " selected" : "") + '>-- Chọn khóa học --</option>' +
               SKILLUP_COURSES.map(function (cn) {
                 return '<option value="' + esc(cn) + '"' + (d.course === cn ? " selected" : "") + '>' + esc(cn) + ' (' + (CLS_LEVEL_MAP[cn] || "") + ')</option>';
               }).join("") +
@@ -748,18 +760,22 @@ function renderClassCreatePage(u) {
           '<div>' +
             '<label class="field-label" for="cc-sched" style="margin-top:0;">Lịch học cố định trong tuần <span style="color:var(--danger)">*</span></label>' +
             '<select id="cc-sched" class="input" onchange="clsCreateFieldChange(false)">' +
+              '<option value=""' + (!d.schedule ? " selected" : "") + '>-- Chọn lịch học --</option>' +
               CLS_SCHEDULES.map(function (s) {
                 return '<option value="' + esc(s.key) + '"' + (d.schedule === s.key ? " selected" : "") + '>' + esc(s.label) + '</option>';
               }).join("") +
             '</select>' +
+            (errs.schedule ? '<div class="field-error">' + esc(errs.schedule) + '</div>' : '') +
           '</div>' +
           '<div>' +
             '<label class="field-label" for="cc-slot" style="margin-top:0;">Ca học <span style="color:var(--danger)">*</span></label>' +
             '<select id="cc-slot" class="input" onchange="clsCreateFieldChange(false)">' +
+              '<option value=""' + (!d.timeSlot ? " selected" : "") + '>-- Chọn ca học --</option>' +
               CLS_TIMESLOTS.map(function (ts) {
                 return '<option value="' + esc(ts) + '"' + (d.timeSlot === ts ? " selected" : "") + '>' + esc(ts) + '</option>';
               }).join("") +
             '</select>' +
+            (errs.timeSlot ? '<div class="field-error">' + esc(errs.timeSlot) + '</div>' : '') +
           '</div>' +
         '</div>' +
 
@@ -771,7 +787,7 @@ function renderClassCreatePage(u) {
           '</div>' +
           '<div>' +
             '<label class="field-label" for="cc-sessions" style="margin-top:0;">Tổng số buổi học <span style="color:var(--danger)">*</span></label>' +
-            '<input id="cc-sessions" class="input" type="number" min="6" max="60" value="' + esc(String(d.totalSessions)) + '" onchange="clsCreateFieldChange(false)">' +
+            '<input id="cc-sessions" class="input" type="number" min="6" max="60" placeholder="VD: 24" value="' + esc(d.totalSessions === "" ? "" : String(d.totalSessions)) + '" onchange="clsCreateFieldChange(false)">' +
             (errs.totalSessions ? '<div class="field-error">' + esc(errs.totalSessions) + '</div>' : '') +
           '</div>' +
         '</div>' +
@@ -780,10 +796,12 @@ function renderClassCreatePage(u) {
           '<div>' +
             '<label class="field-label" for="cc-campus" style="margin-top:0;">Cơ sở đào tạo <span style="color:var(--danger)">*</span></label>' +
             '<select id="cc-campus" class="input" onchange="clsCreateFieldChange(false)">' +
+              '<option value=""' + (!d.campus ? " selected" : "") + '>-- Chọn cơ sở --</option>' +
               CLS_CAMPUSES.map(function (cp) {
                 return '<option value="' + esc(cp) + '"' + (d.campus === cp ? " selected" : "") + '>' + esc(cp) + '</option>';
               }).join("") +
             '</select>' +
+            (errs.campus ? '<div class="field-error">' + esc(errs.campus) + '</div>' : '') +
           '</div>' +
           '<div>' +
             '<label class="field-label" for="cc-room" style="margin-top:0;">Phòng học</label>' +
@@ -795,6 +813,7 @@ function renderClassCreatePage(u) {
           '<div>' +
             '<label class="field-label" for="cc-gvu" style="margin-top:0;">Giáo vụ phụ trách <span style="color:var(--danger)">*</span></label>' +
             '<select id="cc-gvu" class="input" onchange="clsSyncCreateDraft()">' +
+              '<option value=""' + (!d.gvuId ? " selected" : "") + '>-- Chọn giáo vụ phụ trách --</option>' +
               gvuList.map(function (g) {
                 var cnt = clsCountGvuClasses(g.id);
                 return '<option value="' + esc(g.id) + '"' + (d.gvuId === g.id ? " selected" : "") + '>' + esc(g.name) + ' (' + g.id + ') · Đang phụ trách ' + cnt + ' lớp</option>';
@@ -805,13 +824,14 @@ function renderClassCreatePage(u) {
           '</div>' +
           '<div>' +
             '<label class="field-label" for="cc-staff" style="margin-top:0;">Nhân sự lớp phụ trách <span style="color:var(--danger)">*</span></label>' +
-            '<select id="cc-staff" class="input" onchange="clsSyncCreateDraft()">' +
+            '<select id="cc-staff" class="input" ' + (!d.course ? "disabled" : "") + ' onchange="clsSyncCreateDraft()">' +
+              '<option value=""' + (!d.staffId ? " selected" : "") + '>' + (d.course ? '-- Chọn nhân sự lớp --' : '-- Chọn khóa học trước --') + '</option>' +
               staffList.map(function (s) {
                 var cnt = clsCountStaffClasses(s.id);
                 return '<option value="' + esc(s.id) + '"' + (d.staffId === s.id ? " selected" : "") + '>' + esc(s.name) + ' (' + s.id + ') · Đang phụ trách ' + cnt + ' lớp</option>';
               }).join("") +
             '</select>' +
-            '<div class="text-muted" style="font-size:11.5px;margin-top:3px;">Chỉ hiển thị nhân sự đủ năng lực giảng dạy cấp độ ' + esc(d.course) + '.</div>' +
+            '<div class="text-muted" style="font-size:11.5px;margin-top:3px;">' + (d.course ? ('Chỉ hiển thị nhân sự đủ năng lực giảng dạy cấp độ ' + esc(d.course) + '.') : 'Chọn khóa học để lọc nhân sự lớp đủ năng lực giảng dạy.') + '</div>' +
             (errs.staffId ? '<div class="field-error">' + esc(errs.staffId) + '</div>' : '') +
           '</div>' +
         '</div>' +
@@ -824,19 +844,21 @@ function renderClassCreatePage(u) {
 
       '<aside class="kn-side-card" style="padding:18px 20px;">' +
         '<div class="kn-side-head">' + ic("calendar") + '<span>Xem trước lịch học dự kiến</span></div>' +
-        '<div class="kn-summary-row"><span>Mã lớp dự kiến</span><b class="kn-code-id">' + esc(previewId) + '</b></div>' +
+        '<div class="kn-summary-row"><span>Mã lớp dự kiến</span>' + (canPreview ? '<b class="kn-code-id">' + esc(previewId) + '</b>' : '<span class="text-muted">Chưa đủ thông tin</span>') + '</div>' +
         '<div class="kn-summary-row"><span>Trạng thái khởi tạo</span><span class="chip chip-muted">Nháp</span></div>' +
-        '<div class="kn-summary-row"><span>Tổng số buổi</span><b>' + sched.dates.length + ' buổi</b></div>' +
-        '<div class="kn-summary-row"><span>Buổi học cuối</span><b>' + clsFormatVN(sched.lastSessionDate) + '</b></div>' +
-        '<div class="kn-summary-row"><span>Ngày kết thúc dự kiến</span><b style="color:var(--primary);">' + clsFormatVN(sched.expectedEndDate) + '</b></div>' +
-        '<div class="text-muted" style="font-size:11.5px;margin-top:4px;">Đã cộng thêm 1 tuần dự trữ vào ngày kết thúc dự kiến.</div>' +
-        '<div class="mt-12" style="font-size:12px;font-weight:700;color:var(--text-soft);margin-bottom:6px;">Lịch chi tiết các buổi (' + sched.dates.length + ' buổi)</div>' +
-        '<div class="cls-sched-preview-list">' +
-          sched.dates.slice(0, 12).map(function (iso, idx) {
-            return '<div class="cls-sched-pill"><span>Buổi ' + String(idx + 1).padStart(2, "0") + '</span><b>' + clsWeekdayVN(iso) + ', ' + clsFormatVN(iso) + '</b></div>';
-          }).join("") +
-          (sched.dates.length > 12 ? '<div class="text-muted" style="text-align:center;font-size:11.5px;padding:4px 0;">... và ' + (sched.dates.length - 12) + ' buổi tiếp theo đến ' + clsFormatVN(sched.lastSessionDate) + '</div>' : '') +
-        '</div>' +
+        '<div class="kn-summary-row"><span>Tổng số buổi</span><b>' + (canPreview ? (sched.dates.length + ' buổi') : '—') + '</b></div>' +
+        '<div class="kn-summary-row"><span>Buổi học cuối</span><b>' + (canPreview ? clsFormatVN(sched.lastSessionDate) : '—') + '</b></div>' +
+        '<div class="kn-summary-row"><span>Ngày kết thúc dự kiến</span><b style="color:var(--primary);">' + (canPreview ? clsFormatVN(sched.expectedEndDate) : '—') + '</b></div>' +
+        (canPreview
+          ? '<div class="text-muted" style="font-size:11.5px;margin-top:4px;">Đã cộng thêm 1 tuần dự trữ vào ngày kết thúc dự kiến.</div>' +
+            '<div class="mt-12" style="font-size:12px;font-weight:700;color:var(--text-soft);margin-bottom:6px;">Lịch chi tiết các buổi (' + sched.dates.length + ' buổi)</div>' +
+            '<div class="cls-sched-preview-list">' +
+              sched.dates.slice(0, 12).map(function (iso, idx) {
+                return '<div class="cls-sched-pill"><span>Buổi ' + String(idx + 1).padStart(2, "0") + '</span><b>' + clsWeekdayVN(iso) + ', ' + clsFormatVN(iso) + '</b></div>';
+              }).join("") +
+              (sched.dates.length > 12 ? '<div class="text-muted" style="text-align:center;font-size:11.5px;padding:4px 0;">... và ' + (sched.dates.length - 12) + ' buổi tiếp theo đến ' + clsFormatVN(sched.lastSessionDate) + '</div>' : '') +
+            '</div>'
+          : '<div class="empty-state" style="padding:24px 10px;font-size:12.5px;">Vui lòng chọn <b>Khóa học</b>, <b>Lịch học</b>, <b>Ngày bắt đầu</b> và <b>Tổng số buổi</b> để xem trước lịch học và ngày kết thúc dự kiến.</div>') +
       '</aside>' +
     '</div>'
   );
@@ -3549,9 +3571,22 @@ function handleClassesScreenRoute(sc) {
   if (sc === "cls_create") {
     loginAs(getUser("GVT001"));
     navigateTo("classes");
+    clsOpenCreatePage();
+    return true;
+  }
+  if (sc === "cls_create_preview") {
+    loginAs(getUser("GVT001"));
+    navigateTo("classes");
     clsOpenCreatePage("Khóa 4: Tiền nâng cao");
     UI.cls.createDraft.name = "IELTS Intensive 6.5 – K18";
+    UI.cls.createDraft.schedule = "2–4–6";
+    UI.cls.createDraft.timeSlot = "18:30 – 20:30";
     UI.cls.createDraft.startDate = "2026-12-21";
+    UI.cls.createDraft.totalSessions = 24;
+    UI.cls.createDraft.campus = "Cơ sở Chùa Bộc";
+    UI.cls.createDraft.room = "P305";
+    UI.cls.createDraft.gvuId = "GVU003";
+    UI.cls.createDraft.staffId = "GV003";
     render();
     return true;
   }
