@@ -924,7 +924,7 @@ function clsCreateFieldChange(resetStaff) {
     if (d.schedule) delete d.errors.schedule;
     if (d.timeSlot) delete d.errors.timeSlot;
     if (d.startDate && !clsIsPastOrStarted(d.startDate)) delete d.errors.startDate;
-    if (parseInt(d.totalSessions, 10) >= 6) delete d.errors.totalSessions;
+    if (parseInt(d.totalSessions, 10) >= 1) delete d.errors.totalSessions;
     if (d.campus) delete d.errors.campus;
     delete d.errors.room;
     if (d.gvuId) delete d.errors.gvuId;
@@ -962,13 +962,15 @@ function clsSubmitCreate(e) {
   else d.timeSlot = cParts.start + " – " + cParts.end;
   if (!d.startDate) errs.startDate = "Vui lòng chọn ngày bắt đầu";
   else if (clsIsPastOrStarted(d.startDate)) errs.startDate = "Ngày bắt đầu phải sau ngày hiện tại";
-  var sessNum = parseInt(d.totalSessions, 10) || 0;
-  if (!sessNum || sessNum < 6 || sessNum > 60) errs.totalSessions = "Tổng số buổi phải từ 6 đến 60 buổi";
+  var selCourseObj = d.course ? (DB.courses || []).find(function (x) { return x.name === d.course; }) : null;
+  var sessNum = (selCourseObj && selCourseObj.totalSessions) ? parseInt(selCourseObj.totalSessions, 10) : (parseInt(d.totalSessions, 10) || 0);
+  if (sessNum) d.totalSessions = sessNum;
+  if (d.course && (!sessNum || sessNum < 1)) errs.totalSessions = "Khóa học chưa cấu hình tổng số buổi học hợp lệ";
   if (!d.campus) errs.campus = "Vui lòng chọn cơ sở đào tạo";
   if (!d.gvuId) errs.gvuId = "Vui lòng phân công Giáo vụ phụ trách";
   if (!d.staffId) errs.staffId = "Vui lòng phân công Nhân sự lớp phụ trách";
 
-  if (!errs.schedule && !errs.timeSlot && !errs.startDate && !errs.totalSessions) {
+  if (!errs.schedule && !errs.timeSlot && !errs.startDate && !errs.totalSessions && sessNum > 0) {
     var checkSched = clsGenerateSchedule(d.startDate, d.schedule, sessNum, []);
     var roomConf = clsFindRoomConflict({
       roomCode: d.room,
@@ -1157,8 +1159,8 @@ function renderClassCreatePage(u) {
             clsRenderFieldErr(errs.startDate) +
           '</div>' +
           '<div>' +
-            '<label class="field-label" for="cc-sessions" style="margin-top:0;">Tổng số buổi học <span style="color:var(--danger)">*</span></label>' +
-            '<input id="cc-sessions" class="input' + (errs.totalSessions ? ' is-error' : '') + '" type="text" readonly placeholder="Tự động hiện khi chọn khóa học" value="' + esc(d.totalSessions ? (d.totalSessions + " buổi") : "") + '" style="background:var(--bg-subtle);font-weight:700;color:var(--primary);">' +
+            '<label class="field-label" for="cc-sessions" style="margin-top:0;">Tổng số buổi học</label>' +
+            '<input id="cc-sessions" class="input' + (errs.totalSessions ? ' is-error' : '') + '" type="text" readonly disabled placeholder="Tự động theo khóa học" value="' + esc(d.totalSessions ? (d.totalSessions + " buổi") : "") + '">' +
             clsRenderFieldErr(errs.totalSessions) +
           '</div>' +
         '</div>' +
@@ -3766,7 +3768,6 @@ function clsSyncEditDraft() {
     d.timeSlot = (est && een) ? (est + " – " + een) : "";
   }
   if ($("ce-start")) d.startDate = $("ce-start").value;
-  if ($("ce-sessions")) d.totalSessions = parseInt($("ce-sessions").value, 10) || d.totalSessions;
   if ($("ce-gvu")) d.gvuId = $("ce-gvu").value;
   if ($("ce-staff")) d.staff = $("ce-staff").value ? [$("ce-staff").value] : [];
 }
@@ -3798,7 +3799,6 @@ function clsSubmitEdit(e) {
     if (eTimeErr) errs.timeSlot = eTimeErr;
     else d.timeSlot = d.startTime + " – " + d.endTime;
     if (!d.startDate) errs.startDate = "Vui lòng chọn ngày bắt đầu";
-    if (!d.totalSessions || d.totalSessions < 6 || d.totalSessions > 60) errs.totalSessions = "Tổng số buổi từ 6 đến 60 buổi";
   }
 
   var effSched = isRunning ? cls.schedule : d.schedule;
@@ -4050,8 +4050,7 @@ function renderClassEditPage(u) {
           '</div>' +
           '<div>' +
             '<label class="field-label" for="ce-sessions" style="margin-top:0;">Tổng số buổi học</label>' +
-            '<input id="ce-sessions" class="input' + (errs.totalSessions ? ' is-error' : '') + '" type="number" min="6" max="60" value="' + esc(String(d.totalSessions)) + '" ' + (isRunning ? "disabled" : "") + ' onchange="clsSyncEditDraft();render()">' +
-            clsRenderFieldErr(errs.totalSessions) +
+            '<input id="ce-sessions" class="input" type="text" readonly disabled value="' + esc(d.totalSessions ? (d.totalSessions + " buổi") : "") + '">' +
           '</div>' +
         '</div>' +
 
