@@ -1566,16 +1566,22 @@ function crsRenderFormView(u) {
   return (
     '<div class="mb-12"><button type="button" class="btn btn-ghost btn-sm" onclick="crsBackToList()">' + ic("arrowLeft", "ic-sm") + ' Quay lại danh sách khóa học</button></div>' +
     '<div class="kicker">' + (isEdit ? "CHỈNH SỬA KHÓA HỌC" : "THÊM MỚI KHÓA HỌC") + '</div>' +
-    '<div class="page-header"><div><h1>' + (isEdit ? ('Sửa khóa học: ' + esc(editingCourse ? editingCourse.name : "")) : 'Thêm khóa học mới') + '</h1><p>' +
+    '<form id="crs-course-form" onsubmit="crsSaveCourse(event)" novalidate>' +
+      '<div class="page-header">' +
+        '<div><h1>' + (isEdit ? ('Sửa khóa học: ' + esc(editingCourse ? editingCourse.name : "")) : 'Thêm khóa học mới') + '</h1><p>' +
+          (isEdit
+            ? "Cập nhật thông tin khóa học, tổng số buổi học và thêm/sửa/gỡ tài liệu giảng dạy."
+            : "Nhập thông tin khóa học, trình độ (level), tổng số buổi học và đính kèm tài liệu giảng dạy chuẩn.") +
+        '</p></div>' +
+        '<div class="flex items-center gap-8 shrink-0">' +
+          '<button type="button" class="btn btn-white" onclick="crsBackToList()">Hủy</button>' +
+          '<button type="submit" class="btn btn-primary btn-lg">' + ic("check", "ic-sm") + (isEdit ? ' Lưu thay đổi' : ' Lưu khóa học') + '</button>' +
+        '</div>' +
+      '</div>' +
       (isEdit
-        ? "Cập nhật thông tin khóa học, tổng số buổi học và thêm/sửa/gỡ tài liệu giảng dạy."
-        : "Nhập thông tin khóa học, trình độ (level), tổng số buổi học và đính kèm tài liệu giảng dạy chuẩn.") +
-    '</p></div></div>' +
-    (isEdit
-      ? '<div class="alert alert-warn mb-16">' + ic("info") + '<div><b>Phạm vi áp dụng thay đổi:</b> Những thay đổi về thông tin khóa học và tài liệu chỉ áp dụng cho <b>các lớp học được mở mới sau thời điểm chỉnh sửa</b>. ' + (clsInfo.active > 0 ? ('Hiện có <b>' + clsInfo.active + ' lớp học đang diễn ra</b> sẽ giữ nguyên cấu hình ban đầu.') : 'Các lớp học đã mở trước đó sẽ không bị thay đổi.') + '</div></div>'
-      : '') +
-    errBox +
-    '<form onsubmit="crsSaveCourse(event)" novalidate>' +
+        ? '<div class="alert alert-warn mb-16">' + ic("info") + '<div><b>Phạm vi áp dụng thay đổi:</b> Những thay đổi về thông tin khóa học và tài liệu chỉ áp dụng cho <b>các lớp học được mở mới sau thời điểm chỉnh sửa</b>. ' + (clsInfo.active > 0 ? ('Hiện có <b>' + clsInfo.active + ' lớp học đang diễn ra</b> sẽ giữ nguyên cấu hình ban đầu.') : 'Các lớp học đã mở trước đó sẽ không bị thay đổi.') + '</div></div>'
+        : '') +
+      errBox +
       '<div class="crs-form-grid">' +
         '<div class="card usr-edit-form" style="margin-bottom:0;">' +
           '<div class="card-header"><h3 class="card-title">1. Thông tin khóa học</h3></div>' +
@@ -1655,14 +1661,10 @@ function crsRenderFormView(u) {
             }).join("") +
           '</div>' +
           '<div class="crs-mat-groups mb-12">' + matGroupsHtml + '</div>' +
-          '<button type="button" class="crs-mat-drop-cta" onclick="crsOpenUploadMaterialModal({courseId:\'' + esc(st.editingId || "") + '\',fromCourseForm:true,category:\'' + (activeCatFilter === "all" ? "lecture" : activeCatFilter) + '\'})">' +
+          '<button type="button" class="crs-mat-drop-cta" style="margin-bottom:0;" onclick="crsOpenUploadMaterialModal({courseId:\'' + esc(st.editingId || "") + '\',fromCourseForm:true,category:\'' + (activeCatFilter === "all" ? "lecture" : activeCatFilter) + '\'})">' +
             '<span class="crs-mat-drop-ic">' + ic("upload", "ic-sm") + '</span>' +
             '<span><b>Tải lên học liệu hoặc cả thư mục</b><span class="text-muted" style="display:block;font-size:11.5px;font-weight:400;">Chọn nhiều tệp hoặc nguyên thư mục (PDF, Word, Slide, Audio, Ảnh...)</span></span>' +
           '</button>' +
-          '<div class="flex justify-end gap-8" style="padding-top:16px;margin-top:auto;border-top:1px solid var(--border);">' +
-            '<button type="button" class="btn btn-ghost" onclick="crsBackToList()">Hủy</button>' +
-            '<button type="submit" class="btn btn-primary">' + ic("check", "ic-sm") + ' Lưu thay đổi</button>' +
-          '</div>' +
         '</div>' +
       '</div>' +
       (isEdit && editingCourse
