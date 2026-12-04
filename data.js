@@ -18,8 +18,8 @@ var ROLE_LABELS = {
 };
 
 var ROLE_SHORT = {
-  gv: "Giảng viên",
-  tg: "Trợ giảng",
+  gv: "Nhân sự lớp",
+  tg: "Nhân sự lớp",
   hv: "Học viên",
   gvu: "Giáo vụ",
   gvt: "Giáo vụ trưởng",

@@ -2094,7 +2094,7 @@ function renderStaffOverview(u) {
   recentLogs.sort(function (a, b) { return b.log.at - a.log.at; });
 
   return (
-    '<div class="kicker">KHÔNG GIAN NHÂN SỰ LỚP / ' + ROLE_SHORT[u.role].toUpperCase() + '</div>' +
+    '<div class="kicker">KHÔNG GIAN NHÂN SỰ LỚP / ĐIỂM DANH</div>' +
     '<div class="page-header">' +
       '<div><h1>Tổng quan điểm danh</h1><p>Chào ' + esc(firstName(u.name)) + ', dưới đây là lịch điểm danh và các lớp bạn đang phụ trách.</p></div>' +
     '</div>' +
@@ -4422,10 +4422,64 @@ function usrOpenEditSuccessModal(target, actorLabel, changes, emailList) {
   render();
 }
 
+function usrGetBlockingActiveClasses(target) {
+  if (!target) return [];
+  if (isStaffRole(target.role)) {
+    return (DB.classes || []).filter(function (c) {
+      return !c.ended && (c.staff || []).indexOf(target.id) >= 0;
+    });
+  }
+  if (target.role === "hv") {
+    return (DB.classes || []).filter(function (c) {
+      return !c.ended && (c.students || []).some(function (s) {
+        return s.id === target.id && !s.droppedAt;
+      });
+    });
+  }
+  return [];
+}
+
 function usrConfirmDeleteModal(userId) {
   var actor = currentUser();
   var target = getUser(userId);
   if (!target || !usrCanDeleteTarget(actor, target)) return;
+
+  var blockingClasses = usrGetBlockingActiveClasses(target);
+  if (blockingClasses.length > 0) {
+    var isStaff = isStaffRole(target.role);
+    var reasonText = isStaff
+      ? 'Tài khoản <b>' + esc(target.name) + ' (' + esc(target.id) + ')</b> · <b>' + esc(ROLE_SHORT[target.role]) + '</b> hiện đang phụ trách <b>' + blockingClasses.length + ' lớp học đang diễn ra</b>. Vui lòng bàn giao hoặc thay đổi nhân sự phụ trách các lớp dưới đây trước khi xóa tài khoản.'
+      : 'Tài khoản <b>' + esc(target.name) + ' (' + esc(target.id) + ')</b> · <b>' + esc(ROLE_SHORT[target.role]) + '</b> hiện đang theo học <b>' + blockingClasses.length + ' lớp học đang diễn ra</b>. Vui lòng hoàn tất khóa học hoặc cập nhật trạng thái ngừng học trước khi xóa tài khoản.';
+
+    var clsItemsHtml = blockingClasses.map(function (c) {
+      var isSoleStaff = isStaff && (c.staff || []).length <= 1;
+      return (
+        '<div class="usr-block-cls-item">' +
+          '<div class="usr-block-cls-main">' +
+            '<div class="usr-block-cls-title">' + esc(c.name) + '</div>' +
+            '<div class="usr-block-cls-meta">' + esc(c.id) + ' · ' + esc(c.level || "") + (c.schedule ? ' · ' + esc(c.schedule) : '') + '</div>' +
+          '</div>' +
+          '<span class="chip ' + (isSoleStaff ? 'chip-warn' : 'chip-ok') + '">' + (isSoleStaff ? 'Phụ trách duy nhất' : 'Đang diễn ra') + '</span>' +
+        '</div>'
+      );
+    }).join("");
+
+    UI.modal =
+      '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+        '<div class="popup-alert-box" style="max-width:480px;">' +
+          '<button type="button" class="popup-close-x" onclick="closeModal()" aria-label="Đóng">' + ic("x") + '</button>' +
+          '<div class="popup-icon-circle warn">' + ic("alert", "ic-lg") + '</div>' +
+          '<h3>Không thể xóa người dùng</h3>' +
+          '<p>' + reasonText + '</p>' +
+          '<div class="usr-block-cls-list">' + clsItemsHtml + '</div>' +
+          '<div class="popup-alert-actions">' +
+            '<button type="button" class="btn btn-primary" style="min-width:140px;" onclick="closeModal()">Đã hiểu</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    render();
+    return;
+  }
 
   UI.modal =
     '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
@@ -4447,6 +4501,10 @@ function usrDoDelete(userId) {
   var actor = currentUser();
   var target = getUser(userId);
   if (!target || !usrCanDeleteTarget(actor, target)) return;
+  if (usrGetBlockingActiveClasses(target).length > 0) {
+    usrConfirmDeleteModal(userId);
+    return;
+  }
 
   DB.users = DB.users.filter(function (x) { return x.id !== userId; });
   saveDB(DB);
@@ -6039,7 +6097,15 @@ function applyInitialStateParam() {
       } else if (sc === "usr_delete") {
         loginAs(getUser("GVT001"));
         navigateTo("users");
-        usrConfirmDeleteModal("GV002");
+        usrConfirmDeleteModal("GV003");
+      } else if (sc === "usr_delete_blocked") {
+        loginAs(getUser("GVT001"));
+        navigateTo("users");
+        usrConfirmDeleteModal("GV001");
+      } else if (sc === "usr_delete_blocked_hv") {
+        loginAs(getUser("GVT001"));
+        navigateTo("users");
+        usrConfirmDeleteModal("HV001");
       } else if (sc === "usr_gvu_list") {
         loginAs(getUser("GVU001"));
         navigateTo("users");
