@@ -4494,7 +4494,7 @@ function usrConfirmDeleteModal(userId) {
         '<button type="button" class="popup-close-x" onclick="closeModal()" aria-label="Đóng">' + ic("x") + '</button>' +
         '<div class="popup-icon-circle">' + ic("trash", "ic-lg") + '</div>' +
         '<h3>Xác nhận xóa người dùng</h3>' +
-        '<p>Bạn có chắc chắn muốn xóa tài khoản <b>' + esc(target.name) + ' (' + esc(target.id) + ')</b> · <b>' + esc(ROLE_SHORT[target.role]) + '</b>? Tài khoản sẽ bị thu hồi quyền truy cập ngay lập tức, đồng thời toàn bộ dữ liệu lịch sử trước đó (điểm danh, lớp học, bài tập, nhật ký chỉnh sửa) vẫn được bảo toàn để đối soát.</p>' +
+        '<p>Bạn có chắc chắn muốn xóa tài khoản <b>' + esc(target.name) + ' (' + esc(target.id) + ')</b> · <b>' + esc(ROLE_SHORT[target.role]) + '</b>? Tài khoản sẽ bị thu hồi quyền truy cập ngay lập tức, đồng thời toàn bộ dữ liệu lịch sử trước đó vẫn được bảo toàn để đối soát.</p>' +
         '<div class="popup-alert-actions">' +
           '<button type="button" class="btn btn-ghost" onclick="closeModal()">Hủy bỏ</button>' +
           '<button type="button" class="btn btn-danger" onclick="usrDoDelete(\'' + esc(target.id) + '\')">' + ic("trash", "ic-sm") + ' Xác nhận xóa</button>' +
