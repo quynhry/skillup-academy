@@ -4147,6 +4147,14 @@ function usrResolveMaxCourse(u) {
 }
 
 function usrRenderCourseCell(x) {
+  if (x && x.role === "hv" && (x.parentName || x.parentEmail)) {
+    return (
+      '<div>' +
+        '<span class="chip chip-warn">PH: ' + esc(x.parentName || "Phụ huynh") + '</span>' +
+        (x.parentEmail ? '<div class="text-muted" style="font-size:11px;margin-top:3px;">' + esc(x.parentEmail) + '</div>' : '') +
+      '</div>'
+    );
+  }
   var info = usrResolveMaxCourse(x);
   if (info.maxIdx === -1) return '<span class="text-muted">—</span>';
   var total = SKILLUP_COURSES.length;
@@ -4243,6 +4251,10 @@ function usrOpenDetailModal(userId) {
             (target.address ? '<div class="kn-kv-row"><span>Địa chỉ thường trú</span><b>' + esc(target.address) + '</b></div>' : '') +
             (target.dob ? '<div class="kn-kv-row"><span>Ngày sinh</span><b>' + esc(typeof profFormatDob === "function" ? profFormatDob(target.dob) : target.dob) + '</b></div>' : '') +
             (target.gender ? '<div class="kn-kv-row"><span>Giới tính</span><b>' + esc(target.gender) + '</b></div>' : '') +
+            (target.role === "hv" && (target.parentName || target.parentEmail)
+              ? '<div class="kn-kv-row"><span>Phụ huynh bảo hộ</span><b>' + esc(target.parentName || "—") + '</b></div>' +
+                '<div class="kn-kv-row"><span>Email phụ huynh</span><b>' + esc(target.parentEmail || "—") + '</b></div>'
+              : '') +
             '<div class="kn-kv-row"><span>Trạng thái</span><b>' + (target.status === "inactive" ? '<span class="chip chip-muted">Ngừng hoạt động</span>' : '<span class="chip chip-dot chip-ok">Đang hoạt động</span>') + '</b></div>' +
             (target.courses && target.courses.length
               ? '<div class="kn-kv-row"><span>Khóa học phụ trách</span><b>' + esc(target.courses.join(", ")) + '</b></div>'
@@ -4266,10 +4278,11 @@ function usrOpenEditModal(userId) {
   var target = getUser(userId);
   if (!actor || !target) return;
   var isStaff = isStaffRole(target.role);
+  var isHv = target.role === "hv";
   var maxInfo = usrResolveMaxCourse(target);
   UI.modal =
     '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
-      '<div class="modal-box" style="max-width:540px;">' +
+      '<div class="modal-box" style="max-width:560px;">' +
         '<div class="modal-head">' +
           '<div><h3>Chỉnh sửa thông tin người dùng</h3><div class="text-muted">' + esc(target.id) + ' · ' + esc(ROLE_LABELS[target.role] || target.role) + '</div></div>' +
           '<button type="button" class="icon-btn" onclick="closeModal()">' + ic("x") + '</button>' +
@@ -4281,8 +4294,18 @@ function usrOpenEditModal(userId) {
           '</div>' +
           '<div class="kn-form-row-2 mt-12">' +
             '<div><label class="field-label" style="margin-top:0;">Số điện thoại *</label><input id="uedit-phone" class="input" value="' + esc(target.phone || "") + '"></div>' +
-            '<div><label class="field-label" style="margin-top:0;">Địa chỉ thường trú</label><input id="uedit-address" class="input" value="' + esc(target.address || "") + '"></div>' +
+            '<div><label class="field-label" style="margin-top:0;">Ngày sinh</label><input id="uedit-dob" class="input" type="date" value="' + esc(target.dob || "") + '"></div>' +
           '</div>' +
+          '<div class="mt-12"><label class="field-label" style="margin-top:0;">Địa chỉ thường trú</label><input id="uedit-address" class="input" value="' + esc(target.address || "") + '"></div>' +
+          (isHv
+            ? '<div class="prof-parent-box mt-12">' +
+                '<div class="prof-parent-title">' + ic("users", "ic-sm") + ' <b>Thông tin phụ huynh (bắt buộc với học viên dưới 16 tuổi)</b></div>' +
+                '<div class="kn-form-row-2 mt-8">' +
+                  '<div><label class="field-label" style="margin-top:0;">Họ tên phụ huynh</label><input id="uedit-pname" class="input" placeholder="VD: Trần Quốc Tuấn" value="' + esc(target.parentName || "") + '"></div>' +
+                  '<div><label class="field-label" style="margin-top:0;">Email phụ huynh</label><input id="uedit-pemail" class="input" type="email" placeholder="VD: tuan.tq@gmail.com" value="' + esc(target.parentEmail || "") + '"></div>' +
+                '</div>' +
+              '</div>'
+            : '') +
           (isStaff
             ? '<label class="field-label">Khóa học phụ trách cao nhất</label>' +
               '<select id="uedit-maxcourse" class="input">' +
@@ -4309,6 +4332,7 @@ function usrSaveEditModal(e, userId) {
   var name = ($("uedit-name").value || "").trim();
   var email = ($("uedit-email").value || "").trim().toLowerCase();
   var phone = ($("uedit-phone").value || "").trim();
+  var dob = ($("uedit-dob") && $("uedit-dob").value || "").trim();
   var address = ($("uedit-address").value || "").trim();
   if (!name || !email || !phone) return setFormMsg("Vui lòng nhập đầy đủ Họ tên, Email và Số điện thoại.", "er");
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setFormMsg("Địa chỉ email không đúng định dạng.", "er");
@@ -4317,9 +4341,24 @@ function usrSaveEditModal(e, userId) {
   });
   if (dup) return setFormMsg("Email này đã tồn tại trên một tài khoản đang hoạt động khác.", "er");
 
+  if (target.role === "hv") {
+    var pName = ($("uedit-pname") && $("uedit-pname").value || "").trim();
+    var pEmail = ($("uedit-pemail") && $("uedit-pemail").value || "").trim().toLowerCase();
+    var age = typeof profCalcAge === "function" ? profCalcAge(dob || target.dob) : 18;
+    if (age < 16 && (!pName || !pEmail)) {
+      return setFormMsg("Học viên dưới 16 tuổi bắt buộc có Họ tên và Email phụ huynh.", "er");
+    }
+    if (pEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(pEmail)) {
+      return setFormMsg("Email phụ huynh không đúng định dạng.", "er");
+    }
+    target.parentName = pName;
+    target.parentEmail = pEmail;
+  }
+
   target.name = name;
   target.email = email;
   target.phone = phone;
+  if (dob) target.dob = dob;
   target.address = address;
   if (isStaffRole(target.role) && $("uedit-maxcourse")) {
     var mc = $("uedit-maxcourse").value;
@@ -5668,10 +5707,18 @@ function applyInitialStateParam() {
         loginAs(getUser("GVT001"));
         navigateTo("users");
         usrOpenDetailModal("GV001");
+      } else if (sc === "usr_detail_hv_u16") {
+        loginAs(getUser("GVT001"));
+        navigateTo("users");
+        usrOpenDetailModal("HV002");
       } else if (sc === "usr_edit") {
         loginAs(getUser("GVT001"));
         navigateTo("users");
         usrOpenEditModal("GV001");
+      } else if (sc === "usr_edit_hv_u16") {
+        loginAs(getUser("GVT001"));
+        navigateTo("users");
+        usrOpenEditModal("HV002");
       } else if (sc === "usr_search") {
         loginAs(getUser("GVT001"));
         navigateTo("users");
