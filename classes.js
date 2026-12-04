@@ -1925,9 +1925,6 @@ function renderClassDetailPage(u) {
         '<div class="card-table-head">' +
           '<div><h3 class="card-title" style="margin:0;">Lịch học chi tiết (' + sched.dates.length + ' buổi)</h3><div class="text-muted" style="font-size:12px;">Tự động trừ ngày nghỉ chung &amp; ngày nghỉ riêng · Ngày kết thúc dự kiến (+1 tuần dự trữ): <b>' + clsFormatVN(cls.endDate || sched.expectedEndDate) + '</b></div></div>' +
         '</div>' +
-        (sched.skippedHolidays.length
-          ? '<div style="padding:12px 18px 0;"><div class="alert alert-info" style="padding:10px 12px;font-size:12.5px;">' + ic("calendar", "ic-sm") + '<div><b>Các ngày nghỉ đã tự động bỏ qua:</b> ' + sched.skippedHolidays.map(function (h) { return clsFormatVN(h.date) + ' (' + esc(h.label) + ')'; }).join(" · ") + '</div></div></div>'
-          : '') +
         '<div class="table-wrap"><table class="data-table compact"><thead><tr><th>Buổi</th><th>Thứ</th><th>Ngày học</th><th>Ca học</th><th>Phòng học</th><th>Trạng thái</th></tr></thead><tbody>' +
           sched.dates.map(function (iso, idx) {
             var done = iso < todayIso;
