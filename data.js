@@ -3,7 +3,7 @@
    Tuân thủ đầy đủ BR01 – BR15 (Quy trình Điểm danh AS-IS & TO-BE)
    ========================================================================== */
 
-var STORAGE_KEY = "skillup_attendance_db_v21";
+var STORAGE_KEY = "skillup_attendance_db_v22";
 var DAY_MS = 86400000;
 var HOUR_MS = 3600000;
 
@@ -1280,6 +1280,7 @@ function createInitialDB() {
       totalHomeworks: 28,
       maxAbsences: 3,
       maxMakeups: 3,
+      minHomeworkPct: 80,
       minHomeworks: 23,
       maxMissingHomeworks: 5,
       version: 1,
@@ -1302,6 +1303,7 @@ function createInitialDB() {
       totalHomeworks: 28,
       maxAbsences: 3,
       maxMakeups: 3,
+      minHomeworkPct: 80,
       minHomeworks: 23,
       maxMissingHomeworks: 5,
       version: 1,
@@ -1323,6 +1325,7 @@ function createInitialDB() {
       totalHomeworks: 34,
       maxAbsences: 3,
       maxMakeups: 3,
+      minHomeworkPct: 80,
       minHomeworks: 28,
       maxMissingHomeworks: 6,
       version: 2,
@@ -1345,6 +1348,7 @@ function createInitialDB() {
       totalHomeworks: 40,
       maxAbsences: 3,
       maxMakeups: 3,
+      minHomeworkPct: 80,
       minHomeworks: 32,
       maxMissingHomeworks: 8,
       version: 2,
@@ -1367,6 +1371,7 @@ function createInitialDB() {
       totalHomeworks: 34,
       maxAbsences: 3,
       maxMakeups: 3,
+      minHomeworkPct: 80,
       minHomeworks: 28,
       maxMissingHomeworks: 6,
       version: 1,

@@ -11,14 +11,16 @@ var CRS_LEVEL_OPTIONS = [
   { key: "Nâng cao", label: "Nâng cao (Mục tiêu 7.0 IELTS)", defaultTarget: "7.0" }
 ];
 
-function crsCalcHomeworkSpecs(totalSessions, customHomeworks) {
+function crsCalcHomeworkSpecs(totalSessions, customHomeworks, pctVal) {
   var sess = parseInt(totalSessions, 10);
   var hw = (customHomeworks !== "" && customHomeworks != null && !isNaN(parseInt(customHomeworks, 10)))
     ? Math.max(0, parseInt(customHomeworks, 10))
     : (!isNaN(sess) && sess > 2 ? (sess - 2) : 0);
-  var minHw = hw > 0 ? Math.ceil(hw * 0.8) : 0;
+  var pct = (pctVal !== "" && pctVal != null && !isNaN(parseFloat(pctVal))) ? parseFloat(pctVal) : 80;
+  var minHw = hw > 0 ? Math.ceil(hw * (pct / 100)) : 0;
+  if (minHw > hw) minHw = hw;
   var maxMiss = Math.max(0, hw - minHw);
-  return { totalHomeworks: hw, minHomeworks: minHw, maxMissingHomeworks: maxMiss };
+  return { totalHomeworks: hw, minHomeworkPct: pct, minHomeworks: minHw, maxMissingHomeworks: maxMiss };
 }
 
 var CRS_MATERIAL_TYPES = ["PDF", "Slide", "DOCX", "Audio", "Video"];
@@ -124,6 +126,7 @@ function crsOpenCreate() {
     targetScore: "",
     totalSessions: "",
     totalHomeworks: "",
+    minHomeworkPct: "80",
     minHomeworks: "",
     maxMissingHomeworks: "",
     maxAbsences: "3",
@@ -148,13 +151,14 @@ function crsOpenEdit(courseId) {
   var st = crsEnsureState();
   st.mode = "edit";
   st.editingId = c.id;
-  var derived = crsCalcHomeworkSpecs(c.totalSessions, c.totalHomeworks);
+  var derived = crsCalcHomeworkSpecs(c.totalSessions, c.totalHomeworks, c.minHomeworkPct != null ? c.minHomeworkPct : 80);
   st.draft = {
     name: c.name,
     levelKey: c.levelKey || "Foundation",
     targetScore: String(c.targetScore || ""),
     totalSessions: String(c.totalSessions),
     totalHomeworks: String(c.totalHomeworks != null ? c.totalHomeworks : derived.totalHomeworks),
+    minHomeworkPct: String(c.minHomeworkPct != null ? c.minHomeworkPct : 80),
     minHomeworks: String(c.minHomeworks != null ? c.minHomeworks : derived.minHomeworks),
     maxMissingHomeworks: String(c.maxMissingHomeworks != null ? c.maxMissingHomeworks : derived.maxMissingHomeworks),
     maxAbsences: String(c.maxAbsences != null ? c.maxAbsences : 3),
@@ -184,7 +188,7 @@ function crsDraftSet(field, val, shouldRender) {
   if (field === "totalSessions") {
     var sNum = parseInt(val, 10);
     if (!isNaN(sNum) && sNum > 2) {
-      var hwCalc = crsCalcHomeworkSpecs(sNum, null);
+      var hwCalc = crsCalcHomeworkSpecs(sNum, null, d.minHomeworkPct);
       d.totalHomeworks = String(hwCalc.totalHomeworks);
       d.minHomeworks = String(hwCalc.minHomeworks);
       d.maxMissingHomeworks = String(hwCalc.maxMissingHomeworks);
@@ -196,12 +200,20 @@ function crsDraftSet(field, val, shouldRender) {
   } else if (field === "totalHomeworks") {
     var hNum = parseInt(val, 10);
     if (!isNaN(hNum) && hNum >= 0) {
-      var hCalc = crsCalcHomeworkSpecs(d.totalSessions, hNum);
+      var hCalc = crsCalcHomeworkSpecs(d.totalSessions, hNum, d.minHomeworkPct);
       d.minHomeworks = String(hCalc.minHomeworks);
       d.maxMissingHomeworks = String(hCalc.maxMissingHomeworks);
     } else if (val === "") {
       d.minHomeworks = "";
       d.maxMissingHomeworks = "";
+    }
+  } else if (field === "minHomeworkPct") {
+    var pNum = parseFloat(val);
+    var curHw = parseInt(d.totalHomeworks, 10);
+    if (!isNaN(pNum) && pNum >= 1 && pNum <= 100 && !isNaN(curHw) && curHw >= 0) {
+      var pCalc = crsCalcHomeworkSpecs(d.totalSessions, curHw, pNum);
+      d.minHomeworks = String(pCalc.minHomeworks);
+      d.maxMissingHomeworks = String(pCalc.maxMissingHomeworks);
     }
   } else if (field === "minHomeworks") {
     var totH = parseInt(d.totalHomeworks, 10);
@@ -359,7 +371,13 @@ function crsSaveCourse(e) {
     fErrs.maxMakeups = "Nhập số buổi học bù hợp lệ";
   }
 
-  var derivedHw = crsCalcHomeworkSpecs(totalSessions, totalHomeworksNum);
+  var minPctNum = (d.minHomeworkPct === "" || d.minHomeworkPct == null) ? 80 : parseFloat(d.minHomeworkPct);
+  if (isNaN(minPctNum) || minPctNum < 1 || minPctNum > 100) {
+    errs.push("Tỷ lệ BTVN tối thiểu phải nằm trong khoảng 1% – 100%.");
+    fErrs.minHomeworkPct = "Nhập tỷ lệ hợp lệ (1 – 100%)";
+  }
+
+  var derivedHw = crsCalcHomeworkSpecs(totalSessions, totalHomeworksNum, isNaN(minPctNum) ? 80 : minPctNum);
   var minHwNum = (d.minHomeworks === "" || d.minHomeworks == null) ? derivedHw.minHomeworks : parseInt(d.minHomeworks, 10);
   var maxMissHwNum = (d.maxMissingHomeworks === "" || d.maxMissingHomeworks == null) ? derivedHw.maxMissingHomeworks : parseInt(d.maxMissingHomeworks, 10);
 
@@ -410,6 +428,7 @@ function crsSaveCourse(e) {
     existing.targetScore = targetScoreRaw;
     existing.totalSessions = totalSessions;
     existing.totalHomeworks = derivedHw.totalHomeworks;
+    existing.minHomeworkPct = minPctNum;
     existing.maxAbsences = maxAbsencesNum;
     existing.maxMakeups = maxMakeupsNum;
     existing.minHomeworks = derivedHw.minHomeworks;
@@ -437,6 +456,7 @@ function crsSaveCourse(e) {
       targetScore: targetScoreRaw,
       totalSessions: totalSessions,
       totalHomeworks: derivedHw.totalHomeworks,
+      minHomeworkPct: minPctNum,
       maxAbsences: maxAbsencesNum,
       maxMakeups: maxMakeupsNum,
       minHomeworks: derivedHw.minHomeworks,
@@ -486,7 +506,7 @@ function crsOpenDetailModal(courseId) {
           '<div><span>Trình độ (Level)</span><b>' + esc(c.level) + '</b></div>' +
           '<div><span>Điểm mục tiêu IELTS</span><b>' + esc(c.targetScore || "—") + '</b></div>' +
           '<div><span>Tổng số buổi học</span><b>' + c.totalSessions + ' buổi</b></div>' +
-          '<div><span>Số BTVN (80% tối thiểu)</span><b>' + (c.totalHomeworks || 0) + ' bài (tối thiểu ' + (c.minHomeworks || 0) + ' · thiếu tối đa ' + (c.maxMissingHomeworks || 0) + ')</b></div>' +
+          '<div><span>Số BTVN (' + (c.minHomeworkPct != null ? c.minHomeworkPct : 80) + '% tối thiểu)</span><b>' + (c.totalHomeworks || 0) + ' bài (tối thiểu ' + (c.minHomeworks || 0) + ' · thiếu tối đa ' + (c.maxMissingHomeworks || 0) + ')</b></div>' +
           '<div><span>Nghỉ / Học bù tối đa</span><b>' + (c.maxAbsences != null ? c.maxAbsences : 3) + ' buổi / ' + (c.maxMakeups != null ? c.maxMakeups : 3) + ' buổi</b></div>' +
           '<div><span>Lớp đang diễn ra</span><b>' + clsInfo.active + ' lớp</b></div>' +
           '<div><span>Cập nhật gần nhất</span><b>' + esc(formatDateTime(c.updatedAt)) + (updater ? (' · ' + esc(updater.name)) : '') + '</b></div>' +
@@ -775,15 +795,20 @@ function crsRenderFormView(u) {
           '</div>' +
           '<div class="form-row-2 mt-12">' +
             '<div>' +
-              '<label class="field-label" for="crs-min-hw" style="margin-top:0;">Số BTVN tối thiểu phải hoàn thành (80%) *</label>' +
-              '<input id="crs-min-hw" type="number" min="0" max="120" class="input ' + (fErr.minHomeworks ? "is-error" : "") + '" placeholder="Tự động: 80% số BTVN" value="' + esc(d.minHomeworks != null ? d.minHomeworks : "") + '" onchange="crsDraftSet(\'minHomeworks\',this.value,true)" oninput="crsDraftSet(\'minHomeworks\',this.value)">' +
-              (fErr.minHomeworks ? '<div class="field-error show">' + ic("alert", "ic-sm") + '<span>' + esc(fErr.minHomeworks) + '</span></div>' : '') +
+              '<label class="field-label" for="crs-hw-pct" style="margin-top:0;">Tỷ lệ BTVN tối thiểu (%) *</label>' +
+              '<input id="crs-hw-pct" type="number" min="1" max="100" class="input ' + (fErr.minHomeworkPct ? "is-error" : "") + '" placeholder="VD: 80" value="' + esc(d.minHomeworkPct != null ? d.minHomeworkPct : "80") + '" onchange="crsDraftSet(\'minHomeworkPct\',this.value,true)" oninput="crsDraftSet(\'minHomeworkPct\',this.value)">' +
+              (fErr.minHomeworkPct ? '<div class="field-error show">' + ic("alert", "ic-sm") + '<span>' + esc(fErr.minHomeworkPct) + '</span></div>' : '') +
             '</div>' +
             '<div>' +
-              '<label class="field-label" for="crs-miss-hw" style="margin-top:0;">Số BTVN được thiếu tối đa *</label>' +
-              '<input id="crs-miss-hw" type="number" min="0" max="120" class="input ' + (fErr.maxMissingHomeworks ? "is-error" : "") + '" placeholder="Tự động: Tổng BTVN - Tối thiểu" value="' + esc(d.maxMissingHomeworks != null ? d.maxMissingHomeworks : "") + '" onchange="crsDraftSet(\'maxMissingHomeworks\',this.value,true)" oninput="crsDraftSet(\'maxMissingHomeworks\',this.value)">' +
-              (fErr.maxMissingHomeworks ? '<div class="field-error show">' + ic("alert", "ic-sm") + '<span>' + esc(fErr.maxMissingHomeworks) + '</span></div>' : '') +
+              '<label class="field-label" for="crs-min-hw" style="margin-top:0;">Số BTVN tối thiểu (' + esc(d.minHomeworkPct || "80") + '%) *</label>' +
+              '<input id="crs-min-hw" type="number" min="0" max="120" class="input ' + (fErr.minHomeworks ? "is-error" : "") + '" placeholder="Tự động theo %" value="' + esc(d.minHomeworks != null ? d.minHomeworks : "") + '" onchange="crsDraftSet(\'minHomeworks\',this.value,true)" oninput="crsDraftSet(\'minHomeworks\',this.value)">' +
+              (fErr.minHomeworks ? '<div class="field-error show">' + ic("alert", "ic-sm") + '<span>' + esc(fErr.minHomeworks) + '</span></div>' : '') +
             '</div>' +
+          '</div>' +
+          '<div class="mt-12">' +
+            '<label class="field-label" for="crs-miss-hw" style="margin-top:0;">Số BTVN được thiếu tối đa *</label>' +
+            '<input id="crs-miss-hw" type="number" min="0" max="120" class="input ' + (fErr.maxMissingHomeworks ? "is-error" : "") + '" placeholder="Tự động: Tổng BTVN - Tối thiểu" value="' + esc(d.maxMissingHomeworks != null ? d.maxMissingHomeworks : "") + '" onchange="crsDraftSet(\'maxMissingHomeworks\',this.value,true)" oninput="crsDraftSet(\'maxMissingHomeworks\',this.value)">' +
+            (fErr.maxMissingHomeworks ? '<div class="field-error show">' + ic("alert", "ic-sm") + '<span>' + esc(fErr.maxMissingHomeworks) + '</span></div>' : '') +
           '</div>' +
           '<div class="text-muted" style="font-size:11.5px;margin-top:6px;">Mỗi buổi học giao 1 BTVN (trừ buổi kiểm tra giữa khóa và buổi học cuối cùng). Bài thi thử cuối khóa là buổi riêng, không tính vào số buổi học và chuyên cần.</div>' +
           '<label class="field-label" for="crs-desc">Mô tả mục tiêu khóa học</label>' +

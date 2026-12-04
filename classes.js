@@ -782,7 +782,7 @@ function renderClassCreatePage(u) {
                 '<div class="cls-spec-pill"><span>Số BTVN</span><b>' + (selectedCourse.totalHomeworks || 0) + ' bài</b></div>' +
                 '<div class="cls-spec-pill"><span>Nghỉ tối đa</span><b>' + (selectedCourse.maxAbsences || 3) + ' buổi</b></div>' +
                 '<div class="cls-spec-pill"><span>Học bù tối đa</span><b>' + (selectedCourse.maxMakeups || 3) + ' buổi</b></div>' +
-                '<div class="cls-spec-pill"><span>BTVN tối thiểu (80%)</span><b>' + (selectedCourse.minHomeworks || 0) + ' bài</b></div>' +
+                '<div class="cls-spec-pill"><span>BTVN tối thiểu (' + (selectedCourse.minHomeworkPct != null ? selectedCourse.minHomeworkPct : 80) + '%)</span><b>' + (selectedCourse.minHomeworks || 0) + ' bài</b></div>' +
                 '<div class="cls-spec-pill"><span>Thiếu BTVN tối đa</span><b>' + (selectedCourse.maxMissingHomeworks || 0) + ' bài</b></div>' +
               '</div>' +
             '</div>'
