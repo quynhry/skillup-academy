@@ -3551,22 +3551,38 @@ function renderClassEditPage(u) {
           '</div>' +
         '</div>' +
 
-        '<div class="mt-12">' +
-          '<label class="field-label" style="margin-top:0;">Nhân sự lớp phụ trách <span style="color:var(--danger)">*</span> <span class="text-muted" style="font-weight:400;">(chọn tối thiểu 1 nhân sự đủ cấp ' + esc(cls.level) + ')</span></label>' +
-          '<div class="cls-staff-pick-grid mt-8">' +
-            eligStaff.map(function (s) {
-              var selected = d.staff.indexOf(s.id) !== -1;
-              var cnt = clsCountStaffClasses(s.id);
-              return (
-                '<button type="button" class="course-pick-btn ' + (selected ? "selected" : "") + '" onclick="clsEditToggleStaff(\'' + esc(s.id) + '\')">' +
-                  '<div style="text-align:left;"><div><b>' + esc(s.name) + '</b> <span style="font-size:11px;opacity:0.8;">(' + esc(s.id) + ')</span></div><div style="font-size:11px;opacity:0.78;">Đang phụ trách ' + cnt + ' lớp</div></div>' +
-                  '<span class="course-pick-box">' + ic("check", "ic-sm") + '</span>' +
-                '</button>'
-              );
-            }).join("") +
-          '</div>' +
-          clsRenderFieldErr(errs.staff) +
-        '</div>' +
+        (function () {
+          var remainingStaff = eligStaff.filter(function (s) { return d.staff.indexOf(s.id) === -1; });
+          return (
+            '<div class="mt-12">' +
+              '<label class="field-label" for="ce-staff-add" style="margin-top:0;">Nhân sự lớp phụ trách <span style="color:var(--danger)">*</span></label>' +
+              '<div class="cls-staff-select-box' + (errs.staff ? ' is-error' : '') + '">' +
+                '<div class="cls-staff-tags">' +
+                  (d.staff.length
+                    ? d.staff.map(function (sid) {
+                        var su = getUser(sid);
+                        var cnt = clsCountStaffClasses(sid);
+                        return (
+                          '<span class="cls-staff-tag">' +
+                            '<span><b>' + esc(su ? su.name : sid) + '</b> (' + esc(sid) + ') · ' + cnt + ' lớp</span>' +
+                            '<button type="button" class="cls-staff-tag-x" onclick="clsEditToggleStaff(\'' + esc(sid) + '\')" title="Gỡ nhân sự">' + ic("x", "ic-sm") + '</button>' +
+                          '</span>'
+                        );
+                      }).join("")
+                    : '<span class="text-muted" style="font-size:12.5px;">Chưa chọn nhân sự lớp nào</span>') +
+                '</div>' +
+                '<select id="ce-staff-add" class="input cls-staff-add-sel" onchange="if(this.value){clsEditToggleStaff(this.value);}" ' + (!remainingStaff.length ? "disabled" : "") + '>' +
+                  '<option value="">' + (remainingStaff.length ? '-- Chọn thêm nhân sự lớp đủ cấp ' + esc(cls.level) + ' --' : 'Đã chọn tất cả nhân sự đủ cấp') + '</option>' +
+                  remainingStaff.map(function (s) {
+                    var cnt = clsCountStaffClasses(s.id);
+                    return '<option value="' + esc(s.id) + '">' + esc(s.name) + ' (' + esc(s.id) + ') · Đang phụ trách ' + cnt + ' lớp</option>';
+                  }).join("") +
+                '</select>' +
+              '</div>' +
+              clsRenderFieldErr(errs.staff) +
+            '</div>'
+          );
+        })() +
 
         (isRunning
           ? '<div class="alert alert-info mt-12" style="padding:9px 12px;font-size:12px;">' + ic("lock", "ic-sm") + '<div>Lớp đang ở trạng thái <b>Đang diễn ra</b> nên khóa sửa Lịch học, Ngày bắt đầu và Tổng số buổi để bảo toàn buổi đã điểm danh. Để dời buổi, Giáo vụ phụ trách thao tác tại mục <b>Lịch nghỉ riêng</b>.</div></div>'
