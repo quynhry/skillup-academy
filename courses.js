@@ -1341,7 +1341,6 @@ function crsRenderFormView(u) {
         '<div class="card crs-mat-card" style="margin-bottom:0;">' +
           '<div class="card-header">' +
             '<h3 class="card-title">2. Tài liệu khóa học (' + (d.materials || []).length + ')</h3>' +
-            '<button type="button" class="btn btn-soft btn-sm" onclick="crsOpenUploadMaterialModal({target:\'course\',courseId:\'' + esc(st.editingId || "") + '\',fromCourseForm:true})">' + ic("upload", "ic-sm") + ' Thêm học liệu</button>' +
           '</div>' +
           '<div class="crs-mat-list mb-12">' + matRowsHtml + '</div>' +
           '<button type="button" class="crs-mat-drop-cta" onclick="crsOpenUploadMaterialModal({courseId:\'' + esc(st.editingId || "") + '\',fromCourseForm:true})">' +
