@@ -6287,6 +6287,18 @@ function applyInitialStateParam() {
       } else if (sc === "kn_hv_form_att") {
         loginAs(getUser("HV001"));
         knOpenCreateForm("attendance");
+      } else if (sc === "kn_hv_form_att_multi") {
+        loginAs(getUser("HV001"));
+        var nowMs = Date.now();
+        var k12Cls = getClass("IELTS-65-K12");
+        if (k12Cls && !DB.sessions.some(function (s) { return s.id === "SES-K12-MULTI-1"; })) {
+          DB.sessions.push(
+            { id: "SES-K12-MULTI-1", classId: "IELTS-65-K12", no: 5, topic: "Writing Task 2 – Opinion & Discussion Essay", startTime: nowMs - 4 * DAY_MS, savedAt: nowMs - 4 * DAY_MS + 2 * HOUR_MS, status: "saved", savedBy: "GV001", results: { HV001: "P" }, codes: { HV001: "WR52B4" }, auditLogs: [] },
+            { id: "SES-K12-MULTI-2", classId: "IELTS-65-K12", no: 6, topic: "Reading – Matching Headings & Summary", startTime: nowMs - 3 * DAY_MS, savedAt: nowMs - 3 * DAY_MS + 2 * HOUR_MS, status: "saved", savedBy: "GV001", results: { HV001: "A" }, codes: { HV001: "RD68K3" }, auditLogs: [] },
+            { id: "SES-K12-MULTI-3", classId: "IELTS-65-K12", no: 7, topic: "Listening – Map & Diagram Labelling", startTime: nowMs - 1 * DAY_MS, savedAt: nowMs - 1 * DAY_MS + 2 * HOUR_MS, status: "saved", savedBy: "GV002", results: { HV001: "P" }, codes: { HV001: "LS71N9" }, auditLogs: [] }
+          );
+        }
+        knOpenCreateForm("attendance");
       } else if (sc === "kn_hv_form_exam") {
         loginAs(getUser("HV001"));
         knOpenCreateForm("exam");
