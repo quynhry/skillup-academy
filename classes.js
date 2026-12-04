@@ -1782,6 +1782,59 @@ function renderImportValidationTable(cls, d) {
   );
 }
 
+function clsDownloadImportTemplate() {
+  var csv = "\uFEFFHoVaTen,NgaySinh(YYYY-MM-DD),SoDienThoai,Email,HoTenPhuHuynh(<16t),EmailPhuHuynh(<16t)\n" +
+    '"Nguyễn Gia Huy","2007-05-12","0981100201","huy.ng26@gmail.com","",""\n' +
+    '"Lê Minh Khang","2012-08-22","0981100203","khang.lm26@gmail.com","Lê Văn Sơn","son.lv.ph@gmail.com"\n';
+  try {
+    if (typeof Blob !== "undefined" && typeof URL !== "undefined" && URL.createObjectURL) {
+      var blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "Mau_DanhSach_HocVien_SkillUp.csv";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+  } catch (ex) {}
+  toast("Đã tải xuống file mẫu danh sách học viên chuẩn SkillUp.");
+}
+
+function clsHandleDropUpload(ev) {
+  ev.preventDefault();
+  if (ev.currentTarget) ev.currentTarget.classList.remove("is-dragover");
+  var files = ev.dataTransfer && ev.dataTransfer.files;
+  if (files && files[0]) {
+    clsHandleFileUpload({ files: files });
+  }
+}
+
+function clsRenderUploadPanel(opts) {
+  var d = opts.draft || {};
+  return (
+    '<div class="cls-upload-layout">' +
+      '<div class="cls-template-card">' +
+        '<div>' +
+          '<div class="cls-template-title">File mẫu Excel chuẩn SkillUp</div>' +
+          '<div class="cls-template-desc">Gồm các cột: Họ và tên, Ngày sinh, SĐT, Email, Họ tên phụ huynh, Email phụ huynh (bắt buộc với học viên dưới 16 tuổi).</div>' +
+        '</div>' +
+        '<button type="button" class="cls-template-btn" onclick="clsDownloadImportTemplate()">' + ic("download", "ic-sm") + ' Tải file mẫu (.xlsx)</button>' +
+      '</div>' +
+      '<div class="cls-upload-zone" ondragover="event.preventDefault();this.classList.add(\'is-dragover\')" ondragleave="this.classList.remove(\'is-dragover\')" ondrop="clsHandleDropUpload(event)">' +
+        '<div class="cls-upload-ic">' + ic("upload", "ic-lg") + '</div>' +
+        '<div>' +
+          '<div style="font-weight:700;font-size:14px;">' + opts.title + '</div>' +
+          '<div class="text-muted" style="font-size:12.5px;margin-top:3px;">' + opts.subtitle + '</div>' +
+        '</div>' +
+        '<div class="flex items-center justify-center gap-8 wrap mt-12">' +
+          '<label class="btn btn-primary btn-sm" style="cursor:pointer;">' + ic("upload", "ic-sm") + ' Chọn file từ máy<input type="file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="clsHandleFileUpload(this)"></label>' +
+        '</div>' +
+        (d.fileName ? '<div class="cls-upload-file-pill">' + ic("file", "ic-sm") + ' <span>' + esc(d.fileName) + '</span></div>' : '') +
+      '</div>' +
+    '</div>'
+  );
+}
+
 function renderClassImportPage(u) {
   var cls = getClass(UI.cls.selectedId);
   if (!cls) { clsOpenList("list"); return ""; }
@@ -1795,19 +1848,11 @@ function renderClassImportPage(u) {
       '<div><h1>Nhập danh sách học viên: ' + esc(cls.name) + '</h1><p>Mã lớp <b>' + esc(cls.id) + '</b> · Lịch ' + esc(cls.schedule) + ' (' + esc(cls.timeSlot) + ') · Khai giảng ' + clsFormatVN(cls.startDate) + '</p></div>' +
     '</div>' +
     '<div class="card">' +
-      '<div class="cls-upload-zone">' +
-        '<div class="cls-upload-ic">' + ic("upload", "ic-lg") + '</div>' +
-        '<div>' +
-          '<div style="font-weight:700;font-size:14px;">Tải lên file danh sách học viên chính thức (.xlsx / .csv)</div>' +
-          '<div class="text-muted" style="font-size:12.5px;margin-top:3px;">Cột bắt buộc: Họ và tên, Ngày sinh, SĐT, Email, Thông tin phụ huynh (bắt buộc với học viên dưới 16 tuổi).</div>' +
-        '</div>' +
-        '<div class="flex items-center gap-8 wrap mt-12">' +
-          '<label class="btn btn-primary btn-sm" style="cursor:pointer;">' + ic("upload", "ic-sm") + ' Chọn file từ máy<input type="file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="clsHandleFileUpload(this)"></label>' +
-          '<button type="button" class="btn btn-white btn-sm" onclick="clsLoadImportSample(\'valid_12\',false)">Nạp mẫu hợp lệ (12 HV)</button>' +
-          '<button type="button" class="btn btn-white btn-sm" onclick="clsLoadImportSample(\'with_issues\',false)">Nạp mẫu cần rà soát lỗi</button>' +
-          '<button type="button" class="btn btn-ghost btn-sm" onclick="clsLoadImportSample(\'bad_file\',false)">Kiểm tra file sai định dạng</button>' +
-        '</div>' +
-      '</div>' +
+      clsRenderUploadPanel({
+        draft: d,
+        title: "Tải lên file danh sách học viên chính thức (.xlsx / .csv)",
+        subtitle: "Kéo thả file vào đây hoặc chọn từ máy tính · Hệ thống tự động kiểm tra định dạng, dữ liệu và trùng lịch học."
+      }) +
       (d.fileError ? '<div class="alert alert-er mt-12">' + ic("alert") + '<div><b>Từ chối tải lên:</b> ' + esc(d.fileError) + '</div></div>' : '') +
     '</div>' +
     (d.rows && d.rows.length ? renderImportValidationTable(cls, d) : '')
@@ -2009,15 +2054,11 @@ function renderClassAddStudentPage(u) {
         '</form>'
       : UI.cls.addMode === "upload"
         ? '<div class="card">' +
-            '<div class="cls-upload-zone">' +
-              '<div class="cls-upload-ic">' + ic("upload", "ic-lg") + '</div>' +
-              '<div><div style="font-weight:700;font-size:14px;">Tải lên file danh sách học viên bổ sung (.xlsx / .csv)</div><div class="text-muted" style="font-size:12.5px;">Lớp còn trống tối đa <b>' + remain + ' vị trí</b> (tổng sĩ số không vượt quá 17 học viên).</div></div>' +
-              '<div class="flex items-center gap-8 wrap mt-12">' +
-                '<label class="btn btn-primary btn-sm" style="cursor:pointer;">' + ic("upload", "ic-sm") + ' Chọn file từ máy<input type="file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="clsHandleFileUpload(this)"></label>' +
-                '<button type="button" class="btn btn-white btn-sm" onclick="clsLoadImportSample(\'over_17\',true)">Nạp mẫu vượt sĩ số (7 HV)</button>' +
-                '<button type="button" class="btn btn-ghost btn-sm" onclick="clsLoadImportSample(\'bad_file\',true)">Kiểm tra file sai định dạng</button>' +
-              '</div>' +
-            '</div>' +
+            clsRenderUploadPanel({
+              draft: UI.cls.importDraft,
+              title: "Tải lên file danh sách học viên bổ sung (.xlsx / .csv)",
+              subtitle: "Lớp còn trống tối đa <b>" + remain + " vị trí</b> (tổng sĩ số không vượt quá 17 học viên)."
+            }) +
             (UI.cls.importDraft && UI.cls.importDraft.fileError ? '<div class="alert alert-er mt-12">' + ic("alert") + '<div><b>Từ chối tải lên:</b> ' + esc(UI.cls.importDraft.fileError) + '</div></div>' : '') +
           '</div>' +
           (UI.cls.importDraft && UI.cls.importDraft.rows && UI.cls.importDraft.rows.length ? renderImportValidationTable(cls, UI.cls.importDraft) : '')
@@ -4209,10 +4250,23 @@ function handleClassesScreenRoute(sc) {
     clsOpenDetail("IELTS-65-K12", "audit");
     return true;
   }
+  if (sc === "cls_import_empty") {
+    loginAs(getUser("GVT001"));
+    navigateTo("classes");
+    clsOpenImportPage("B1-SK006-161226-170227");
+    return true;
+  }
   if (sc === "cls_import_draft") {
     loginAs(getUser("GVT001"));
     navigateTo("classes");
     clsOpenImportPage("B1-SK006-161226-170227", "with_issues");
+    return true;
+  }
+  if (sc === "cls_import_edit_row") {
+    loginAs(getUser("GVT001"));
+    navigateTo("classes");
+    clsOpenImportPage("B1-SK006-161226-170227", "with_issues");
+    clsImportEditRow(1);
     return true;
   }
   if (sc === "cls_import_bad_file") {
@@ -4267,6 +4321,30 @@ function handleClassesScreenRoute(sc) {
     UI.cls.singleDraft.parentName = "Nguyễn Văn Tùng";
     UI.cls.singleDraft.parentEmail = "tung.nv.ph@gmail.com";
     render();
+    return true;
+  }
+  if (sc === "cls_add_single_conflict") {
+    loginAs(getUser("GVU001"));
+    navigateTo("classes");
+    clsOpenAddStudentPage("B2-SK007-221226-230227", "single");
+    UI.cls.singleDraft.name = "Lê Đức Dũng";
+    UI.cls.singleDraft.dob = "2007-11-02";
+    UI.cls.singleDraft.phone = "0357334466";
+    UI.cls.singleDraft.email = "dung.ld@student.skillup.edu.vn";
+    clsSubmitSingleStudent();
+    return true;
+  }
+  if (sc === "cls_add_upload_empty") {
+    loginAs(getUser("GVU001"));
+    navigateTo("classes");
+    clsOpenAddStudentPage("B2-SK007-221226-230227", "upload");
+    return true;
+  }
+  if (sc === "cls_add_upload_bad_file") {
+    loginAs(getUser("GVU001"));
+    navigateTo("classes");
+    clsOpenAddStudentPage("B2-SK007-221226-230227", "upload");
+    clsLoadImportSample("bad_file", true);
     return true;
   }
   if (sc === "cls_add_upload_over") {
