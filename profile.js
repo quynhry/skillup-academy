@@ -600,16 +600,19 @@ function profRenderViewMode(u, under16, age) {
     '</div>' +
     '<div class="prof-grid">' +
       '<div class="card prof-summary-card">' +
-        '<div class="prof-avatar-lg">' + esc(initials(u.name)) + '</div>' +
-        '<h3 class="prof-name">' + esc(u.name) + '</h3>' +
-        '<div class="text-muted">' + esc(u.id) + ' · ' + esc(ROLE_LABELS[u.role] || ROLE_SHORT[u.role]) + '</div>' +
-        '<div class="flex justify-center gap-6 wrap mt-12">' +
-          '<span class="chip chip-ok">● Đang hoạt động</span>' +
-          (u.role === "hv" ? '<span class="chip ' + (under16 ? "chip-warn" : "chip-neu") + '">' + age + ' tuổi</span>' : '') +
+        '<div class="prof-hero-strip"></div>' +
+        '<div class="prof-summary-body">' +
+          '<div class="prof-avatar-lg">' + esc(initials(u.name)) + '</div>' +
+          '<h3 class="prof-name">' + esc(u.name) + '</h3>' +
+          '<div class="text-muted">' + esc(u.id) + ' · ' + esc(ROLE_LABELS[u.role] || ROLE_SHORT[u.role]) + '</div>' +
+          '<div class="flex justify-center gap-6 wrap mt-12">' +
+            '<span class="chip chip-ok">● Đang hoạt động</span>' +
+            (u.role === "hv" ? '<span class="chip ' + (under16 ? "chip-warn" : "chip-neu") + '">' + age + ' tuổi</span>' : '') +
+          '</div>' +
+          (under16
+            ? '<div class="alert alert-warn mt-16" style="text-align:left;">' + ic("shield") + '<div>Tài khoản học viên dưới 16 tuổi cần xác nhận qua email phụ huynh trước khi chỉnh sửa thông tin.</div></div>'
+            : '') +
         '</div>' +
-        (under16
-          ? '<div class="alert alert-warn mt-16" style="text-align:left;">' + ic("shield") + '<div>Tài khoản học viên dưới 16 tuổi cần xác nhận qua email phụ huynh trước khi chỉnh sửa thông tin.</div></div>'
-          : '') +
       '</div>' +
       '<div class="card">' +
         '<div class="card-header"><h3 class="card-title">Thông tin hiện tại</h3></div>' +

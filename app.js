@@ -4630,28 +4630,28 @@ function renderUserDetailPage(actor) {
   var maxCourseInfo = isStaffRole(target.role) ? usrResolveMaxCourse(target) : { maxIdx: -1 };
 
   var logsHtml = userLogs.length
-    ? userLogs.map(function (l) {
+    ? '<div class="prof-timeline">' + userLogs.map(function (l) {
         var act = getUser(l.actorId);
         var isAdm = act && act.id !== target.id;
         return (
-          '<div class="audit-item">' +
+          '<div class="prof-tl-item ' + (isAdm ? "is-admin" : "") + '">' +
             '<div class="audit-head">' +
-              '<div><b>' + esc(formatDateTime(l.at)) + '</b> · Bởi <b>' + esc(act ? act.name : l.actorId) + ' (' + esc(l.actorId) + ')</b></div>' +
+              '<div><b>' + esc(act ? act.name : l.actorId) + '</b> <span class="text-muted">(' + esc(l.actorId) + ') · ' + esc(formatDateTime(l.at)) + '</span></div>' +
               (isAdm
                 ? '<span class="chip chip-warn">' + esc(ROLE_SHORT[act.role] || "Quản trị") + ' cập nhật</span>'
                 : l.parentConfirmed
                   ? '<span class="chip chip-ok">' + ic("shield", "ic-sm") + ' Phụ huynh xác nhận mã</span>'
                   : '<span class="chip chip-muted">Tự cập nhật</span>') +
             '</div>' +
-            '<div class="prof-log-changes">' +
+            '<div class="prof-log-changes mt-8">' +
               (l.changes || []).map(function (c) {
-                return '<div><b>' + esc(c.field) + ':</b> <span class="text-muted">' + esc(c.oldVal) + '</span> ' + ic("arrowRight", "ic-sm") + ' <b>' + esc(c.newVal) + '</b></div>';
+                return '<div class="flex items-center gap-6 wrap"><b style="font-size:12.5px;">' + esc(c.field) + ':</b> <span class="diff-pill-old">' + esc(c.oldVal) + '</span> ' + ic("arrowRight", "ic-sm") + ' <span class="diff-pill-new">' + esc(c.newVal) + '</span></div>';
               }).join("") +
             '</div>' +
             (l.notifiedEmail ? '<div class="audit-meta mt-8">Email thông báo: ' + esc(l.notifiedEmail) + '</div>' : '') +
           '</div>'
         );
-      }).join("")
+      }).join("") + '</div>'
     : '<div class="empty-state" style="padding:20px;">Chưa có lịch sử chỉnh sửa nào cho tài khoản này.</div>';
 
   return (
@@ -4663,22 +4663,25 @@ function renderUserDetailPage(actor) {
       '</div>' +
     '</div>' +
     '<div class="kicker">QUẢN LÝ NGƯỜI DÙNG / CHI TIẾT HỒ SƠ</div>' +
-    '<div class="page-header"><div><h1>' + esc(target.name) + '</h1><p>Mã tài khoản <b>' + esc(target.id) + '</b> · ' + esc(ROLE_LABELS[target.role] || target.role) + '</p></div></div>' +
+    '<div class="page-header"><div><h1>' + esc(target.name) + '</h1><p>Hồ sơ chi tiết và lịch sử thay đổi tài khoản trên hệ thống SkillUp Academy.</p></div></div>' +
     '<div class="prof-grid">' +
       '<div class="flex" style="flex-direction:column;gap:14px;">' +
         '<div class="card prof-summary-card" style="margin-bottom:0;">' +
-          '<div class="prof-avatar-lg">' + esc(initials(target.name)) + '</div>' +
-          '<h3 class="prof-name">' + esc(target.name) + '</h3>' +
-          '<div class="text-muted">' + esc(target.id) + '</div>' +
-          '<div class="flex justify-center gap-6 wrap mt-12">' +
-            usrRoleChip(target.role) +
-            (target.status === "inactive" ? '<span class="chip chip-muted">Ngừng hoạt động</span>' : '<span class="chip chip-dot chip-ok">Đang hoạt động</span>') +
-            (age != null && target.role === "hv" ? '<span class="chip ' + (age < 16 ? "chip-warn" : "chip-neu") + '">' + age + ' tuổi</span>' : '') +
+          '<div class="prof-hero-strip"></div>' +
+          '<div class="prof-summary-body">' +
+            '<div class="prof-avatar-lg">' + esc(initials(target.name)) + '</div>' +
+            '<h3 class="prof-name">' + esc(target.name) + '</h3>' +
+            '<div class="flex justify-center mt-8"><span class="kn-code-id">' + esc(target.id) + '</span></div>' +
+            '<div class="flex justify-center gap-6 wrap mt-12">' +
+              usrRoleChip(target.role) +
+              (target.status === "inactive" ? '<span class="chip chip-muted">Ngừng hoạt động</span>' : '<span class="chip chip-dot chip-ok">Đang hoạt động</span>') +
+              (age != null && target.role === "hv" ? '<span class="chip ' + (age < 16 ? "chip-warn" : "chip-neu") + '">' + age + ' tuổi</span>' : '') +
+            '</div>' +
           '</div>' +
         '</div>' +
         (relatedClasses.length
           ? '<div class="card" style="margin-bottom:0;">' +
-              '<div class="card-header"><h3 class="card-title">' + (isStaffRole(target.role) ? "Lớp đang phụ trách" : "Lớp học tham gia") + ' (' + relatedClasses.length + ')</h3></div>' +
+              '<div class="card-header"><h3 class="card-title">' + ic("book", "ic-sm") + ' ' + (isStaffRole(target.role) ? "Lớp đang phụ trách" : "Lớp học tham gia") + ' (' + relatedClasses.length + ')</h3></div>' +
               '<div class="flex" style="flex-direction:column;gap:8px;">' +
                 relatedClasses.map(function (c) {
                   return '<div class="prof-ro-row"><div><b>' + esc(c.name) + '</b><div class="text-muted" style="font-size:11.5px;">' + esc(c.level) + ' · ' + esc(c.schedule) + '</div></div>' + (c.ended ? '<span class="chip chip-muted">Đã kết thúc</span>' : '<span class="chip chip-ok">Đang học</span>') + '</div>';
@@ -4689,18 +4692,17 @@ function renderUserDetailPage(actor) {
       '</div>' +
       '<div class="flex" style="flex-direction:column;gap:14px;">' +
         '<div class="card" style="margin-bottom:0;">' +
-          '<div class="card-header"><h3 class="card-title">Thông tin hồ sơ chi tiết</h3></div>' +
-          '<div class="prof-info-grid">' +
-            '<div class="prof-info-item"><span>Mã tài khoản</span><b>' + esc(target.id) + '</b></div>' +
+          '<div class="card-header"><h3 class="card-title">' + ic("user", "ic-sm") + ' Thông tin hồ sơ chi tiết</h3></div>' +
+          '<div class="prof-info-grid-3">' +
             '<div class="prof-info-item"><span>Họ và tên</span><b>' + esc(target.name) + '</b></div>' +
             '<div class="prof-info-item"><span>Địa chỉ Email</span><b>' + esc(target.email || "—") + '</b></div>' +
             '<div class="prof-info-item"><span>Số điện thoại</span><b>' + esc(target.phone || "—") + '</b></div>' +
             '<div class="prof-info-item"><span>Ngày sinh</span><b>' + esc(target.dob && typeof profFormatDob === "function" ? profFormatDob(target.dob) : (target.dob || "—")) + (age != null ? (' (' + age + ' tuổi)') : '') + '</b></div>' +
             '<div class="prof-info-item"><span>Giới tính</span><b>' + esc(target.gender || "—") + '</b></div>' +
-            '<div class="prof-info-item" style="grid-column:1 / -1;"><span>Địa chỉ thường trú</span><b>' + esc(target.address || "—") + '</b></div>' +
+            '<div class="prof-info-item"><span>Địa chỉ thường trú</span><b>' + esc(target.address || "—") + '</b></div>' +
           '</div>' +
           (hasParent
-            ? '<div class="prof-parent-box mt-16">' +
+            ? '<div class="prof-parent-box mt-12">' +
                 '<div class="prof-parent-title">' + ic("users", "ic-sm") + ' <b>Thông tin phụ huynh bảo hộ</b></div>' +
                 '<div class="prof-info-grid mt-8">' +
                   '<div class="prof-info-item"><span>Họ tên phụ huynh</span><b>' + esc(target.parentName || "—") + '</b></div>' +
@@ -4709,12 +4711,12 @@ function renderUserDetailPage(actor) {
               '</div>'
             : '') +
           (isStaffRole(target.role) && maxCourseInfo.maxIdx !== -1
-            ? '<div class="alert alert-ok mt-16">' + ic("book") + '<div><b>Khóa học phụ trách cao nhất:</b> ' + esc(maxCourseInfo.maxName) + '<div class="text-muted" style="margin-top:2px;">Phạm vi giảng dạy tự động: ' + esc(usrExpandCoursesUpTo(maxCourseInfo.maxName).join(" · ")) + '</div></div></div>'
+            ? '<div class="alert alert-ok mt-12">' + ic("book") + '<div><b>Khóa học phụ trách cao nhất:</b> ' + esc(maxCourseInfo.maxName) + '<div class="text-muted" style="margin-top:2px;">Phạm vi giảng dạy tự động: ' + esc(usrExpandCoursesUpTo(maxCourseInfo.maxName).join(" · ")) + '</div></div></div>'
             : '') +
         '</div>' +
         '<div class="card" style="margin-bottom:0;">' +
           '<div class="card-header"><h3 class="card-title">' + ic("history", "ic-sm") + ' Lịch sử chỉnh sửa hồ sơ (' + userLogs.length + ')</h3></div>' +
-          '<div class="audit-list">' + logsHtml + '</div>' +
+          logsHtml +
         '</div>' +
       '</div>' +
     '</div>'
