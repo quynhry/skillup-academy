@@ -1487,7 +1487,7 @@ function clsImportRemoveRow(idx, notifyCskh) {
   var removed = d.rows.splice(idx, 1)[0];
   d.editingRowIdx = null;
   if (notifyCskh) {
-    toast("Đã loại bỏ " + removed.name + " khỏi danh sách và gửi thông báo tới CSKH yêu cầu đăng ký lịch/ca học khác.");
+    toast("Đã loại bỏ " + removed.name + " khỏi danh sách.");
   } else {
     toast("Đã bỏ dòng dữ liệu " + (removed.name || ("#" + (idx + 1))) + ".");
   }
@@ -1760,7 +1760,7 @@ function renderImportValidationTable(cls, d) {
                   : item.kind === "dup"
                     ? '<button type="button" class="btn btn-soft btn-sm" onclick="clsImportKeepOnlyRow(' + idx + ')">Giữ dòng này</button> <button type="button" class="btn btn-ghost btn-sm" onclick="clsImportRemoveRow(' + idx + ',false)">Hủy bỏ</button>'
                     : item.kind === "conflict"
-                      ? '<button type="button" class="btn btn-warn btn-sm" onclick="clsImportRemoveRow(' + idx + ',true)">Bỏ &amp; Báo CSKH</button>'
+                      ? '<button type="button" class="btn btn-warn btn-sm" onclick="clsImportRemoveRow(' + idx + ',true)">Loại bỏ</button>'
                       : item.kind === "overflow"
                         ? '<button type="button" class="btn btn-danger btn-sm" onclick="clsImportRemoveRow(' + idx + ',false)">Xóa dòng dư</button>'
                         : '<button type="button" class="tbl-icon-btn danger" onclick="clsImportRemoveRow(' + idx + ',false)" title="Xóa dòng">' + ic("trash") + '</button>') +
@@ -2044,8 +2044,7 @@ function renderClassAddStudentPage(u) {
             : '') +
           (s.conflictClass
             ? '<div class="alert alert-er mt-12">' + ic("alert") +
-                '<div><b>Từ chối thêm do trùng lịch học:</b> Học viên hiện đang theo học lớp <b>' + esc(s.conflictClass.name) + '</b> (' + esc(s.conflictClass.schedule) + ' · ' + esc(s.conflictClass.timeSlot) + ').' +
-                '<div class="mt-8"><button type="button" class="btn btn-warn btn-sm" onclick="clsNotifyCskhScheduleConflict()">Gửi thông báo tới CSKH chọn ca học khác</button></div></div></div>'
+                '<div><b>Từ chối thêm do trùng lịch học:</b> Học viên hiện đang theo học lớp <b>' + esc(s.conflictClass.name) + '</b> (' + esc(s.conflictClass.schedule) + ' · ' + esc(s.conflictClass.timeSlot) + ').</div></div>'
             : '') +
           '<div class="flex justify-end gap-8 mt-16" style="padding-top:12px;border-top:1px solid var(--border);">' +
             '<button type="button" class="btn btn-ghost" onclick="clsOpenDetail(\'' + esc(cls.id) + '\')">Hủy</button>' +
