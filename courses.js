@@ -1872,11 +1872,10 @@ function crsRenderListView(u) {
       '<div class="toolbar-row">' +
         '<div class="search-box" style="flex:1;min-width:240px;max-width:420px;"><span class="search-ic">' + ic("search", "ic-sm") + '</span><input id="crs-search" class="input" placeholder="Tìm tên khóa, trình độ, tên tài liệu..." value="' + esc(st.search) + '" oninput="crsSetSearch(this.value)"></div>' +
         '<div class="flex items-center gap-8 wrap">' +
-          '<select class="input" style="width:auto;min-width:190px;padding:8px 12px;font-size:13px;" onchange="crsSetLevelFilter(this.value)" title="Lọc theo trình độ (Level)">' +
-            '<option value="all"' + (st.filterLevel === "all" ? " selected" : "") + '>Tất cả trình độ (' + all.length + ')</option>' +
+          '<select class="input" style="width:auto;min-width:170px;padding:8px 12px;font-size:13px;" onchange="crsSetLevelFilter(this.value)" title="Lọc theo trình độ (Level)">' +
+            '<option value="all"' + (st.filterLevel === "all" ? " selected" : "") + '>Tất cả trình độ</option>' +
             crsGetAllLevels().map(function (lv) {
-              var cnt = all.filter(function (c) { return c.levelKey === lv.key; }).length;
-              return '<option value="' + esc(lv.key) + '"' + (st.filterLevel === lv.key ? " selected" : "") + '>' + esc(lv.key) + ' (' + cnt + ')</option>';
+              return '<option value="' + esc(lv.key) + '"' + (st.filterLevel === lv.key ? " selected" : "") + '>' + esc(lv.key) + '</option>';
             }).join("") +
           '</select>' +
           '<select class="input" style="width:auto;min-width:165px;padding:8px 12px;font-size:13px;" onchange="crsSetSessionsFilter(this.value)" title="Lọc theo tổng số buổi học">' +
