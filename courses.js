@@ -2072,9 +2072,6 @@ function crsRenderListView(u) {
         (canEdit ? '<button type="button" class="btn btn-primary btn-lg" onclick="crsOpenCreate()">' + ic("plus", "ic-sm") + ' Thêm khóa học</button>' : '') +
       '</div>' +
     '</div>' +
-    (isStaff
-      ? '<div class="alert alert-info mb-16">' + ic("info") + '<div><b>Phạm vi hiển thị theo trình độ giảng dạy:</b> Bạn hiện xem được <b>' + all.length + ' khóa học</b> thuộc các cấp độ có thể giảng dạy' + (u.maxCourse ? (' (cấp độ cao nhất: <b>' + esc(u.maxCourse) + '</b>)') : '') + '.</div></div>'
-      : '') +
     '<div class="stat-grid">' +
       '<div class="stat-card"><div class="stat-top"><div class="stat-val">' + String(all.length).padStart(2, "0") + '</div><div class="stat-icon">' + ic("book") + '</div></div><div class="stat-label">Tổng số khóa học</div><div class="stat-sub">Theo lộ trình chuẩn IELTS</div></div>' +
       '<div class="stat-card ok"><div class="stat-top"><div class="stat-val">' + String(totalMats).padStart(2, "0") + '</div><div class="stat-icon">' + ic("file") + '</div></div><div class="stat-label">Tài liệu giảng dạy</div><div class="stat-sub">Giáo trình, slide &amp; audio</div></div>' +
