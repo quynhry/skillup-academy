@@ -2696,6 +2696,7 @@ function clsSyncHolidayEndMin(startId, endId) {
   if (!sEl || !eEl) return;
   if (sEl.value && (!eEl.value || eEl.value < sEl.value)) {
     eEl.value = sEl.value;
+    if (typeof updateVnDateTimeLabel === "function") updateVnDateTimeLabel(eEl);
   }
   if (sEl.value) eEl.min = sEl.value;
 }
@@ -4657,6 +4658,7 @@ function handleClassesScreenRoute(sc) {
     if ($("chol-start")) $("chol-start").value = "2027-02-18";
     if ($("chol-end")) $("chol-end").value = "2027-02-22";
     if ($("chol-name")) $("chol-name").value = "";
+    if (typeof syncVnDateTimeInputs === "function") syncVnDateTimeInputs();
     clsSaveCommonHoliday();
     return true;
   }
@@ -4694,6 +4696,7 @@ function handleClassesScreenRoute(sc) {
     clsOpenPrivateHolidayModal("IELTS-65-K12");
     if ($("phol-start")) $("phol-start").value = "2026-12-18";
     if ($("phol-end")) $("phol-end").value = "2026-12-18";
+    if (typeof syncVnDateTimeInputs === "function") syncVnDateTimeInputs();
     clsSavePrivateHoliday(null, "IELTS-65-K12", "");
     return true;
   }

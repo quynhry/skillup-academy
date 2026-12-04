@@ -5611,6 +5611,61 @@ body { font-size: 13.5px; }
   opacity: 1;
 }
 
+.vn-dt-wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+.vn-dt-wrap > input.vn-dt-native {
+  width: 100%;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  caret-color: transparent;
+}
+.vn-dt-wrap > input.vn-dt-native::-webkit-datetime-edit,
+.vn-dt-wrap > input.vn-dt-native::-webkit-datetime-edit-fields-wrapper,
+.vn-dt-wrap > input.vn-dt-native::-webkit-datetime-edit-text,
+.vn-dt-wrap > input.vn-dt-native::-webkit-datetime-edit-month-field,
+.vn-dt-wrap > input.vn-dt-native::-webkit-datetime-edit-day-field,
+.vn-dt-wrap > input.vn-dt-native::-webkit-datetime-edit-year-field,
+.vn-dt-wrap > input.vn-dt-native::-webkit-datetime-edit-hour-field,
+.vn-dt-wrap > input.vn-dt-native::-webkit-datetime-edit-minute-field,
+.vn-dt-wrap > input.vn-dt-native::-webkit-datetime-edit-ampm-field {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  background: transparent !important;
+}
+.vn-dt-wrap > input.vn-dt-native::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  position: relative;
+  z-index: 2;
+  opacity: 0.72;
+}
+.vn-dt-wrap > input.vn-dt-native:disabled::-webkit-calendar-picker-indicator,
+.vn-dt-wrap > input.vn-dt-native[readonly]::-webkit-calendar-picker-indicator {
+  display: none;
+}
+.vn-dt-label {
+  position: absolute;
+  left: 13px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  z-index: 1;
+}
+.vn-dt-label.is-placeholder {
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.vn-dt-label.is-disabled {
+  color: #6b7280;
+}
+
 .cls-time-range {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);

@@ -5857,6 +5857,69 @@ function renderAppView() {
   );
 }
 
+function formatVnDateTimeInputText(el) {
+  var val = (el && el.value) ? String(el.value).trim() : "";
+  if (el && el.type === "date") {
+    var md = val.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (md) return { text: md[3] + "/" + md[2] + "/" + md[1], empty: false };
+    return { text: "dd/mm/yyyy", empty: true };
+  }
+  if (el && el.type === "time") {
+    var mt = val.match(/^(\d{2}):(\d{2})/);
+    if (mt) return { text: mt[1] + ":" + mt[2], empty: false };
+    return { text: "--:--", empty: true };
+  }
+  return { text: val, empty: !val };
+}
+
+function updateVnDateTimeLabel(el) {
+  if (!el || !el.parentNode || !el.parentNode.classList || !el.parentNode.classList.contains("vn-dt-wrap")) return;
+  var lbl = el.parentNode.querySelector(".vn-dt-label");
+  if (!lbl) return;
+  var info = formatVnDateTimeInputText(el);
+  lbl.textContent = info.text;
+  lbl.classList.toggle("is-placeholder", info.empty);
+  lbl.classList.toggle("is-disabled", !!(el.disabled || el.readOnly));
+}
+
+function syncVnDateTimeInputs() {
+  if (typeof document === "undefined" || !document.querySelectorAll) return;
+  var root = $("root");
+  if (!root || !root.querySelectorAll) return;
+  var inputs = root.querySelectorAll('input[type="date"], input[type="time"]');
+  for (var i = 0; i < inputs.length; i++) {
+    var el = inputs[i];
+    if (!el.parentNode) continue;
+    if (!el.parentNode.classList || !el.parentNode.classList.contains("vn-dt-wrap")) {
+      var wrap = document.createElement("span");
+      wrap.className = "vn-dt-wrap";
+      if (el.style && el.style.width) {
+        wrap.style.width = el.style.width;
+        el.style.width = "100%";
+      }
+      el.parentNode.insertBefore(wrap, el);
+      wrap.appendChild(el);
+      var lbl = document.createElement("span");
+      lbl.className = "vn-dt-label";
+      wrap.appendChild(lbl);
+      el.classList.add("vn-dt-native");
+      if (!el.dataset.vnDtBound) {
+        el.dataset.vnDtBound = "1";
+        el.addEventListener("input", function () { updateVnDateTimeLabel(this); });
+        el.addEventListener("change", function () { updateVnDateTimeLabel(this); });
+        el.addEventListener("click", function () {
+          try {
+            if (!this.disabled && !this.readOnly && typeof this.showPicker === "function") {
+              this.showPicker();
+            }
+          } catch (ex) {}
+        });
+      }
+    }
+    updateVnDateTimeLabel(el);
+  }
+}
+
 function render() {
   var root = $("root");
   if (!root) return;
@@ -5879,6 +5942,8 @@ function render() {
     }
     if (UI.nav === "password" || (cu && cu.mustChangePass)) bindPasswordChecklist("cp-np");
   }
+
+  syncVnDateTimeInputs();
 
   if (focusId) {
     var restored = $(focusId);
