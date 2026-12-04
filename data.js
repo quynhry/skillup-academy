@@ -3,7 +3,7 @@
    Tuân thủ đầy đủ BR01 – BR15 (Quy trình Điểm danh AS-IS & TO-BE)
    ========================================================================== */
 
-var STORAGE_KEY = "skillup_attendance_db_v15";
+var STORAGE_KEY = "skillup_attendance_db_v16";
 var DAY_MS = 86400000;
 var HOUR_MS = 3600000;
 
@@ -1097,6 +1097,18 @@ function createInitialDB() {
   ];
 
   var profileAuditLogs = [
+    {
+      id: "PLOG-003",
+      userId: "HV002",
+      actorId: "GVT001",
+      at: now - 1 * DAY_MS,
+      parentConfirmed: false,
+      parentEmail: "tuan.tq@gmail.com",
+      notifiedEmail: "chau.tb@student.skillup.edu.vn, tuan.tq@gmail.com (phụ huynh)",
+      changes: [
+        { field: "Email phụ huynh", oldVal: "tuantran@gmail.com", newVal: "tuan.tq@gmail.com" }
+      ]
+    },
     {
       id: "PLOG-001",
       userId: "HV002",

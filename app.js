@@ -4231,10 +4231,34 @@ function usrOpenDetailModal(userId) {
     relatedClasses = DB.classes.filter(function (c) { return c.students.some(function (st) { return st.id === target.id; }); });
   }
   var canDel = usrCanDeleteTarget(actor, target);
+  var userLogs = (DB.profileAuditLogs || []).filter(function (l) { return l.userId === target.id; });
+  var userLogsHtml = userLogs.length
+    ? userLogs.map(function (l) {
+        var act = getUser(l.actorId);
+        var isAdm = act && act.id !== target.id;
+        return (
+          '<div class="audit-item">' +
+            '<div class="audit-head">' +
+              '<div><b>' + esc(formatDateTime(l.at)) + '</b> · Bởi <b>' + esc(act ? act.name : l.actorId) + ' (' + esc(l.actorId) + ')</b></div>' +
+              (isAdm
+                ? '<span class="chip chip-warn">' + esc(ROLE_SHORT[act.role] || "Quản trị") + ' cập nhật</span>'
+                : l.parentConfirmed
+                  ? '<span class="chip chip-ok">Phụ huynh xác nhận mã</span>'
+                  : '<span class="chip chip-muted">Tự cập nhật</span>') +
+            '</div>' +
+            '<div class="prof-log-changes">' +
+              (l.changes || []).map(function (c) {
+                return '<div><b>' + esc(c.field) + ':</b> <span class="text-muted">' + esc(c.oldVal) + '</span> ' + ic("arrowRight", "ic-sm") + ' <b>' + esc(c.newVal) + '</b></div>';
+              }).join("") +
+            '</div>' +
+          '</div>'
+        );
+      }).join("")
+    : '<div class="text-muted" style="font-size:12.5px;">Chưa có lịch sử chỉnh sửa nào cho tài khoản này.</div>';
 
   UI.modal =
     '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
-      '<div class="modal-box" style="max-width:540px;">' +
+      '<div class="modal-box" style="max-width:580px;">' +
         '<div class="modal-head">' +
           '<div class="student-cell">' +
             '<div class="avatar" style="width:44px;height:44px;font-size:15px;">' + esc(initials(target.name)) + '</div>' +
@@ -4263,6 +4287,10 @@ function usrOpenDetailModal(userId) {
               ? '<div class="kn-kv-row"><span>Lớp học liên quan</span><b>' + esc(relatedClasses.map(function (c) { return c.name; }).join(", ")) + '</b></div>'
               : '') +
           '</div>' +
+        '</div>' +
+        '<div style="margin-bottom:14px;">' +
+          '<div style="font-size:13px;font-weight:800;margin-bottom:8px;display:flex;align-items:center;gap:6px;">' + ic("history", "ic-sm") + ' Lịch sử chỉnh sửa hồ sơ (' + userLogs.length + ')</div>' +
+          '<div class="audit-list" style="max-height:210px;overflow-y:auto;">' + userLogsHtml + '</div>' +
         '</div>' +
         '<div class="modal-foot">' +
           (canDel ? '<button type="button" class="btn btn-danger-soft" onclick="usrConfirmDeleteModal(\'' + esc(target.id) + '\')">' + ic("trash", "ic-sm") + ' Xóa người dùng</button>' : '') +
@@ -4682,6 +4710,48 @@ function usrSubmitCreate(e) {
   render();
 }
 
+function usrOpenAuditLogsModal() {
+  var logs = (DB.profileAuditLogs || []).slice().sort(function (a, b) { return b.at - a.at; });
+  var body = logs.length
+    ? '<div class="audit-list" style="max-height:420px;overflow-y:auto;">' + logs.map(function (l) {
+        var tgt = getUser(l.userId);
+        var act = getUser(l.actorId);
+        var isAdm = act && tgt && act.id !== tgt.id;
+        return (
+          '<div class="audit-item">' +
+            '<div class="audit-head">' +
+              '<div><b>' + esc(tgt ? tgt.name : l.userId) + '</b> <span class="text-muted">(' + esc(l.userId) + ')</span> · ' + esc(formatDateTime(l.at)) + '</div>' +
+              (isAdm
+                ? '<span class="chip chip-warn">' + esc(ROLE_SHORT[act.role] || "Quản trị") + ' cập nhật</span>'
+                : l.parentConfirmed
+                  ? '<span class="chip chip-ok">' + ic("shield", "ic-sm") + ' Phụ huynh xác nhận mã</span>'
+                  : '<span class="chip chip-muted">Tự cập nhật</span>') +
+            '</div>' +
+            '<div class="prof-log-changes">' +
+              (l.changes || []).map(function (c) {
+                return '<div><b>' + esc(c.field) + ':</b> <span class="text-muted">' + esc(c.oldVal) + '</span> ' + ic("arrowRight", "ic-sm") + ' <b>' + esc(c.newVal) + '</b></div>';
+              }).join("") +
+            '</div>' +
+            '<div class="audit-meta mt-8">Thực hiện bởi <b>' + esc(act ? act.name : l.actorId) + '</b> (' + esc(l.actorId) + ')' + (l.notifiedEmail ? (' · Email thông báo: ' + esc(l.notifiedEmail)) : '') + '</div>' +
+          '</div>'
+        );
+      }).join("") + '</div>'
+    : '<div class="empty-state">Chưa phát sinh lịch sử chỉnh sửa thông tin người dùng nào.</div>';
+
+  UI.modal =
+    '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+      '<div class="modal-box wide">' +
+        '<div class="modal-head">' +
+          '<div><h3>Lịch sử chỉnh sửa người dùng (' + logs.length + ')</h3><div class="text-muted">Nhật ký toàn bộ thay đổi thông tin tài khoản trên hệ thống SkillUp Academy</div></div>' +
+          '<button type="button" class="icon-btn" onclick="closeModal()">' + ic("x") + '</button>' +
+        '</div>' +
+        body +
+        '<div class="modal-foot"><button type="button" class="btn btn-primary" onclick="closeModal()">Đóng</button></div>' +
+      '</div>' +
+    '</div>';
+  render();
+}
+
 function renderUserManagementHub(u) {
   if (UI.userMgmt.mode === "create") return renderUserCreateForm(u);
   return renderUserListView(u);
@@ -4720,7 +4790,10 @@ function renderUserListView(u) {
     '<div class="kicker">QUẢN TRỊ HỆ THỐNG / QUẢN LÝ NGƯỜI DÙNG</div>' +
     '<div class="page-header">' +
       '<div><h1>Quản lý người dùng</h1><p>Quản lý danh sách tài khoản, hồ sơ và phân quyền vai trò trên hệ thống SkillUp Academy.</p></div>' +
-      '<button type="button" class="btn btn-primary btn-lg" onclick="usrOpenCreate(\'gvu\')">' + ic("plus", "ic-sm") + ' Thêm người dùng</button>' +
+      '<div class="flex items-center gap-8">' +
+        '<button type="button" class="btn btn-white" onclick="usrOpenAuditLogsModal()">' + ic("history", "ic-sm") + ' Lịch sử chỉnh sửa</button>' +
+        '<button type="button" class="btn btn-primary btn-lg" onclick="usrOpenCreate(\'gvu\')">' + ic("plus", "ic-sm") + ' Thêm người dùng</button>' +
+      '</div>' +
     '</div>' +
     '<div class="stat-grid">' +
       '<div class="stat-card"><div class="stat-top"><div class="stat-val">' + String(all.length).padStart(2, "0") + '</div><div class="stat-icon">' + ic("users") + '</div></div><div class="stat-label">Tổng người dùng</div><div class="stat-sub">Toàn bộ tài khoản hệ thống</div></div>' +
@@ -5869,6 +5942,10 @@ function applyInitialStateParam() {
           ],
           ["chau.tb@student.skillup.edu.vn", "tuan.tq@gmail.com (email PH cũ)", "tuan.tran.ph@gmail.com (phụ huynh)"]
         );
+      } else if (sc === "usr_audit") {
+        loginAs(getUser("GVT001"));
+        navigateTo("users");
+        usrOpenAuditLogsModal();
       } else if (sc === "usr_search") {
         loginAs(getUser("GVT001"));
         navigateTo("users");
