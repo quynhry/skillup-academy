@@ -76,6 +76,11 @@ function clsTodayStr() {
   return "2026-12-04";
 }
 
+function clsRenderFieldErr(msg) {
+  if (!msg) return "";
+  return '<div class="field-error show">' + ic("info", "ic-sm") + '<span>' + esc(msg) + '</span></div>';
+}
+
 function clsParseDate(str) {
   if (!str) return null;
   var p = String(str).split("-");
@@ -610,6 +615,17 @@ function clsSyncCreateDraft() {
 function clsCreateFieldChange(resetStaff) {
   clsSyncCreateDraft();
   var d = UI.cls.createDraft;
+  if (d && d.errors) {
+    if (d.course) delete d.errors.course;
+    if ((d.name || "").trim()) delete d.errors.name;
+    if (d.schedule) delete d.errors.schedule;
+    if (d.timeSlot) delete d.errors.timeSlot;
+    if (d.startDate && !clsIsPastOrStarted(d.startDate)) delete d.errors.startDate;
+    if (parseInt(d.totalSessions, 10) >= 6) delete d.errors.totalSessions;
+    if (d.campus) delete d.errors.campus;
+    if (d.gvuId) delete d.errors.gvuId;
+    if (d.staffId) delete d.errors.staffId;
+  }
   if (resetStaff && d) {
     if (!d.course) {
       d.staffId = "";
@@ -741,67 +757,67 @@ function renderClassCreatePage(u) {
         '<div class="kn-form-row-2">' +
           '<div>' +
             '<label class="field-label" for="cc-course" style="margin-top:0;">Khóa học &amp; Level <span style="color:var(--danger)">*</span></label>' +
-            '<select id="cc-course" class="input" onchange="clsCreateFieldChange(true)">' +
+            '<select id="cc-course" class="input' + (errs.course ? ' is-error' : '') + '" onchange="clsCreateFieldChange(true)">' +
               '<option value=""' + (!d.course ? " selected" : "") + '>-- Chọn khóa học --</option>' +
               SKILLUP_COURSES.map(function (cn) {
                 return '<option value="' + esc(cn) + '"' + (d.course === cn ? " selected" : "") + '>' + esc(cn) + ' (' + (CLS_LEVEL_MAP[cn] || "") + ')</option>';
               }).join("") +
             '</select>' +
-            (errs.course ? '<div class="field-error">' + esc(errs.course) + '</div>' : '') +
+            clsRenderFieldErr(errs.course) +
           '</div>' +
           '<div>' +
             '<label class="field-label" for="cc-name" style="margin-top:0;">Tên lớp học <span style="color:var(--danger)">*</span></label>' +
-            '<input id="cc-name" class="input" placeholder="VD: IELTS Intensive 6.5 – K18" value="' + esc(d.name) + '" oninput="clsSyncCreateDraft()">' +
-            (errs.name ? '<div class="field-error">' + esc(errs.name) + '</div>' : '') +
+            '<input id="cc-name" class="input' + (errs.name ? ' is-error' : '') + '" placeholder="VD: IELTS Intensive 6.5 – K18" value="' + esc(d.name) + '" oninput="clsSyncCreateDraft()">' +
+            clsRenderFieldErr(errs.name) +
           '</div>' +
         '</div>' +
 
         '<div class="kn-form-row-2 mt-12">' +
           '<div>' +
             '<label class="field-label" for="cc-sched" style="margin-top:0;">Lịch học cố định trong tuần <span style="color:var(--danger)">*</span></label>' +
-            '<select id="cc-sched" class="input" onchange="clsCreateFieldChange(false)">' +
+            '<select id="cc-sched" class="input' + (errs.schedule ? ' is-error' : '') + '" onchange="clsCreateFieldChange(false)">' +
               '<option value=""' + (!d.schedule ? " selected" : "") + '>-- Chọn lịch học --</option>' +
               CLS_SCHEDULES.map(function (s) {
                 return '<option value="' + esc(s.key) + '"' + (d.schedule === s.key ? " selected" : "") + '>' + esc(s.label) + '</option>';
               }).join("") +
             '</select>' +
-            (errs.schedule ? '<div class="field-error">' + esc(errs.schedule) + '</div>' : '') +
+            clsRenderFieldErr(errs.schedule) +
           '</div>' +
           '<div>' +
             '<label class="field-label" for="cc-slot" style="margin-top:0;">Ca học <span style="color:var(--danger)">*</span></label>' +
-            '<select id="cc-slot" class="input" onchange="clsCreateFieldChange(false)">' +
+            '<select id="cc-slot" class="input' + (errs.timeSlot ? ' is-error' : '') + '" onchange="clsCreateFieldChange(false)">' +
               '<option value=""' + (!d.timeSlot ? " selected" : "") + '>-- Chọn ca học --</option>' +
               CLS_TIMESLOTS.map(function (ts) {
                 return '<option value="' + esc(ts) + '"' + (d.timeSlot === ts ? " selected" : "") + '>' + esc(ts) + '</option>';
               }).join("") +
             '</select>' +
-            (errs.timeSlot ? '<div class="field-error">' + esc(errs.timeSlot) + '</div>' : '') +
+            clsRenderFieldErr(errs.timeSlot) +
           '</div>' +
         '</div>' +
 
         '<div class="kn-form-row-2 mt-12">' +
           '<div>' +
             '<label class="field-label" for="cc-start" style="margin-top:0;">Ngày bắt đầu <span style="color:var(--danger)">*</span></label>' +
-            '<input id="cc-start" class="input" type="date" value="' + esc(d.startDate) + '" onchange="clsCreateFieldChange(false)">' +
-            (errs.startDate ? '<div class="field-error">' + esc(errs.startDate) + '</div>' : '') +
+            '<input id="cc-start" class="input' + (errs.startDate ? ' is-error' : '') + '" type="date" value="' + esc(d.startDate) + '" onchange="clsCreateFieldChange(false)">' +
+            clsRenderFieldErr(errs.startDate) +
           '</div>' +
           '<div>' +
             '<label class="field-label" for="cc-sessions" style="margin-top:0;">Tổng số buổi học <span style="color:var(--danger)">*</span></label>' +
-            '<input id="cc-sessions" class="input" type="number" min="6" max="60" placeholder="VD: 24" value="' + esc(d.totalSessions === "" ? "" : String(d.totalSessions)) + '" onchange="clsCreateFieldChange(false)">' +
-            (errs.totalSessions ? '<div class="field-error">' + esc(errs.totalSessions) + '</div>' : '') +
+            '<input id="cc-sessions" class="input' + (errs.totalSessions ? ' is-error' : '') + '" type="number" min="6" max="60" placeholder="VD: 24" value="' + esc(d.totalSessions === "" ? "" : String(d.totalSessions)) + '" onchange="clsCreateFieldChange(false)">' +
+            clsRenderFieldErr(errs.totalSessions) +
           '</div>' +
         '</div>' +
 
         '<div class="kn-form-row-2 mt-12">' +
           '<div>' +
             '<label class="field-label" for="cc-campus" style="margin-top:0;">Cơ sở đào tạo <span style="color:var(--danger)">*</span></label>' +
-            '<select id="cc-campus" class="input" onchange="clsCreateFieldChange(false)">' +
+            '<select id="cc-campus" class="input' + (errs.campus ? ' is-error' : '') + '" onchange="clsCreateFieldChange(false)">' +
               '<option value=""' + (!d.campus ? " selected" : "") + '>-- Chọn cơ sở --</option>' +
               CLS_CAMPUSES.map(function (cp) {
                 return '<option value="' + esc(cp) + '"' + (d.campus === cp ? " selected" : "") + '>' + esc(cp) + '</option>';
               }).join("") +
             '</select>' +
-            (errs.campus ? '<div class="field-error">' + esc(errs.campus) + '</div>' : '') +
+            clsRenderFieldErr(errs.campus) +
           '</div>' +
           '<div>' +
             '<label class="field-label" for="cc-room" style="margin-top:0;">Phòng học</label>' +
@@ -812,7 +828,7 @@ function renderClassCreatePage(u) {
         '<div class="kn-form-row-2 mt-12">' +
           '<div>' +
             '<label class="field-label" for="cc-gvu" style="margin-top:0;">Giáo vụ phụ trách <span style="color:var(--danger)">*</span></label>' +
-            '<select id="cc-gvu" class="input" onchange="clsSyncCreateDraft()">' +
+            '<select id="cc-gvu" class="input' + (errs.gvuId ? ' is-error' : '') + '" onchange="clsCreateFieldChange(false)">' +
               '<option value=""' + (!d.gvuId ? " selected" : "") + '>-- Chọn giáo vụ phụ trách --</option>' +
               gvuList.map(function (g) {
                 var cnt = clsCountGvuClasses(g.id);
@@ -820,11 +836,11 @@ function renderClassCreatePage(u) {
               }).join("") +
             '</select>' +
             '<div class="text-muted" style="font-size:11.5px;margin-top:3px;">Danh sách ưu tiên sắp xếp theo số lớp đang phụ trách từ thấp đến cao.</div>' +
-            (errs.gvuId ? '<div class="field-error">' + esc(errs.gvuId) + '</div>' : '') +
+            clsRenderFieldErr(errs.gvuId) +
           '</div>' +
           '<div>' +
             '<label class="field-label" for="cc-staff" style="margin-top:0;">Nhân sự lớp phụ trách <span style="color:var(--danger)">*</span></label>' +
-            '<select id="cc-staff" class="input" ' + (!d.course ? "disabled" : "") + ' onchange="clsSyncCreateDraft()">' +
+            '<select id="cc-staff" class="input' + (errs.staffId ? ' is-error' : '') + '" ' + (!d.course ? "disabled" : "") + ' onchange="clsCreateFieldChange(false)">' +
               '<option value=""' + (!d.staffId ? " selected" : "") + '>' + (d.course ? '-- Chọn nhân sự lớp --' : '-- Chọn khóa học trước --') + '</option>' +
               staffList.map(function (s) {
                 var cnt = clsCountStaffClasses(s.id);
@@ -832,7 +848,7 @@ function renderClassCreatePage(u) {
               }).join("") +
             '</select>' +
             '<div class="text-muted" style="font-size:11.5px;margin-top:3px;">' + (d.course ? ('Chỉ hiển thị nhân sự đủ năng lực giảng dạy cấp độ ' + esc(d.course) + '.') : 'Chọn khóa học để lọc nhân sự lớp đủ năng lực giảng dạy.') + '</div>' +
-            (errs.staffId ? '<div class="field-error">' + esc(errs.staffId) + '</div>' : '') +
+            clsRenderFieldErr(errs.staffId) +
           '</div>' +
         '</div>' +
 
@@ -1570,25 +1586,25 @@ function renderClassAddStudentPage(u) {
           '<div class="kn-form-row-2">' +
             '<div>' +
               '<label class="field-label" for="add-stu-name" style="margin-top:0;">Họ và tên <span style="color:var(--danger)">*</span></label>' +
-              '<input id="add-stu-name" class="input" placeholder="Nhập họ tên đầy đủ" value="' + esc(s.name) + '" oninput="clsSyncSingleDraft()">' +
-              (s.errors.name ? '<div class="field-error">' + esc(s.errors.name) + '</div>' : '') +
+              '<input id="add-stu-name" class="input' + (s.errors.name ? ' is-error' : '') + '" placeholder="Nhập họ tên đầy đủ" value="' + esc(s.name) + '" oninput="clsSyncSingleDraft()">' +
+              clsRenderFieldErr(s.errors.name) +
             '</div>' +
             '<div>' +
               '<label class="field-label" for="add-stu-dob" style="margin-top:0;">Ngày sinh <span style="color:var(--danger)">*</span></label>' +
-              '<input id="add-stu-dob" class="input" type="date" value="' + esc(s.dob) + '" onchange="clsSyncSingleDraft();render()">' +
-              (s.errors.dob ? '<div class="field-error">' + esc(s.errors.dob) + '</div>' : '') +
+              '<input id="add-stu-dob" class="input' + (s.errors.dob ? ' is-error' : '') + '" type="date" value="' + esc(s.dob) + '" onchange="clsSyncSingleDraft();render()">' +
+              clsRenderFieldErr(s.errors.dob) +
             '</div>' +
           '</div>' +
           '<div class="kn-form-row-2 mt-12">' +
             '<div>' +
               '<label class="field-label" for="add-stu-phone" style="margin-top:0;">Số điện thoại <span style="color:var(--danger)">*</span></label>' +
-              '<input id="add-stu-phone" class="input" placeholder="09xxxxxxxx" value="' + esc(s.phone) + '" oninput="clsSyncSingleDraft()">' +
-              (s.errors.phone ? '<div class="field-error">' + esc(s.errors.phone) + '</div>' : '') +
+              '<input id="add-stu-phone" class="input' + (s.errors.phone ? ' is-error' : '') + '" placeholder="09xxxxxxxx" value="' + esc(s.phone) + '" oninput="clsSyncSingleDraft()">' +
+              clsRenderFieldErr(s.errors.phone) +
             '</div>' +
             '<div>' +
               '<label class="field-label" for="add-stu-email" style="margin-top:0;">Địa chỉ Email <span style="color:var(--danger)">*</span></label>' +
-              '<input id="add-stu-email" class="input" type="email" placeholder="hocvien@gmail.com" value="' + esc(s.email) + '" oninput="clsSyncSingleDraft()">' +
-              (s.errors.email ? '<div class="field-error">' + esc(s.errors.email) + '</div>' : '') +
+              '<input id="add-stu-email" class="input' + (s.errors.email ? ' is-error' : '') + '" type="email" placeholder="hocvien@gmail.com" value="' + esc(s.email) + '" oninput="clsSyncSingleDraft()">' +
+              clsRenderFieldErr(s.errors.email) +
             '</div>' +
           '</div>' +
           (under16
@@ -1596,13 +1612,13 @@ function renderClassAddStudentPage(u) {
               '<div class="kn-form-row-2 mt-12">' +
                 '<div>' +
                   '<label class="field-label" for="add-stu-pname" style="margin-top:0;">Họ tên phụ huynh <span style="color:var(--danger)">*</span></label>' +
-                  '<input id="add-stu-pname" class="input" placeholder="Nhập họ tên phụ huynh" value="' + esc(s.parentName) + '" oninput="clsSyncSingleDraft()">' +
-                  (s.errors.parentName ? '<div class="field-error">' + esc(s.errors.parentName) + '</div>' : '') +
+                  '<input id="add-stu-pname" class="input' + (s.errors.parentName ? ' is-error' : '') + '" placeholder="Nhập họ tên phụ huynh" value="' + esc(s.parentName) + '" oninput="clsSyncSingleDraft()">' +
+                  clsRenderFieldErr(s.errors.parentName) +
                 '</div>' +
                 '<div>' +
                   '<label class="field-label" for="add-stu-pemail" style="margin-top:0;">Email phụ huynh <span style="color:var(--danger)">*</span></label>' +
-                  '<input id="add-stu-pemail" class="input" type="email" placeholder="phuhuynh@gmail.com" value="' + esc(s.parentEmail) + '" oninput="clsSyncSingleDraft()">' +
-                  (s.errors.parentEmail ? '<div class="field-error">' + esc(s.errors.parentEmail) + '</div>' : '') +
+                  '<input id="add-stu-pemail" class="input' + (s.errors.parentEmail ? ' is-error' : '') + '" type="email" placeholder="phuhuynh@gmail.com" value="' + esc(s.parentEmail) + '" oninput="clsSyncSingleDraft()">' +
+                  clsRenderFieldErr(s.errors.parentEmail) +
                 '</div>' +
               '</div>'
             : '') +
@@ -3108,8 +3124,8 @@ function renderStaffRetakeWindowsHub(u) {
           '</div>' +
           '<div>' +
             '<label class="field-label" for="rw-start" style="margin-top:0;">Ngày bắt đầu <span style="color:var(--danger)">*</span></label>' +
-            '<input id="rw-start" class="input" type="date" value="' + esc(d.startDate) + '" onchange="rtGvtSyncWindowDraft(true);render()">' +
-            (errs.startDate ? '<div class="field-error">' + esc(errs.startDate) + '</div>' : '') +
+            '<input id="rw-start" class="input' + (errs.startDate ? ' is-error' : '') + '" type="date" value="' + esc(d.startDate) + '" onchange="rtGvtSyncWindowDraft(true);render()">' +
+            clsRenderFieldErr(errs.startDate) +
           '</div>' +
         '</div>' +
         '<div class="kn-form-row-2 mt-12">' +
@@ -3451,18 +3467,18 @@ function renderClassEditPage(u) {
         '<div class="kn-form-row-2">' +
           '<div>' +
             '<label class="field-label" for="ce-name" style="margin-top:0;">Tên lớp học <span style="color:var(--danger)">*</span></label>' +
-            '<input id="ce-name" class="input" value="' + esc(d.name) + '" oninput="clsSyncEditDraft()">' +
-            (errs.name ? '<div class="field-error">' + esc(errs.name) + '</div>' : '') +
+            '<input id="ce-name" class="input' + (errs.name ? ' is-error' : '') + '" value="' + esc(d.name) + '" oninput="clsSyncEditDraft()">' +
+            clsRenderFieldErr(errs.name) +
           '</div>' +
           '<div>' +
             '<label class="field-label" for="ce-gvu" style="margin-top:0;">Giáo vụ phụ trách <span style="color:var(--danger)">*</span></label>' +
-            '<select id="ce-gvu" class="input" onchange="clsSyncEditDraft();render()">' +
+            '<select id="ce-gvu" class="input' + (errs.gvuId ? ' is-error' : '') + '" onchange="clsSyncEditDraft();render()">' +
               gvuList.map(function (g) {
                 var cnt = clsCountGvuClasses(g.id);
                 return '<option value="' + esc(g.id) + '"' + (d.gvuId === g.id ? " selected" : "") + '>' + esc(g.name) + ' (' + g.id + ') · ' + cnt + ' lớp</option>';
               }).join("") +
             '</select>' +
-            (errs.gvuId ? '<div class="field-error">' + esc(errs.gvuId) + '</div>' : '') +
+            clsRenderFieldErr(errs.gvuId) +
           '</div>' +
         '</div>' +
 
@@ -3495,7 +3511,7 @@ function renderClassEditPage(u) {
               );
             }).join("") +
           '</div>' +
-          (errs.staff ? '<div class="field-error">' + esc(errs.staff) + '</div>' : '') +
+          clsRenderFieldErr(errs.staff) +
         '</div>' +
 
         (isRunning
@@ -3524,13 +3540,13 @@ function renderClassEditPage(u) {
         '<div class="kn-form-row-2 mt-12">' +
           '<div>' +
             '<label class="field-label" for="ce-start" style="margin-top:0;">Ngày bắt đầu</label>' +
-            '<input id="ce-start" class="input" type="date" value="' + esc(d.startDate) + '" ' + (isRunning ? "disabled" : "") + ' onchange="clsSyncEditDraft();render()">' +
-            (errs.startDate ? '<div class="field-error">' + esc(errs.startDate) + '</div>' : '') +
+            '<input id="ce-start" class="input' + (errs.startDate ? ' is-error' : '') + '" type="date" value="' + esc(d.startDate) + '" ' + (isRunning ? "disabled" : "") + ' onchange="clsSyncEditDraft();render()">' +
+            clsRenderFieldErr(errs.startDate) +
           '</div>' +
           '<div>' +
             '<label class="field-label" for="ce-sessions" style="margin-top:0;">Tổng số buổi học</label>' +
-            '<input id="ce-sessions" class="input" type="number" min="6" max="60" value="' + esc(String(d.totalSessions)) + '" ' + (isRunning ? "disabled" : "") + ' onchange="clsSyncEditDraft();render()">' +
-            (errs.totalSessions ? '<div class="field-error">' + esc(errs.totalSessions) + '</div>' : '') +
+            '<input id="ce-sessions" class="input' + (errs.totalSessions ? ' is-error' : '') + '" type="number" min="6" max="60" value="' + esc(String(d.totalSessions)) + '" ' + (isRunning ? "disabled" : "") + ' onchange="clsSyncEditDraft();render()">' +
+            clsRenderFieldErr(errs.totalSessions) +
           '</div>' +
         '</div>' +
 
@@ -3572,6 +3588,33 @@ function handleClassesScreenRoute(sc) {
     loginAs(getUser("GVT001"));
     navigateTo("classes");
     clsOpenCreatePage();
+    return true;
+  }
+  if (sc === "cls_create_err") {
+    loginAs(getUser("GVT001"));
+    navigateTo("classes");
+    clsOpenCreatePage();
+    clsSubmitCreate();
+    return true;
+  }
+  if (sc === "cls_add_single_err") {
+    loginAs(getUser("GVU001"));
+    navigateTo("classes");
+    clsOpenAddStudentPage("B2-SK007-221226-230227", "single");
+    UI.cls.singleDraft.dob = "2012-06-15";
+    UI.cls.singleDraft.phone = "12345";
+    UI.cls.singleDraft.email = "sai-email";
+    clsSubmitSingleStudent();
+    return true;
+  }
+  if (sc === "retake_window_err") {
+    loginAs(getUser("GVT001"));
+    navigateTo("retake");
+    rtGvtOpenCreate();
+    UI.retake.windowDraft.type = "register";
+    UI.retake.windowDraft.startDate = "2026-12-04";
+    UI.retake.windowDraft.endDate = "2026-12-07";
+    rtGvtValidateAndPreview();
     return true;
   }
   if (sc === "cls_create_preview") {
