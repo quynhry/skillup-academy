@@ -3,7 +3,7 @@
    Tuân thủ đầy đủ BR01 – BR15 (Quy trình Điểm danh AS-IS & TO-BE)
    ========================================================================== */
 
-var STORAGE_KEY = "skillup_attendance_db_v19";
+var STORAGE_KEY = "skillup_attendance_db_v20";
 var DAY_MS = 86400000;
 var HOUR_MS = 3600000;
 
@@ -151,7 +151,14 @@ function createInitialDB() {
         { id: "HV003", droppedAt: null },
         { id: "HV004", droppedAt: now - 8 * DAY_MS }, // Ngừng học sau Buổi 2 (BR11)
         { id: "HV005", droppedAt: null },
-        { id: "HV008", droppedAt: null }
+        { id: "HV008", droppedAt: null },
+        { id: "HV028", droppedAt: null },
+        { id: "HV029", droppedAt: null },
+        { id: "HV030", droppedAt: null },
+        { id: "HV031", droppedAt: null },
+        { id: "HV032", droppedAt: null },
+        { id: "HV033", droppedAt: null },
+        { id: "HV034", droppedAt: null }
       ]
     },
     {
@@ -175,7 +182,15 @@ function createInitialDB() {
       students: [
         { id: "HV001", droppedAt: null },
         { id: "HV006", droppedAt: null },
-        { id: "HV007", droppedAt: null }
+        { id: "HV007", droppedAt: null },
+        { id: "HV013", droppedAt: null },
+        { id: "HV014", droppedAt: null },
+        { id: "HV015", droppedAt: null },
+        { id: "HV016", droppedAt: null },
+        { id: "HV017", droppedAt: null },
+        { id: "HV018", droppedAt: null },
+        { id: "HV019", droppedAt: null },
+        { id: "HV020", droppedAt: null }
       ]
     },
     {
@@ -200,7 +215,18 @@ function createInitialDB() {
         { id: "HV003", droppedAt: null },
         { id: "HV005", droppedAt: null },
         { id: "HV006", droppedAt: null },
-        { id: "HV008", droppedAt: null }
+        { id: "HV008", droppedAt: null },
+        { id: "HV010", droppedAt: null },
+        { id: "HV025", droppedAt: null },
+        { id: "HV026", droppedAt: null },
+        { id: "HV027", droppedAt: null },
+        { id: "HV028", droppedAt: null },
+        { id: "HV029", droppedAt: null },
+        { id: "HV030", droppedAt: null },
+        { id: "HV031", droppedAt: null },
+        { id: "HV032", droppedAt: null },
+        { id: "HV033", droppedAt: null },
+        { id: "HV034", droppedAt: null }
       ]
     },
     {
@@ -224,7 +250,16 @@ function createInitialDB() {
       students: [
         { id: "HV001", droppedAt: null },
         { id: "HV002", droppedAt: null },
-        { id: "HV007", droppedAt: null }
+        { id: "HV007", droppedAt: null },
+        { id: "HV013", droppedAt: null },
+        { id: "HV014", droppedAt: null },
+        { id: "HV015", droppedAt: null },
+        { id: "HV016", droppedAt: null },
+        { id: "HV017", droppedAt: null },
+        { id: "HV018", droppedAt: null },
+        { id: "HV019", droppedAt: null },
+        { id: "HV020", droppedAt: null },
+        { id: "HV021", droppedAt: null }
       ]
     },
     {
@@ -249,7 +284,17 @@ function createInitialDB() {
         { id: "HV009", droppedAt: null },
         { id: "HV010", droppedAt: null },
         { id: "HV011", droppedAt: null },
-        { id: "HV012", droppedAt: null }
+        { id: "HV012", droppedAt: null },
+        { id: "HV021", droppedAt: null },
+        { id: "HV022", droppedAt: null },
+        { id: "HV023", droppedAt: null },
+        { id: "HV024", droppedAt: null },
+        { id: "HV025", droppedAt: null },
+        { id: "HV026", droppedAt: null },
+        { id: "HV027", droppedAt: null },
+        { id: "HV028", droppedAt: null },
+        { id: "HV029", droppedAt: null },
+        { id: "HV030", droppedAt: null }
       ]
     },
     {
@@ -1387,7 +1432,7 @@ function createInitialDB() {
       afterText: "Buổi 17: 04/01/2027 · Kết thúc dự kiến: 25/01/2027",
       by: "GVT001",
       at: now - 15 * DAY_MS,
-      notifiedRoles: "Giáo vụ phụ trách, Nhân sự lớp, Học viên (5 HV)"
+      notifiedRoles: "Giáo vụ phụ trách, Nhân sự lớp, Học viên (12 HV)"
     },
     {
       id: "SLOG-002",
@@ -1399,7 +1444,7 @@ function createInitialDB() {
       afterText: "Buổi 11: 21/12/2026 · Kết thúc dự kiến: 25/01/2027",
       by: "GVU001",
       at: now - 2 * DAY_MS,
-      notifiedRoles: "Nhân sự lớp, Học viên (5 HV)"
+      notifiedRoles: "Nhân sự lớp, Học viên (12 HV)"
     }
   ];
 
@@ -1574,7 +1619,7 @@ function createInitialDB() {
       detail: "Học viên Phạm Khánh Linh (HV004) ngừng học giữa khóa · Bảo toàn toàn bộ lịch sử điểm danh trước đó",
       changes: [
         { field: "Trạng thái HV004", oldVal: "Đang học", newVal: "Ngừng học" },
-        { field: "Sĩ số đang học", oldVal: "6 / 17 học viên", newVal: "5 / 17 học viên" }
+        { field: "Sĩ số đang học", oldVal: "13 / 17 học viên", newVal: "12 / 17 học viên" }
       ],
       by: "GVU001",
       at: now - 8 * DAY_MS
@@ -1600,7 +1645,7 @@ function createInitialDB() {
       action: "Thêm bổ sung 1 học viên vào lớp",
       detail: "Học viên mới: Hoàng Gia Khánh (HV008) · Đồng bộ danh sách sang Điểm danh và BTVN",
       changes: [
-        { field: "Danh sách học viên", oldVal: "5 học viên", newVal: "6 học viên (+ Hoàng Gia Khánh · HV008)" }
+        { field: "Danh sách học viên", oldVal: "12 học viên", newVal: "13 học viên (+ Hoàng Gia Khánh · HV008)" }
       ],
       by: "GVU001",
       at: now - 13 * DAY_MS
