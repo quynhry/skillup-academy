@@ -1267,9 +1267,12 @@ function crsSaveCourse(e) {
     fErrs.levelKey = "Trường này là bắt buộc";
   }
 
-  if (!targetScoreRaw || isNaN(targetScoreNum) || targetScoreNum < 1 || targetScoreNum > 9 || Math.abs(Math.round(targetScoreNum * 2) - targetScoreNum * 2) > 0.001) {
-    errs.push("Điểm mục tiêu IELTS phải nằm trong khoảng 1.0 – 9.0 theo bước 0.5 (VD: 3.5, 4.5, 6.5).");
-    fErrs.targetScore = "Nhập điểm IELTS hợp lệ (1.0 – 9.0, bước 0.5)";
+  if (!targetScoreRaw) {
+    errs.push("Vui lòng nhập điểm mục tiêu IELTS.");
+    fErrs.targetScore = "Trường này là bắt buộc";
+  } else if (isNaN(targetScoreNum) || targetScoreNum < 1 || targetScoreNum > 9 || Math.abs(Math.round(targetScoreNum * 2) - targetScoreNum * 2) > 0.001) {
+    errs.push("Điểm mục tiêu IELTS không hợp lệ.");
+    fErrs.targetScore = "Điểm mục tiêu IELTS không hợp lệ";
   }
 
   if (isNaN(totalSessions) || totalSessions <= 0 || totalSessions > 120) {
