@@ -378,24 +378,6 @@ function crsSaveCourse(e) {
   }
 
   var derivedHw = crsCalcHomeworkSpecs(totalSessions, totalHomeworksNum, isNaN(minPctNum) ? 80 : minPctNum);
-  var minHwNum = (d.minHomeworks === "" || d.minHomeworks == null) ? derivedHw.minHomeworks : parseInt(d.minHomeworks, 10);
-  var maxMissHwNum = (d.maxMissingHomeworks === "" || d.maxMissingHomeworks == null) ? derivedHw.maxMissingHomeworks : parseInt(d.maxMissingHomeworks, 10);
-
-  if (isNaN(minHwNum) || minHwNum < 0 || (!isNaN(totalHomeworksNum) && minHwNum > totalHomeworksNum)) {
-    errs.push("Số BTVN tối thiểu phải hoàn thành không được âm hoặc vượt quá tổng số BTVN.");
-    fErrs.minHomeworks = "Nhập số hợp lệ (0 – " + (isNaN(totalHomeworksNum) ? 120 : totalHomeworksNum) + ")";
-  }
-  if (isNaN(maxMissHwNum) || maxMissHwNum < 0 || (!isNaN(totalHomeworksNum) && maxMissHwNum > totalHomeworksNum)) {
-    errs.push("Số BTVN được thiếu tối đa không được âm hoặc vượt quá tổng số BTVN.");
-    fErrs.maxMissingHomeworks = "Nhập số hợp lệ (0 – " + (isNaN(totalHomeworksNum) ? 120 : totalHomeworksNum) + ")";
-  }
-  if (!fErrs.minHomeworks && !fErrs.maxMissingHomeworks && !isNaN(totalHomeworksNum) && (minHwNum + maxMissHwNum !== totalHomeworksNum)) {
-    errs.push("Tổng số BTVN tối thiểu (" + minHwNum + ") và số BTVN được thiếu tối đa (" + maxMissHwNum + ") phải bằng tổng số BTVN (" + totalHomeworksNum + ").");
-    fErrs.maxMissingHomeworks = "Tối thiểu + Thiếu tối đa phải bằng " + totalHomeworksNum;
-  }
-
-  derivedHw.minHomeworks = minHwNum;
-  derivedHw.maxMissingHomeworks = maxMissHwNum;
 
   (d.materials || []).forEach(function (m, idx) {
     if (!String(m.name || "").trim()) {
@@ -793,24 +775,24 @@ function crsRenderFormView(u) {
               (fErr.maxMakeups ? '<div class="field-error show">' + ic("alert", "ic-sm") + '<span>' + esc(fErr.maxMakeups) + '</span></div>' : '') +
             '</div>' +
           '</div>' +
-          '<div class="form-row-2 mt-12">' +
-            '<div>' +
-              '<label class="field-label" for="crs-hw-pct" style="margin-top:0;">Tỷ lệ BTVN tối thiểu (%) *</label>' +
-              '<input id="crs-hw-pct" type="number" min="1" max="100" class="input ' + (fErr.minHomeworkPct ? "is-error" : "") + '" placeholder="VD: 80" value="' + esc(d.minHomeworkPct != null ? d.minHomeworkPct : "80") + '" onchange="crsDraftSet(\'minHomeworkPct\',this.value,true)" oninput="crsDraftSet(\'minHomeworkPct\',this.value)">' +
-              (fErr.minHomeworkPct ? '<div class="field-error show">' + ic("alert", "ic-sm") + '<span>' + esc(fErr.minHomeworkPct) + '</span></div>' : '') +
-            '</div>' +
-            '<div>' +
-              '<label class="field-label" for="crs-min-hw" style="margin-top:0;">Số BTVN tối thiểu (' + esc(d.minHomeworkPct || "80") + '%) *</label>' +
-              '<input id="crs-min-hw" type="number" min="0" max="120" class="input ' + (fErr.minHomeworks ? "is-error" : "") + '" placeholder="Tự động theo %" value="' + esc(d.minHomeworks != null ? d.minHomeworks : "") + '" onchange="crsDraftSet(\'minHomeworks\',this.value,true)" oninput="crsDraftSet(\'minHomeworks\',this.value)">' +
-              (fErr.minHomeworks ? '<div class="field-error show">' + ic("alert", "ic-sm") + '<span>' + esc(fErr.minHomeworks) + '</span></div>' : '') +
-            '</div>' +
-          '</div>' +
           '<div class="mt-12">' +
-            '<label class="field-label" for="crs-miss-hw" style="margin-top:0;">Số BTVN được thiếu tối đa *</label>' +
-            '<input id="crs-miss-hw" type="number" min="0" max="120" class="input ' + (fErr.maxMissingHomeworks ? "is-error" : "") + '" placeholder="Tự động: Tổng BTVN - Tối thiểu" value="' + esc(d.maxMissingHomeworks != null ? d.maxMissingHomeworks : "") + '" onchange="crsDraftSet(\'maxMissingHomeworks\',this.value,true)" oninput="crsDraftSet(\'maxMissingHomeworks\',this.value)">' +
-            (fErr.maxMissingHomeworks ? '<div class="field-error show">' + ic("alert", "ic-sm") + '<span>' + esc(fErr.maxMissingHomeworks) + '</span></div>' : '') +
+            '<label class="field-label" for="crs-hw-pct" style="margin-top:0;">Tỷ lệ BTVN tối thiểu phải hoàn thành (%) *</label>' +
+            '<input id="crs-hw-pct" type="number" min="1" max="100" class="input ' + (fErr.minHomeworkPct ? "is-error" : "") + '" placeholder="VD: 80" value="' + esc(d.minHomeworkPct != null ? d.minHomeworkPct : "80") + '" oninput="crsDraftSet(\'minHomeworkPct\',this.value,true)">' +
+            (fErr.minHomeworkPct ? '<div class="field-error show">' + ic("alert", "ic-sm") + '<span>' + esc(fErr.minHomeworkPct) + '</span></div>' : '') +
           '</div>' +
-          '<div class="text-muted" style="font-size:11.5px;margin-top:6px;">Mỗi buổi học giao 1 BTVN (trừ buổi kiểm tra giữa khóa và buổi học cuối cùng). Bài thi thử cuối khóa là buổi riêng, không tính vào số buổi học và chuyên cần.</div>' +
+          (function () {
+            var calc = crsCalcHomeworkSpecs(d.totalSessions, d.totalHomeworks, d.minHomeworkPct);
+            var pctLabel = (d.minHomeworkPct !== "" && d.minHomeworkPct != null) ? d.minHomeworkPct : "80";
+            return (
+              '<div class="cls-course-spec-card mt-12">' +
+                '<div class="cls-course-spec-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));">' +
+                  '<div class="cls-spec-pill"><span>Số BTVN tối thiểu (' + esc(pctLabel) + '%)</span><b>' + (calc.totalHomeworks ? (calc.minHomeworks + ' bài') : '—') + '</b></div>' +
+                  '<div class="cls-spec-pill"><span>Số BTVN được thiếu tối đa</span><b>' + (calc.totalHomeworks ? (calc.maxMissingHomeworks + ' bài') : '—') + '</b></div>' +
+                '</div>' +
+                '<div class="text-muted" style="font-size:11.5px;margin-top:6px;">Tự động tính từ Số BTVN và Tỷ lệ hoàn thành tối thiểu. Mỗi buổi học giao 1 BTVN (trừ buổi kiểm tra giữa khóa và buổi học cuối cùng).</div>' +
+              '</div>'
+            );
+          })() +
           '<label class="field-label" for="crs-desc">Mô tả mục tiêu khóa học</label>' +
           '<textarea id="crs-desc" class="input" rows="4" placeholder="Mô tả ngắn gọn chuẩn đầu ra, kỹ năng trọng tâm của khóa học..." oninput="crsDraftSet(\'description\',this.value)">' + esc(d.description) + '</textarea>' +
         '</div>' +
