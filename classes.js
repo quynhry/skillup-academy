@@ -1951,18 +1951,22 @@ function renderClassDetailPage(u) {
       unified.push({
         at: l.at,
         by: l.by,
-        category: "schedule",
+        category: "holiday",
         badgeClass: l.scope === "common" ? "chip-pr" : "chip-warn",
-        badgeLabel: l.scope === "common" ? "Lịch học · Nghỉ chung" : "Lịch học · Nghỉ riêng",
+        badgeLabel: l.scope === "common" ? "Lịch nghỉ chung" : "Lịch nghỉ riêng",
         title: l.reason,
         detail: l.notifiedRoles ? ("Đã gửi thông báo tới: " + l.notifiedRoles) : "",
-        changes: [{ field: "Điều chỉnh lịch", oldVal: l.beforeText, newVal: l.afterText }]
+        changes: [{ field: "Điều chỉnh lịch do ngày nghỉ", oldVal: l.beforeText, newVal: l.afterText }]
       });
     });
 
     clsLogs.forEach(function (l) {
       var cat = l.category || "class";
-      var bCls = cat === "schedule" ? "chip-pr" : cat === "staff" ? "chip-info" : cat === "student" ? ((l.badgeLabel || "").indexOf("ngừng") !== -1 || (l.badgeLabel || "").indexOf("Hủy") !== -1 ? "chip-er" : "chip-ok") : "chip-muted";
+      var bCls = cat === "schedule" ? "chip-pr"
+        : cat === "holiday" ? ((l.badgeLabel || "").indexOf("chung") !== -1 ? "chip-pr" : "chip-warn")
+        : cat === "staff" ? "chip-info"
+        : cat === "student" ? ((l.badgeLabel || "").indexOf("ngừng") !== -1 || (l.badgeLabel || "").indexOf("Hủy") !== -1 ? "chip-er" : "chip-ok")
+        : "chip-muted";
       unified.push({
         at: l.at,
         by: l.by,
@@ -1978,6 +1982,7 @@ function renderClassDetailPage(u) {
     unified.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
 
     var countSched = unified.filter(function (x) { return x.category === "schedule"; }).length;
+    var countHol = unified.filter(function (x) { return x.category === "holiday"; }).length;
     var countStu = unified.filter(function (x) { return x.category === "student"; }).length;
     var countStaff = unified.filter(function (x) { return x.category === "staff"; }).length;
     var filteredLogs = auditFlt === "all" ? unified : unified.filter(function (x) { return x.category === auditFlt; });
@@ -1987,11 +1992,12 @@ function renderClassDetailPage(u) {
         '<div class="flex items-center justify-between wrap gap-8 mb-12">' +
           '<div>' +
             '<h3 class="card-title" style="margin:0;">Lịch sử thay đổi toàn diện của lớp (' + unified.length + ')</h3>' +
-            '<div class="text-muted" style="font-size:12px;">Ghi nhận đầy đủ mọi biến động: lịch học, thêm/ngừng học viên, đăng ký/chuyển/hủy học lại, thay đổi Giáo vụ &amp; Nhân sự lớp (không thể xóa).</div>' +
+            '<div class="text-muted" style="font-size:12px;">Ghi nhận đầy đủ mọi biến động: lịch học, lịch nghỉ (chung &amp; riêng), thêm/ngừng học viên, đăng ký/chuyển/hủy học lại, thay đổi Giáo vụ &amp; Nhân sự lớp (không thể xóa).</div>' +
           '</div>' +
           '<div class="kn-pill-tabs">' +
             '<button type="button" class="kn-pill-tab ' + (auditFlt === "all" ? "active" : "") + '" onclick="UI.cls.auditFilter=\'all\';render()">Tất cả (' + unified.length + ')</button>' +
             '<button type="button" class="kn-pill-tab ' + (auditFlt === "schedule" ? "active" : "") + '" onclick="UI.cls.auditFilter=\'schedule\';render()">Lịch học (' + countSched + ')</button>' +
+            '<button type="button" class="kn-pill-tab ' + (auditFlt === "holiday" ? "active" : "") + '" onclick="UI.cls.auditFilter=\'holiday\';render()">Lịch nghỉ (' + countHol + ')</button>' +
             '<button type="button" class="kn-pill-tab ' + (auditFlt === "student" ? "active" : "") + '" onclick="UI.cls.auditFilter=\'student\';render()">Học viên (' + countStu + ')</button>' +
             '<button type="button" class="kn-pill-tab ' + (auditFlt === "staff" ? "active" : "") + '" onclick="UI.cls.auditFilter=\'staff\';render()">Giáo vụ &amp; NSL (' + countStaff + ')</button>' +
           '</div>' +
@@ -2123,6 +2129,8 @@ function clsSaveCommonHoliday(e, holId) {
   var actor = currentUser();
   var dateChanged = !existing || existing.date !== dateVal;
   var oldDate = existing ? existing.date : "";
+  var oldName = existing ? existing.name : "";
+  var oldNote = existing ? (existing.note || "") : "";
 
   if (existing) {
     existing.date = dateVal;
@@ -2147,6 +2155,18 @@ function clsSaveCommonHoliday(e, holId) {
       ? ("Điều chỉnh ngày nghỉ chung \"" + nameVal + "\" (" + clsFormatVN(oldDate) + " → " + clsFormatVN(dateVal) + ")")
       : ("Thêm mới ngày nghỉ chung: " + nameVal + " (" + clsFormatVN(dateVal) + ")");
     affected = clsRecalculateAffectedClasses(reason, "common", null, actor.id);
+  } else if (existing && (oldName !== nameVal || oldNote !== noteVal)) {
+    (DB.classes || []).forEach(function (c) {
+      if (c.ended || clsGetStatus(c) === "ended") return;
+      clsAddAuditLog(c.id, "Cập nhật thông tin ngày nghỉ chung (" + clsFormatVN(dateVal) + ")", "Cập nhật tên/ghi chú ngày nghỉ chung toàn trung tâm (không thay đổi lịch học).", actor.id, {
+        category: "holiday",
+        badgeLabel: "Lịch nghỉ chung",
+        changes: [
+          oldName !== nameVal ? { field: "Tên ngày nghỉ", oldVal: oldName, newVal: nameVal } : null,
+          oldNote !== noteVal ? { field: "Ghi chú", oldVal: oldNote || "—", newVal: noteVal || "—" } : null
+        ].filter(Boolean)
+      });
+    });
   }
   saveDB(DB);
   UI.modal = null;
@@ -2298,6 +2318,7 @@ function clsSavePrivateHoliday(e, classId, pholId) {
   var actor = currentUser();
   var dateChanged = !existing || existing.date !== dateVal;
   var oldDate = existing ? existing.date : "";
+  var oldReason = existing ? (existing.reason || "") : "";
 
   if (existing) {
     existing.date = dateVal;
@@ -2316,7 +2337,22 @@ function clsSavePrivateHoliday(e, classId, pholId) {
     var msg = existing
       ? ("Điều chỉnh ngày nghỉ riêng lớp " + cls.name + " (" + clsFormatVN(oldDate) + " → " + clsFormatVN(dateVal) + ")")
       : ("Thêm ngày nghỉ riêng: " + (reasonVal || "Nghỉ buổi học") + " (" + clsFormatVN(dateVal) + ")");
-    clsRecalculateAffectedClasses(msg, "private", cls.id, actor.id);
+    var affPriv = clsRecalculateAffectedClasses(msg, "private", cls.id, actor.id);
+    if (!affPriv.length) {
+      clsAddAuditLog(cls.id, msg, "Ghi nhận ngày nghỉ riêng của lớp (không rơi vào buổi học cần dời lịch).", actor.id, {
+        category: "holiday",
+        badgeLabel: "Lịch nghỉ riêng",
+        changes: existing
+          ? [{ field: "Ngày nghỉ riêng", oldVal: clsFormatVN(oldDate), newVal: clsFormatVN(dateVal) }]
+          : [{ field: "Ngày nghỉ riêng", oldVal: "Chưa có", newVal: clsFormatVN(dateVal) + " (" + (reasonVal || "Ngày nghỉ riêng") + ")" }]
+      });
+    }
+  } else if (existing && oldReason !== reasonVal) {
+    clsAddAuditLog(cls.id, "Cập nhật lý do ngày nghỉ riêng (" + clsFormatVN(dateVal) + ")", "Cập nhật lý do ngày nghỉ riêng của lớp.", actor.id, {
+      category: "holiday",
+      badgeLabel: "Lịch nghỉ riêng",
+      changes: [{ field: "Lý do ngày nghỉ", oldVal: oldReason || "—", newVal: reasonVal || "—" }]
+    });
   }
   saveDB(DB);
   UI.modal = null;
@@ -2353,7 +2389,14 @@ function clsDoDeletePrivateHoliday(classId, pholId) {
   var h = (cls.privateHolidays || []).find(function (x) { return x.id === pholId; });
   if (!h || clsIsPastOrStarted(h.date)) return;
   cls.privateHolidays = (cls.privateHolidays || []).filter(function (x) { return x.id !== pholId; });
-  clsRecalculateAffectedClasses("Xóa ngày nghỉ riêng ngày " + clsFormatVN(h.date) + " của lớp " + cls.name, "private", cls.id, currentUser().id);
+  var affDelPriv = clsRecalculateAffectedClasses("Xóa ngày nghỉ riêng ngày " + clsFormatVN(h.date) + " của lớp " + cls.name, "private", cls.id, currentUser().id);
+  if (!affDelPriv.length) {
+    clsAddAuditLog(cls.id, "Xóa ngày nghỉ riêng ngày " + clsFormatVN(h.date), "Đã gỡ ngày nghỉ riêng khỏi lịch của lớp.", currentUser().id, {
+      category: "holiday",
+      badgeLabel: "Lịch nghỉ riêng",
+      changes: [{ field: "Ngày nghỉ riêng", oldVal: clsFormatVN(h.date) + " (" + (h.reason || "Nghỉ riêng") + ")", newVal: "Đã xóa" }]
+    });
+  }
   saveDB(DB);
   UI.modal = null;
   toast("Đã xóa ngày nghỉ riêng và tự động cập nhật lại lịch học của lớp.");
