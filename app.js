@@ -6126,6 +6126,12 @@ function applyInitialStateParam() {
         loginAs(getUser("GVT001"));
         navigateTo("users");
         usrConfirmDeleteModal("HV001");
+      } else if (sc === "usr_delete_hv_dropped") {
+        loginAs(getUser("GVT001"));
+        navigateTo("users");
+        UI.userMgmt.filterRole = "hv";
+        UI.userMgmt.search = "HV004";
+        usrConfirmDeleteModal("HV004");
       } else if (sc === "usr_gvu_list") {
         loginAs(getUser("GVU001"));
         navigateTo("users");
