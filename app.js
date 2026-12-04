@@ -3550,11 +3550,32 @@ function knSlaProgress(createdAt, dueAt) {
 function renderStudentComplaintList(u) {
   var all = knGetVisibleComplaints(u).slice().sort(function (a, b) { return b.createdAt - a.createdAt; });
   var fType = UI.complaint.filterType || "all";
+  var fClass = UI.complaint.filterClass || "all";
   var fStatus = UI.complaint.filterStatus || "all";
   var q = (UI.complaint.search || "").trim().toLowerCase();
 
+  var clsOpts = [];
+  var seenCls = {};
+  all.forEach(function (c) {
+    if (c.classId && !seenCls[c.classId]) {
+      seenCls[c.classId] = true;
+      clsOpts.push({ id: c.classId, name: c.className || c.classId });
+    }
+  });
+  getStudentClasses(u.id).forEach(function (cl) {
+    if (!seenCls[cl.id]) {
+      seenCls[cl.id] = true;
+      clsOpts.push({ id: cl.id, name: cl.name });
+    }
+  });
+  if (fClass !== "all" && !clsOpts.some(function (x) { return x.id === fClass; })) {
+    fClass = "all";
+    UI.complaint.filterClass = "all";
+  }
+
   var filtered = all.filter(function (c) {
     if (fType !== "all" && c.type !== fType) return false;
+    if (fClass !== "all" && c.classId !== fClass) return false;
     if (fStatus !== "all" && c.status !== fStatus) return false;
     if (q) {
       var hay = (c.code + " " + c.className + " " + (c.examName || "") + " " + (c.title || "") + " " + (c.sessionTopic || "")).toLowerCase();
@@ -3593,6 +3614,12 @@ function renderStudentComplaintList(u) {
         '</div>' +
         '<div class="flex items-center gap-8 wrap">' +
           '<div class="search-box" style="width:220px;"><span class="search-ic">' + ic("search", "ic-sm") + '</span><input id="kn-search" class="input" placeholder="Tìm mã hồ sơ, lớp..." value="' + esc(UI.complaint.search) + '" oninput="UI.complaint.search=this.value;render()"></div>' +
+          '<select class="filter-pill" onchange="UI.complaint.filterClass=this.value;render()">' +
+            '<option value="all"' + (fClass === "all" ? " selected" : "") + '>Tất cả lớp</option>' +
+            clsOpts.map(function (cl) {
+              return '<option value="' + esc(cl.id) + '"' + (fClass === cl.id ? " selected" : "") + '>' + esc(cl.name) + '</option>';
+            }).join("") +
+          '</select>' +
           '<select class="filter-pill" onchange="UI.complaint.filterType=this.value;render()">' +
             '<option value="all"' + (fType === "all" ? " selected" : "") + '>Tất cả loại</option>' +
             '<option value="attendance"' + (fType === "attendance" ? " selected" : "") + '>Điểm danh</option>' +
@@ -3869,9 +3896,32 @@ function renderHandlerComplaintList(u) {
   });
 
   var fStatus = UI.complaint.filterStatus || "all";
+  var fClass = UI.complaint.filterClass || "all";
   var q = (UI.complaint.search || "").trim().toLowerCase();
+
+  var clsOpts = [];
+  var seenCls = {};
+  all.forEach(function (c) {
+    if (c.classId && !seenCls[c.classId]) {
+      seenCls[c.classId] = true;
+      clsOpts.push({ id: c.classId, name: c.className || c.classId });
+    }
+  });
+  var poolClasses = isStaffRole(u.role) ? getStaffClasses(u.id) : (DB.classes || []).filter(function (cl) { return !(cl.status === "draft" || cl.ended); });
+  poolClasses.forEach(function (cl) {
+    if (!seenCls[cl.id]) {
+      seenCls[cl.id] = true;
+      clsOpts.push({ id: cl.id, name: cl.name });
+    }
+  });
+  if (fClass !== "all" && !clsOpts.some(function (x) { return x.id === fClass; })) {
+    fClass = "all";
+    UI.complaint.filterClass = "all";
+  }
+
   var filtered = all.filter(function (c) {
     if (fStatus !== "all" && c.status !== fStatus) return false;
+    if (fClass !== "all" && c.classId !== fClass) return false;
     if (q) {
       var stu = getUser(c.studentId);
       var hay = (c.code + " " + stu.name + " " + stu.id + " " + c.className + " " + (c.examName || "") + " " + (c.title || "")).toLowerCase();
@@ -3909,7 +3959,15 @@ function renderHandlerComplaintList(u) {
             return '<button type="button" class="kn-pill-tab ' + (fStatus === t.key ? "active" : "") + '" onclick="UI.complaint.filterStatus=\'' + t.key + '\';render()">' + esc(t.label) + '</button>';
           }).join("") +
         '</div>' +
-        '<div class="search-box" style="width:250px;"><span class="search-ic">' + ic("search", "ic-sm") + '</span><input id="kn-search" class="input" placeholder="Tìm mã hồ sơ, học viên, lớp..." value="' + esc(UI.complaint.search) + '" oninput="UI.complaint.search=this.value;render()"></div>' +
+        '<div class="flex items-center gap-8 wrap">' +
+          '<div class="search-box" style="width:240px;"><span class="search-ic">' + ic("search", "ic-sm") + '</span><input id="kn-search" class="input" placeholder="Tìm mã hồ sơ, học viên, lớp..." value="' + esc(UI.complaint.search) + '" oninput="UI.complaint.search=this.value;render()"></div>' +
+          '<select class="filter-pill" onchange="UI.complaint.filterClass=this.value;render()">' +
+            '<option value="all"' + (fClass === "all" ? " selected" : "") + '>Tất cả lớp</option>' +
+            clsOpts.map(function (cl) {
+              return '<option value="' + esc(cl.id) + '"' + (fClass === cl.id ? " selected" : "") + '>' + esc(cl.name) + '</option>';
+            }).join("") +
+          '</select>' +
+        '</div>' +
       '</div>' +
       (filtered.length
         ? '<div class="table-wrap"><table class="data-table"><thead><tr><th style="width:132px;">Mã hồ sơ</th><th style="width:225px;">Học viên</th><th>Nội dung khiếu nại</th><th style="width:165px;">Thời gian &amp; Hạn</th><th style="width:128px;">Trạng thái</th><th style="width:138px;text-align:right;">Thao tác</th></tr></thead><tbody>' +
