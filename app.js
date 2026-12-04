@@ -5924,7 +5924,7 @@ function render() {
   var root = $("root");
   if (!root) return;
   var activeEl = document.activeElement;
-  var focusIds = ["staff-search", "class-search", "kn-search", "usr-search", "hw-search", "crs-search", "crs-mat-search", "crs-detail-mat-search"];
+  var focusIds = ["staff-search", "class-search", "kn-search", "usr-search", "hw-search", "crs-search", "crs-mat-search", "crs-detail-mat-search", "slog-search"];
   var focusId = activeEl && focusIds.indexOf(activeEl.id) !== -1 ? activeEl.id : null;
   var selStart = focusId ? activeEl.selectionStart : null;
   var selEnd = focusId ? activeEl.selectionEnd : null;

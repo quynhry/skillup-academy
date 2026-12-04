@@ -62,7 +62,10 @@ function clsInitState() {
       importDraft: null,     // { classId, isSupplement, fileName, fileError, rows: [], editingRowIdx: null }
       addMode: "choose",     // choose | single | upload
       singleDraft: null,     // { name, dob, phone, email, parentName, parentEmail, errors: {}, conflictClass: null }
-      selectedActIds: {}
+      selectedActIds: {},
+      schedLogScope: "all",
+      schedLogClass: "all",
+      schedLogQuery: ""
     };
   }
   if (!UI.retake) {
@@ -3175,33 +3178,92 @@ function renderPrivateHolidaysTab(cls, u) {
 }
 
 function renderScheduleLogsView(u) {
-  var logs = DB.scheduleAuditLogs || [];
+  clsInitState();
+  var allLogs = DB.scheduleAuditLogs || [];
+  var scope = UI.cls.schedLogScope || "all";
+  var classFilter = UI.cls.schedLogClass || "all";
+  var q = (UI.cls.schedLogQuery || "").trim().toLowerCase();
+
+  var commonCnt = allLogs.filter(function (l) { return l.scope === "common"; }).length;
+  var privateCnt = allLogs.filter(function (l) { return l.scope !== "common"; }).length;
+
+  var classOpts = [];
+  var seenCls = {};
+  allLogs.forEach(function (l) {
+    if (l.classId && !seenCls[l.classId]) {
+      seenCls[l.classId] = true;
+      classOpts.push({ id: l.classId, name: l.className || l.classId });
+    }
+  });
+  (DB.classes || []).forEach(function (c) {
+    if (!seenCls[c.id]) {
+      seenCls[c.id] = true;
+      classOpts.push({ id: c.id, name: c.name });
+    }
+  });
+
+  var logs = allLogs.filter(function (l) {
+    if (scope === "common" && l.scope !== "common") return false;
+    if (scope === "private" && l.scope === "common") return false;
+    if (classFilter !== "all" && l.classId !== classFilter) return false;
+    if (q) {
+      var act = getUser(l.by);
+      var hay = [l.className, l.classId, l.reason, l.beforeText, l.afterText, l.notifiedRoles, act ? act.name : l.by].join(" ").toLowerCase();
+      if (hay.indexOf(q) === -1) return false;
+    }
+    return true;
+  });
+
+  var hasFilter = scope !== "all" || classFilter !== "all" || !!q;
+
   return (
     '<div class="kicker">QUẢN LÝ ĐÀO TẠO / LỊCH SỬ ĐIỀU CHỈNH LỊCH HỌC</div>' +
     '<div class="page-header"><div><h1>Lịch sử điều chỉnh lịch học</h1><p>Lưu vết toàn bộ lịch học trước/sau điều chỉnh do ngày nghỉ chung hoặc ngày nghỉ riêng và trạng thái đồng bộ điểm danh.</p></div></div>' +
     renderClassesTopTabs(u) +
-    '<div class="card">' +
-      (logs.length
-        ? '<div class="usr-timeline">' +
-            logs.map(function (l) {
-              var act = getUser(l.by);
-              return (
-                '<div class="usr-tl-item">' +
-                  '<div class="usr-tl-dot"></div>' +
-                  '<div class="usr-tl-body">' +
-                    '<div class="usr-tl-head">' +
-                      '<div><b>' + esc(l.className) + '</b> <span class="kn-code-id">' + esc(l.classId) + '</span> · <span class="text-muted">' + esc(act ? act.name : l.by) + ' · ' + formatDateTime(l.at) + '</span></div>' +
-                      '<span class="chip ' + (l.scope === "common" ? "chip-pr" : "chip-warn") + '">' + (l.scope === "common" ? "Ngày nghỉ chung" : "Ngày nghỉ riêng") + '</span>' +
-                    '</div>' +
-                    '<div class="text-sm mt-8"><b>Nguyên nhân:</b> ' + esc(l.reason) + '</div>' +
-                    '<div class="usr-tl-diff mt-8"><span class="usr-diff-old">' + esc(l.beforeText) + '</span> → <span class="usr-diff-new">' + esc(l.afterText) + '</span></div>' +
-                    '<div class="text-muted" style="font-size:11.5px;margin-top:4px;">Thông báo đã gửi tới: ' + esc(l.notifiedRoles) + '</div>' +
-                  '</div>' +
-                '</div>'
-              );
+    '<div class="card-table-shell">' +
+      '<div class="card-table-head" style="gap:10px;flex-wrap:wrap;">' +
+        '<div class="kn-pill-tabs">' +
+          '<button type="button" class="kn-pill-tab ' + (scope === "all" ? "active" : "") + '" onclick="UI.cls.schedLogScope=\'all\';render()">Tất cả (' + allLogs.length + ')</button>' +
+          '<button type="button" class="kn-pill-tab ' + (scope === "common" ? "active" : "") + '" onclick="UI.cls.schedLogScope=\'common\';render()">Ngày nghỉ chung (' + commonCnt + ')</button>' +
+          '<button type="button" class="kn-pill-tab ' + (scope === "private" ? "active" : "") + '" onclick="UI.cls.schedLogScope=\'private\';render()">Ngày nghỉ riêng (' + privateCnt + ')</button>' +
+        '</div>' +
+        '<div class="flex items-center gap-8 wrap">' +
+          '<select class="input" style="width:210px;height:36px;padding:6px 10px;" onchange="UI.cls.schedLogClass=this.value;render()">' +
+            '<option value="all"' + (classFilter === "all" ? " selected" : "") + '>Tất cả lớp học</option>' +
+            classOpts.map(function (co) {
+              return '<option value="' + esc(co.id) + '"' + (classFilter === co.id ? " selected" : "") + '>' + esc(co.name) + ' (' + esc(co.id) + ')</option>';
             }).join("") +
-          '</div>'
-        : '<div class="empty-state">Chưa có lịch sử điều chỉnh lịch học nào.</div>') +
+          '</select>' +
+          '<div class="search-box" style="width:240px;">' + ic("search", "ic-sm") +
+            '<input id="slog-search" type="text" placeholder="Tìm lớp, nguyên nhân, người sửa..." value="' + esc(UI.cls.schedLogQuery || "") + '" oninput="UI.cls.schedLogQuery=this.value;render()">' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div style="padding:18px 20px;">' +
+        (logs.length
+          ? '<div class="usr-timeline">' +
+              logs.map(function (l) {
+                var act = getUser(l.by);
+                return (
+                  '<div class="usr-tl-item">' +
+                    '<div class="usr-tl-dot"></div>' +
+                    '<div class="usr-tl-body">' +
+                      '<div class="usr-tl-head">' +
+                        '<div><b>' + esc(l.className) + '</b> <span class="kn-code-id">' + esc(l.classId) + '</span> · <span class="text-muted">' + esc(act ? act.name : l.by) + ' · ' + formatDateTime(l.at) + '</span></div>' +
+                        '<span class="chip ' + (l.scope === "common" ? "chip-pr" : "chip-warn") + '">' + (l.scope === "common" ? "Ngày nghỉ chung" : "Ngày nghỉ riêng") + '</span>' +
+                      '</div>' +
+                      '<div class="text-sm mt-8"><b>Nguyên nhân:</b> ' + esc(l.reason) + '</div>' +
+                      '<div class="usr-tl-diff mt-8"><span class="usr-diff-old">' + esc(l.beforeText) + '</span> → <span class="usr-diff-new">' + esc(l.afterText) + '</span></div>' +
+                      '<div class="text-muted" style="font-size:11.5px;margin-top:4px;">Thông báo đã gửi tới: ' + esc(l.notifiedRoles) + '</div>' +
+                    '</div>' +
+                  '</div>'
+                );
+              }).join("") +
+            '</div>'
+          : '<div class="empty-state">Không tìm thấy lịch sử điều chỉnh lịch học phù hợp.' +
+              (hasFilter ? '<div class="mt-8"><button type="button" class="btn btn-ghost btn-sm" onclick="UI.cls.schedLogScope=\'all\';UI.cls.schedLogClass=\'all\';UI.cls.schedLogQuery=\'\';render()">Đặt lại bộ lọc</button></div>' : '') +
+            '</div>') +
+      '</div>' +
     '</div>'
   );
 }
