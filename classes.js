@@ -3848,19 +3848,13 @@ function clsSubmitEdit(e) {
   if (!(d.name || "").trim()) errs.name = "Vui lòng nhập tên lớp học";
   if (!d.gvuId) errs.gvuId = "Mỗi lớp bắt buộc tối thiểu 1 Giáo vụ phụ trách";
   if (!d.staff || !d.staff.length) errs.staff = "Mỗi lớp bắt buộc tối thiểu 1 Nhân sự lớp phụ trách";
-  if (!isRunning) {
-    var eTimeErr = clsValidateTimeRange(d.startTime, d.endTime);
-    if (eTimeErr) errs.timeSlot = eTimeErr;
-    else d.timeSlot = d.startTime + " – " + d.endTime;
-    if (!d.startDate) errs.startDate = "Vui lòng chọn ngày bắt đầu";
-  }
 
-  var effSched = isRunning ? cls.schedule : d.schedule;
-  var effSlot = isRunning ? cls.timeSlot : d.timeSlot;
-  var effStart = isRunning ? cls.startDate : d.startDate;
-  var effEnd = isRunning ? cls.endDate : ((!errs.startDate && !errs.totalSessions) ? clsGenerateSchedule(d.startDate, d.schedule, d.totalSessions, cls.privateHolidays || []).expectedEndDate : cls.endDate);
+  var effSched = cls.schedule;
+  var effSlot = cls.timeSlot;
+  var effStart = cls.startDate;
+  var effEnd = cls.endDate;
 
-  if (effSched && effSlot && !errs.timeSlot) {
+  if (effSched && effSlot) {
     var editRoomConf = clsFindRoomConflict({
       excludeClassId: cls.id,
       roomCode: d.roomCode,
@@ -3949,21 +3943,6 @@ function clsSubmitEdit(e) {
     });
   }
 
-  if (!isRunning) {
-    var schedChanged = cls.schedule !== d.schedule || cls.timeSlot !== d.timeSlot || cls.startDate !== d.startDate || cls.totalSessions !== d.totalSessions;
-    if (schedChanged) {
-      hasSchedChange = true;
-      var prevSched = cls.schedule + " (" + cls.timeSlot + "), KG " + clsFormatVN(cls.startDate);
-      cls.schedule = d.schedule;
-      cls.timeSlot = d.timeSlot;
-      cls.startDate = d.startDate;
-      cls.totalSessions = d.totalSessions;
-      var newSched = clsGenerateSchedule(cls.startDate, cls.schedule, cls.totalSessions, cls.privateHolidays || []);
-      cls.endDate = newSched.expectedEndDate;
-      clsEnsureClassSessions(cls);
-      changes.push({ field: "Lịch học lớp", oldVal: prevSched, newVal: cls.schedule + " (" + cls.timeSlot + "), KG " + clsFormatVN(cls.startDate) });
-    }
-  }
   if (changes.some(function (ch) { return ch.field === "Phòng học"; })) {
     (DB.sessions || []).forEach(function (s) {
       if (s.classId === cls.id && s.status !== "saved" && s.status !== "cancelled") {
@@ -4074,7 +4053,7 @@ function renderClassEditPage(u) {
         '<div class="kn-form-row-2 mt-12">' +
           '<div>' +
             '<label class="field-label" for="ce-sched" style="margin-top:0;">Lịch học cố định</label>' +
-            '<select id="ce-sched" class="input" ' + (isRunning ? "disabled" : "") + ' onchange="clsSyncEditDraft();render()">' +
+            '<select id="ce-sched" class="input" disabled>' +
               CLS_SCHEDULES.map(function (s) {
                 return '<option value="' + esc(s.key) + '"' + (d.schedule === s.key ? " selected" : "") + '>' + esc(s.label) + '</option>';
               }).join("") +
@@ -4086,11 +4065,10 @@ function renderClassEditPage(u) {
               '<div>' +
                 '<label class="field-label" for="ce-time-start" style="margin-top:0;">Khung giờ học (Bắt đầu – Kết thúc)</label>' +
                 '<div class="cls-time-range">' +
-                  '<input id="ce-time-start" class="input' + (errs.timeSlot ? ' is-error' : '') + '" type="time" value="' + esc(ep.start) + '" ' + (isRunning ? "disabled" : "") + ' onchange="clsSyncEditDraft();render()" aria-label="Giờ bắt đầu">' +
+                  '<input id="ce-time-start" class="input" type="time" value="' + esc(ep.start) + '" readonly disabled aria-label="Giờ bắt đầu">' +
                   '<span class="cls-time-sep">–</span>' +
-                  '<input id="ce-time-end" class="input' + (errs.timeSlot ? ' is-error' : '') + '" type="time" value="' + esc(ep.end) + '" ' + (isRunning ? "disabled" : "") + ' onchange="clsSyncEditDraft();render()" aria-label="Giờ kết thúc">' +
+                  '<input id="ce-time-end" class="input" type="time" value="' + esc(ep.end) + '" readonly disabled aria-label="Giờ kết thúc">' +
                 '</div>' +
-                clsRenderFieldErr(errs.timeSlot) +
               '</div>'
             );
           })() +
@@ -4099,8 +4077,7 @@ function renderClassEditPage(u) {
         '<div class="kn-form-row-2 mt-12">' +
           '<div>' +
             '<label class="field-label" for="ce-start" style="margin-top:0;">Ngày bắt đầu</label>' +
-            '<input id="ce-start" class="input' + (errs.startDate ? ' is-error' : '') + '" type="date" value="' + esc(d.startDate) + '" ' + (isRunning ? "disabled" : "") + ' onchange="clsSyncEditDraft();render()">' +
-            clsRenderFieldErr(errs.startDate) +
+            '<input id="ce-start" class="input" type="date" value="' + esc(d.startDate) + '" readonly disabled>' +
           '</div>' +
           '<div>' +
             '<label class="field-label" for="ce-sessions" style="margin-top:0;">Tổng số buổi học</label>' +
