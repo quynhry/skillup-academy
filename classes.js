@@ -1992,7 +1992,6 @@ function renderClassDetailPage(u) {
         '<div class="flex items-center justify-between wrap gap-8 mb-12">' +
           '<div>' +
             '<h3 class="card-title" style="margin:0;">Lịch sử thay đổi toàn diện của lớp (' + unified.length + ')</h3>' +
-            '<div class="text-muted" style="font-size:12px;">Ghi nhận đầy đủ mọi biến động: lịch học, lịch nghỉ (chung &amp; riêng), thêm/ngừng học viên, đăng ký/chuyển/hủy học lại, thay đổi Giáo vụ &amp; Nhân sự lớp (không thể xóa).</div>' +
           '</div>' +
           '<div class="kn-pill-tabs">' +
             '<button type="button" class="kn-pill-tab ' + (auditFlt === "all" ? "active" : "") + '" onclick="UI.cls.auditFilter=\'all\';render()">Tất cả (' + unified.length + ')</button>' +
@@ -2417,7 +2416,6 @@ function renderPrivateHolidaysTab(cls, u) {
       '<div class="card-table-head">' +
         '<div>' +
           '<h3 class="card-title" style="margin:0;">Lịch nghỉ riêng của lớp (' + list.length + ')</h3>' +
-          '<div class="text-muted" style="font-size:12px;">Chỉ Giáo vụ phụ trách lớp (' + esc(cls.gvuId || "—") + ') được thêm/sửa/xóa. Hệ thống tự động dời buổi học mà không ảnh hưởng các lớp khác.</div>' +
         '</div>' +
         (canEdit
           ? '<button type="button" class="btn btn-primary btn-sm" onclick="clsOpenPrivateHolidayModal(\'' + esc(cls.id) + '\')">' + ic("plus", "ic-sm") + ' Thêm ngày nghỉ riêng</button>'
