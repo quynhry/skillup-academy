@@ -4609,7 +4609,7 @@ function renderUserListView(u) {
         '<div class="search-box" style="width:260px;"><span class="search-ic">' + ic("search", "ic-sm") + '</span><input id="usr-search" class="input" placeholder="Tìm mã TK, họ tên, email, SĐT..." value="' + esc(UI.userMgmt.search) + '" oninput="UI.userMgmt.search=this.value;render()"></div>' +
       '</div>' +
       (filtered.length
-        ? '<div class="table-wrap"><table class="data-table compact"><thead><tr><th style="width:76px;">Mã TK</th><th>Họ và tên &amp; Email</th><th style="width:104px;">SĐT</th><th style="width:128px;">Vai trò</th><th>Khóa học phụ trách</th><th style="width:118px;">Trạng thái</th><th style="width:106px;text-align:right;">Thao tác</th></tr></thead><tbody>' +
+        ? '<div class="table-wrap"><table class="data-table compact"><thead><tr><th style="width:76px;">Mã TK</th><th>Họ và tên &amp; Email</th><th style="width:104px;">SĐT</th><th style="width:128px;">Vai trò</th><th>' + (flt === "hv" ? "Phụ huynh bảo hộ" : flt === "staff" ? "Khóa học phụ trách" : "Khóa học / Phụ huynh") + '</th><th style="width:118px;">Trạng thái</th><th style="width:106px;text-align:right;">Thao tác</th></tr></thead><tbody>' +
             filtered.map(function (x) {
               var isInactive = x.status === "inactive";
               var canDel = usrCanDeleteTarget(u, x);
