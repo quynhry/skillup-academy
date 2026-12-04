@@ -5668,6 +5668,16 @@ function applyInitialStateParam() {
         loginAs(getUser("GVT001"));
         navigateTo("users");
         usrOpenDetailModal("GV001");
+      } else if (sc === "usr_edit") {
+        loginAs(getUser("GVT001"));
+        navigateTo("users");
+        usrOpenEditModal("GV001");
+      } else if (sc === "usr_search") {
+        loginAs(getUser("GVT001"));
+        navigateTo("users");
+        UI.userMgmt.filterRole = "staff";
+        UI.userMgmt.search = "Lan";
+        render();
       } else if (sc === "usr_delete") {
         loginAs(getUser("GVT001"));
         navigateTo("users");
