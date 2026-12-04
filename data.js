@@ -8,8 +8,8 @@ var DAY_MS = 86400000;
 var HOUR_MS = 3600000;
 
 var ROLE_LABELS = {
-  gv: "Nhân sự lớp (Giảng viên)",
-  tg: "Nhân sự lớp (Trợ giảng)",
+  gv: "Nhân sự lớp",
+  tg: "Nhân sự lớp",
   hv: "Học viên",
   gvu: "Giáo vụ",
   gvt: "Giáo vụ trưởng",

@@ -4232,6 +4232,44 @@ body { font-size: 13.5px; }
   font-size: 12px;
 }
 
+.usr-edit-grid {
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: 14px;
+}
+
+.usr-edit-form {
+  padding: 15px 18px;
+  margin-bottom: 0;
+}
+
+.usr-edit-form .card-header {
+  margin-bottom: 10px;
+}
+
+.usr-edit-form .field-label {
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
+.usr-edit-form .input {
+  padding: 7px 11px;
+  font-size: 13px;
+  height: 36px;
+}
+
+.usr-edit-form .prof-parent-box {
+  padding: 10px 12px;
+}
+
+.usr-edit-grid .kn-side-card {
+  padding: 14px 16px;
+}
+
+.usr-edit-grid .kn-kv-row {
+  padding: 7px 0;
+  font-size: 12.5px;
+}
+
 .prof-tl-item.is-admin::before {
   background: #c4601c;
   box-shadow: 0 0 0 2px #f4d6b8;

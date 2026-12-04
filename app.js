@@ -4731,26 +4731,26 @@ function renderUserEditPage(actor) {
   var maxInfo = usrResolveMaxCourse(target);
 
   return (
-    '<div class="mb-12"><button type="button" class="btn btn-ghost btn-sm" onclick="usrOpenDetailModal(\'' + esc(target.id) + '\')">' + ic("arrowLeft", "ic-sm") + ' Quay lại chi tiết người dùng</button></div>' +
+    '<div class="mb-8"><button type="button" class="btn btn-ghost btn-sm" onclick="usrOpenDetailModal(\'' + esc(target.id) + '\')">' + ic("arrowLeft", "ic-sm") + ' Quay lại chi tiết người dùng</button></div>' +
     '<div class="kicker">QUẢN LÝ NGƯỜI DÙNG / CHỈNH SỬA HỒ SƠ</div>' +
-    '<div class="page-header"><div><h1>Chỉnh sửa: ' + esc(target.name) + '</h1><p>Mã tài khoản <b>' + esc(target.id) + '</b> · ' + esc(ROLE_LABELS[target.role] || target.role) + '</p></div></div>' +
-    '<div class="kn-workspace-grid">' +
-      '<form class="card" onsubmit="usrSaveEditModal(event,\'' + esc(target.id) + '\')" novalidate>' +
+    '<div class="page-header" style="margin-bottom:12px;"><div><h1>Chỉnh sửa: ' + esc(target.name) + '</h1><p>Mã tài khoản <b>' + esc(target.id) + '</b> · ' + esc(ROLE_LABELS[target.role] || target.role) + '</p></div></div>' +
+    '<div class="kn-workspace-grid usr-edit-grid">' +
+      '<form class="card usr-edit-form" onsubmit="usrSaveEditModal(event,\'' + esc(target.id) + '\')" novalidate>' +
         '<div class="card-header"><h3 class="card-title">Thông tin hồ sơ người dùng</h3></div>' +
         '<div class="kn-form-row-2">' +
           '<div><label class="field-label" style="margin-top:0;">Họ và tên <span style="color:var(--danger)">*</span></label><input id="uedit-name" class="input" value="' + esc(target.name || "") + '" oninput="clearFieldError(\'uedit-name\')"><div id="uedit-name-err" class="field-error"></div></div>' +
           '<div><label class="field-label" style="margin-top:0;">Địa chỉ Email <span style="color:var(--danger)">*</span></label><input id="uedit-email" class="input" type="email" value="' + esc(target.email || "") + '" oninput="clearFieldError(\'uedit-email\')"><div id="uedit-email-err" class="field-error"></div></div>' +
         '</div>' +
-        '<div class="kn-form-row-2 mt-12">' +
+        '<div class="kn-form-row-2 mt-8">' +
           '<div><label class="field-label" style="margin-top:0;">Số điện thoại <span style="color:var(--danger)">*</span></label><input id="uedit-phone" class="input" value="' + esc(target.phone || "") + '" oninput="clearFieldError(\'uedit-phone\')"><div id="uedit-phone-err" class="field-error"></div></div>' +
           '<div><label class="field-label" style="margin-top:0;">Ngày sinh</label><input id="uedit-dob" class="input" type="date" value="' + esc(target.dob || "") + '"></div>' +
         '</div>' +
-        '<div class="kn-form-row-2 mt-12">' +
+        '<div class="kn-form-row-2 mt-8">' +
           '<div><label class="field-label" style="margin-top:0;">Địa chỉ thường trú</label><input id="uedit-address" class="input" value="' + esc(target.address || "") + '"></div>' +
           '<div><label class="field-label" style="margin-top:0;">Giới tính</label><select id="uedit-gender" class="input"><option value=""' + (!target.gender ? " selected" : "") + '>-- Chọn giới tính --</option><option value="Nam"' + (target.gender === "Nam" ? " selected" : "") + '>Nam</option><option value="Nữ"' + (target.gender === "Nữ" ? " selected" : "") + '>Nữ</option><option value="Khác"' + (target.gender === "Khác" ? " selected" : "") + '>Khác</option></select></div>' +
         '</div>' +
         (isHv
-          ? '<div class="prof-parent-box mt-16">' +
+          ? '<div class="prof-parent-box mt-12">' +
               '<div class="prof-parent-title">' + ic("users", "ic-sm") + ' <b>Thông tin phụ huynh (bắt buộc với học viên dưới 16 tuổi)</b></div>' +
               '<div class="kn-form-row-2 mt-8">' +
                 '<div><label class="field-label" style="margin-top:0;">Họ tên phụ huynh</label><input id="uedit-pname" class="input" placeholder="VD: Trần Quốc Tuấn" value="' + esc(target.parentName || "") + '" oninput="clearFieldError(\'uedit-pname\')"><div id="uedit-pname-err" class="field-error"></div></div>' +
@@ -4759,20 +4759,20 @@ function renderUserEditPage(actor) {
             '</div>'
           : '') +
         (isStaff
-          ? '<div class="mt-16">' +
+          ? '<div class="mt-8">' +
               '<label class="field-label" style="margin-top:0;">Khóa học phụ trách cao nhất</label>' +
               '<select id="uedit-maxcourse" class="input">' +
                 SKILLUP_COURSES.map(function (cn) {
                   return '<option value="' + esc(cn) + '"' + (maxInfo.maxName === cn ? " selected" : "") + '>' + esc(cn) + '</option>';
                 }).join("") +
               '</select>' +
-              '<div class="text-muted mt-8">Hệ thống tự động cập nhật quyền giảng dạy cho khóa đã chọn và toàn bộ các khóa cấp thấp hơn.</div>' +
+              '<div class="text-muted" style="font-size:11.5px;margin-top:4px;">Hệ thống tự động cập nhật quyền giảng dạy cho khóa đã chọn và toàn bộ các khóa cấp thấp hơn.</div>' +
             '</div>'
           : '') +
         '<div id="form-msg" class="form-msg"></div>' +
-        '<div class="flex justify-end gap-8 mt-20" style="padding-top:16px;border-top:1px solid var(--border);">' +
-          '<button type="button" class="btn btn-ghost" onclick="usrOpenDetailModal(\'' + esc(target.id) + '\')">Hủy</button>' +
-          '<button type="submit" class="btn btn-primary">' + ic("check", "ic-sm") + ' Lưu thay đổi</button>' +
+        '<div class="flex justify-end gap-8 mt-12" style="padding-top:12px;border-top:1px solid var(--border);">' +
+          '<button type="button" class="btn btn-ghost btn-sm" onclick="usrOpenDetailModal(\'' + esc(target.id) + '\')">Hủy</button>' +
+          '<button type="submit" class="btn btn-primary btn-sm">' + ic("check", "ic-sm") + ' Lưu thay đổi</button>' +
         '</div>' +
       '</form>' +
       '<aside class="kn-sticky-side">' +
