@@ -3584,10 +3584,6 @@ function renderClassEditPage(u) {
           );
         })() +
 
-        (isRunning
-          ? '<div class="alert alert-info mt-12" style="padding:9px 12px;font-size:12px;">' + ic("lock", "ic-sm") + '<div>Lớp đang ở trạng thái <b>Đang diễn ra</b> nên khóa sửa Lịch học, Ngày bắt đầu và Tổng số buổi để bảo toàn buổi đã điểm danh. Để dời buổi, Giáo vụ phụ trách thao tác tại mục <b>Lịch nghỉ riêng</b>.</div></div>'
-          : '') +
-
         '<div class="kn-form-row-2 mt-12">' +
           '<div>' +
             '<label class="field-label" for="ce-sched" style="margin-top:0;">Lịch học cố định</label>' +

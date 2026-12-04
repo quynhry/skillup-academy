@@ -5528,6 +5528,15 @@ body { font-size: 13.5px; }
   background: #ffffff;
 }
 
+.input:disabled,
+.input[readonly] {
+  background: #f1f3f2 !important;
+  color: #6b7280 !important;
+  border-color: #dde3e0 !important;
+  cursor: not-allowed;
+  opacity: 1;
+}
+
 .cls-course-spec-card {
   background: #f5faf7;
   border: 1px solid #d5e8dc;
