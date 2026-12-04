@@ -830,12 +830,6 @@ function renderClassCreatePage(u) {
         '<div class="kn-summary-row"><span>Buổi học cuối</span><b>' + clsFormatVN(sched.lastSessionDate) + '</b></div>' +
         '<div class="kn-summary-row"><span>Ngày kết thúc dự kiến</span><b style="color:var(--primary);">' + clsFormatVN(sched.expectedEndDate) + '</b></div>' +
         '<div class="text-muted" style="font-size:11.5px;margin-top:4px;">Đã cộng thêm 1 tuần dự trữ vào ngày kết thúc dự kiến.</div>' +
-        (sched.skippedHolidays.length
-          ? '<div class="alert alert-warn mt-12" style="padding:10px 12px;font-size:12px;">' + ic("calendar", "ic-sm") +
-              '<div><b>Đã tự động tránh ' + sched.skippedHolidays.length + ' ngày nghỉ chung:</b><br>' +
-              sched.skippedHolidays.map(function (h) { return clsFormatVN(h.date) + ' (' + esc(h.label) + ')'; }).join("<br>") +
-              '</div></div>'
-          : '<div class="alert alert-ok mt-12" style="padding:10px 12px;font-size:12px;">' + ic("check", "ic-sm") + '<div>Lịch học không trùng với ngày nghỉ chung nào đã khai báo.</div></div>') +
         '<div class="mt-12" style="font-size:12px;font-weight:700;color:var(--text-soft);margin-bottom:6px;">Lịch chi tiết các buổi (' + sched.dates.length + ' buổi)</div>' +
         '<div class="cls-sched-preview-list">' +
           sched.dates.slice(0, 12).map(function (iso, idx) {
