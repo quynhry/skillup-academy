@@ -3,7 +3,7 @@
    Tuân thủ đầy đủ BR01 – BR15 (Quy trình Điểm danh AS-IS & TO-BE)
    ========================================================================== */
 
-var STORAGE_KEY = "skillup_attendance_db_v23";
+var STORAGE_KEY = "skillup_attendance_db_v24";
 var DAY_MS = 86400000;
 var HOUR_MS = 3600000;
 
@@ -1288,9 +1288,24 @@ function createInitialDB() {
       updatedAt: now - 30 * DAY_MS,
       updatedBy: "GVT001",
       materials: [
-        { id: "MAT-101", name: "Giáo trình Foundation Grammar & Vocab.pdf", type: "PDF", size: "4.2 MB" },
-        { id: "MAT-102", name: "Bộ bài tập Phát âm IPA cơ bản.pdf", type: "PDF", size: "1.8 MB" },
-        { id: "MAT-103", name: "Audio Listening Foundation Unit 1-10.zip", type: "Audio", size: "28.5 MB" }
+        { id: "MAT-101", name: "Giáo trình Foundation Grammar & Vocab.pdf", type: "PDF", category: "textbook", categoryLabel: "Giáo trình / Sách giáo khoa", size: "4.2 MB" },
+        { id: "MAT-102", name: "Bộ bài tập Phát âm IPA cơ bản.pdf", type: "PDF", category: "practice", categoryLabel: "Bộ đề luyện tập / Đáp án", size: "1.8 MB" },
+        {
+          id: "MAT-103",
+          name: "Thư mục Slide & Audio Foundation Unit 1-10",
+          type: "Folder",
+          isFolder: true,
+          category: "lecture",
+          categoryLabel: "Tài liệu học tập / Bài giảng",
+          size: "28.5 MB",
+          fileCount: 4,
+          files: [
+            { name: "Unit01_IPA_Vowels.pptx", relativePath: "Slide/Unit01_IPA_Vowels.pptx", type: "Slide", size: "3.4 MB" },
+            { name: "Unit02_Basic_Tenses.pptx", relativePath: "Slide/Unit02_Basic_Tenses.pptx", type: "Slide", size: "2.9 MB" },
+            { name: "Listening_Unit01_05.mp3", relativePath: "Audio/Listening_Unit01_05.mp3", type: "Audio", size: "11.2 MB" },
+            { name: "Listening_Unit06_10.mp3", relativePath: "Audio/Listening_Unit06_10.mp3", type: "Audio", size: "11.0 MB" }
+          ]
+        }
       ]
     },
     {
@@ -1311,8 +1326,24 @@ function createInitialDB() {
       updatedAt: now - 25 * DAY_MS,
       updatedBy: "GVT001",
       materials: [
-        { id: "MAT-201", name: "Slide bài giảng Pre-IELTS 4 Kỹ năng.pptx", type: "Slide", size: "6.4 MB" },
-        { id: "MAT-202", name: "Workbook Reading & Listening Nền tảng.pdf", type: "PDF", size: "3.9 MB" }
+        {
+          id: "MAT-201",
+          name: "Thư mục Bài giảng Pre-IELTS 4 Kỹ năng",
+          type: "Folder",
+          isFolder: true,
+          category: "lecture",
+          categoryLabel: "Tài liệu học tập / Bài giảng",
+          size: "14.6 MB",
+          fileCount: 4,
+          files: [
+            { name: "Bai_giang_Skimming_Scanning.pptx", relativePath: "Reading/Bai_giang_Skimming_Scanning.pptx", type: "Slide", size: "3.8 MB" },
+            { name: "Bai_giang_Form_Completion.pptx", relativePath: "Listening/Bai_giang_Form_Completion.pptx", type: "Slide", size: "3.2 MB" },
+            { name: "Cau_truc_Doan_van_Hoc_thuat.pdf", relativePath: "Writing/Cau_truc_Doan_van_Hoc_thuat.pdf", type: "PDF", size: "2.1 MB" },
+            { name: "Part1_Common_Topics.docx", relativePath: "Speaking/Part1_Common_Topics.docx", type: "DOCX", size: "5.5 MB" }
+          ]
+        },
+        { id: "MAT-203", name: "Giáo trình Mindset for IELTS Level 1.pdf", type: "PDF", category: "textbook", categoryLabel: "Giáo trình / Sách giáo khoa", size: "8.2 MB" },
+        { id: "MAT-202", name: "Workbook Reading & Listening Nền tảng.pdf", type: "PDF", category: "practice", categoryLabel: "Bộ đề luyện tập / Đáp án", size: "3.9 MB" }
       ]
     },
     {
@@ -1333,9 +1364,23 @@ function createInitialDB() {
       updatedAt: now - 14 * DAY_MS,
       updatedBy: "GVT001",
       materials: [
-        { id: "MAT-301", name: "Tài liệu chiến thuật Reading Skimming & Scanning.pdf", type: "PDF", size: "5.1 MB" },
-        { id: "MAT-302", name: "Sổ tay cấu trúc Writing Task 1 Charts.pdf", type: "PDF", size: "2.7 MB" },
-        { id: "MAT-303", name: "Bộ đề Speaking Cue Card Quý 4.docx", type: "DOCX", size: "1.2 MB" }
+        { id: "MAT-301", name: "Tài liệu chiến thuật Reading Skimming & Scanning.pdf", type: "PDF", category: "lecture", categoryLabel: "Tài liệu học tập / Bài giảng", size: "5.1 MB" },
+        { id: "MAT-302", name: "Sổ tay cấu trúc Writing Task 1 Charts.pdf", type: "PDF", category: "textbook", categoryLabel: "Giáo trình / Sách giáo khoa", size: "2.7 MB" },
+        {
+          id: "MAT-303",
+          name: "Thư mục Bộ đề Luyện tập Trung cấp & Đáp án",
+          type: "Folder",
+          isFolder: true,
+          category: "practice",
+          categoryLabel: "Bộ đề luyện tập / Đáp án",
+          size: "11.4 MB",
+          fileCount: 3,
+          files: [
+            { name: "Bo_de_Speaking_Cue_Card_Quy_4.docx", relativePath: "Speaking/Bo_de_Speaking_Cue_Card_Quy_4.docx", type: "DOCX", size: "1.2 MB" },
+            { name: "Practice_Test_01_04.pdf", relativePath: "Reading_Listening/Practice_Test_01_04.pdf", type: "PDF", size: "6.4 MB" },
+            { name: "Dap_an_va_Giai_thich_Chi_tiet.pdf", relativePath: "Answer_Key/Dap_an_va_Giai_thich_Chi_tiet.pdf", type: "PDF", size: "3.8 MB" }
+          ]
+        }
       ]
     },
     {
@@ -1356,9 +1401,39 @@ function createInitialDB() {
       updatedAt: now - 7 * DAY_MS,
       updatedBy: "GVT001",
       materials: [
-        { id: "MAT-401", name: "Cambridge IELTS 18 Practice Pack.pdf", type: "PDF", size: "9.8 MB" },
-        { id: "MAT-402", name: "Writing Task 2 Band 7.0+ Essay Bank.pdf", type: "PDF", size: "3.4 MB" },
-        { id: "MAT-403", name: "Audio Listening Intensive Section 3 & 4.mp3", type: "Audio", size: "19.2 MB" }
+        {
+          id: "MAT-401",
+          name: "Giáo trình Cambridge IELTS 18 (Sách & Audio)",
+          type: "Folder",
+          isFolder: true,
+          category: "textbook",
+          categoryLabel: "Giáo trình / Sách giáo khoa",
+          size: "36.2 MB",
+          fileCount: 4,
+          files: [
+            { name: "Cambridge_IELTS_18_Academic.pdf", relativePath: "Cambridge_IELTS_18_Academic.pdf", type: "PDF", size: "9.8 MB" },
+            { name: "Test1_Listening_Section1_4.mp3", relativePath: "Audio/Test1_Listening_Section1_4.mp3", type: "Audio", size: "9.1 MB" },
+            { name: "Test2_Listening_Section1_4.mp3", relativePath: "Audio/Test2_Listening_Section1_4.mp3", type: "Audio", size: "8.8 MB" },
+            { name: "Test3_4_Transcripts_Full.pdf", relativePath: "Audio/Test3_4_Transcripts_Full.pdf", type: "PDF", size: "8.5 MB" }
+          ]
+        },
+        {
+          id: "MAT-402",
+          name: "Bộ đề Writing & Reading Band 6.5–7.0+",
+          type: "Folder",
+          isFolder: true,
+          category: "practice",
+          categoryLabel: "Bộ đề luyện tập / Đáp án",
+          size: "8.9 MB",
+          fileCount: 3,
+          files: [
+            { name: "Writing_Task2_Band7_Essay_Bank.pdf", relativePath: "Writing_Task2_Band7_Essay_Bank.pdf", type: "PDF", size: "3.4 MB" },
+            { name: "Reading_Passage3_TrueFalseNG.pdf", relativePath: "Reading_Passage3_TrueFalseNG.pdf", type: "PDF", size: "3.1 MB" },
+            { name: "Answer_Key_va_Sample_Chua_bai.docx", relativePath: "Answer_Key_va_Sample_Chua_bai.docx", type: "DOCX", size: "2.4 MB" }
+          ]
+        },
+        { id: "MAT-403", name: "Audio Listening Intensive Section 3 & 4.mp3", type: "Audio", category: "lecture", categoryLabel: "Tài liệu học tập / Bài giảng", size: "19.2 MB" },
+        { id: "MAT-404", name: "Slide Phân tích Tiêu chí Chấm điểm Writing Task 2.pptx", type: "Slide", category: "lecture", categoryLabel: "Tài liệu học tập / Bài giảng", size: "4.5 MB" }
       ]
     },
     {
@@ -1379,8 +1454,23 @@ function createInitialDB() {
       updatedAt: now - 3 * DAY_MS,
       updatedBy: "GVT001",
       materials: [
-        { id: "MAT-501", name: "Academic Collocations & C1-C2 Lexicon.pdf", type: "PDF", size: "4.6 MB" },
-        { id: "MAT-502", name: "Bộ đề Mock Test Speaking Part 3 Chuyên sâu.pdf", type: "PDF", size: "2.3 MB" }
+        { id: "MAT-501", name: "Giáo trình Academic Collocations & C1-C2 Lexicon.pdf", type: "PDF", category: "textbook", categoryLabel: "Giáo trình / Sách giáo khoa", size: "4.6 MB" },
+        {
+          id: "MAT-502",
+          name: "Thư mục Mock Test IELTS 7.0+ (4 Kỹ năng)",
+          type: "Folder",
+          isFolder: true,
+          category: "practice",
+          categoryLabel: "Bộ đề luyện tập / Đáp án",
+          size: "24.8 MB",
+          fileCount: 4,
+          files: [
+            { name: "MockTest_01_Reading_Writing.pdf", relativePath: "MockTest_01_Reading_Writing.pdf", type: "PDF", size: "4.9 MB" },
+            { name: "MockTest_01_Listening.mp3", relativePath: "Audio/MockTest_01_Listening.mp3", type: "Audio", size: "13.6 MB" },
+            { name: "MockTest_Speaking_Part3_Chuyen_sau.pdf", relativePath: "Speaking/MockTest_Speaking_Part3_Chuyen_sau.pdf", type: "PDF", size: "2.3 MB" },
+            { name: "Band_Descriptors_va_Dap_an.pdf", relativePath: "Answer_Key/Band_Descriptors_va_Dap_an.pdf", type: "PDF", size: "4.0 MB" }
+          ]
+        }
       ]
     }
   ];
