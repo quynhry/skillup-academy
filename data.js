@@ -3,7 +3,7 @@
    Tuân thủ đầy đủ BR01 – BR15 (Quy trình Điểm danh AS-IS & TO-BE)
    ========================================================================== */
 
-var STORAGE_KEY = "skillup_attendance_db_v17";
+var STORAGE_KEY = "skillup_attendance_db_v18";
 var DAY_MS = 86400000;
 var HOUR_MS = 3600000;
 
@@ -128,11 +128,23 @@ function createInitialDB() {
       id: "IELTS-65-K12",
       name: "IELTS Intensive 6.5 – K12",
       level: "Khóa 4: Tiền nâng cao",
+      levelCode: "B2",
+      courseId: "CRS-004",
+      campus: "Cơ sở Chùa Bộc",
       schedule: "2–4–6",
       timeSlot: "18:30 – 20:30",
       room: "P302 – Cơ sở Chùa Bộc",
+      startDate: "2026-11-23",
+      endDate: "2027-01-25",
+      totalSessions: 24,
+      gvuId: "GVU001",
       staff: ["GV001", "GV002"],
+      status: "active",
       ended: false,
+      privateHolidays: [
+        { id: "PHOL-001", date: "2026-11-27", reason: "Bảo trì hệ thống điện phòng P302", createdBy: "GVU001", createdAt: now - 10 * DAY_MS },
+        { id: "PHOL-002", date: "2026-12-18", reason: "Giảng viên tham dự hội thảo chuyên môn IELTS", createdBy: "GVU001", createdAt: now - 2 * DAY_MS }
+      ],
       students: [
         { id: "HV001", droppedAt: null },
         { id: "HV002", droppedAt: null },
@@ -146,11 +158,20 @@ function createInitialDB() {
       id: "PRE-IELTS-K08",
       name: "Pre-IELTS 5.0 – K08",
       level: "Khóa 3: Trung cấp",
+      levelCode: "B1",
+      courseId: "CRS-003",
+      campus: "Cơ sở Chùa Bộc",
       schedule: "3–5–7",
       timeSlot: "19:00 – 21:00",
       room: "P204 – Cơ sở Chùa Bộc",
+      startDate: "2026-11-24",
+      endDate: "2027-01-26",
+      totalSessions: 24,
+      gvuId: "GVU001",
       staff: ["GV001"], // Chỉ GV001 phụ trách (test BR06)
+      status: "active",
       ended: false,
+      privateHolidays: [],
       students: [
         { id: "HV001", droppedAt: null },
         { id: "HV006", droppedAt: null },
@@ -161,11 +182,20 @@ function createInitialDB() {
       id: "FOUND-K05",
       name: "IELTS Foundation – K05",
       level: "Khóa 1: Foundation",
+      levelCode: "A1",
+      courseId: "CRS-001",
+      campus: "Cơ sở Chùa Bộc",
       schedule: "3–5–7",
       timeSlot: "18:00 – 20:00",
       room: "P105 – Cơ sở Chùa Bộc",
+      startDate: "2026-11-26",
+      endDate: "2027-01-28",
+      totalSessions: 24,
+      gvuId: "GVU002",
       staff: ["GV002"], // Chỉ GV002 phụ trách (test BR06)
+      status: "active",
       ended: false,
+      privateHolidays: [],
       students: [
         { id: "HV003", droppedAt: null },
         { id: "HV005", droppedAt: null },
@@ -177,11 +207,20 @@ function createInitialDB() {
       id: "FOUND-K02",
       name: "IELTS Foundation – K02",
       level: "Khóa 1: Foundation",
+      levelCode: "A1",
+      courseId: "CRS-001",
+      campus: "Cơ sở Chùa Bộc",
       schedule: "2–4–6",
       timeSlot: "18:30 – 20:30",
       room: "P201 – Cơ sở Chùa Bộc",
+      startDate: "2026-09-07",
+      endDate: "2026-11-06",
+      totalSessions: 24,
+      gvuId: "GVU002",
       staff: ["GV001", "GV002"],
+      status: "ended",
       ended: true, // Lớp đã kết thúc (test BR09)
+      privateHolidays: [],
       students: [
         { id: "HV001", droppedAt: null },
         { id: "HV002", droppedAt: null },
@@ -192,16 +231,186 @@ function createInitialDB() {
       id: "NENTANG-K10",
       name: "IELTS Nền tảng 4.5 – K10",
       level: "Khóa 2: Nền tảng",
+      levelCode: "A2",
+      courseId: "CRS-002",
+      campus: "Cơ sở Chùa Bộc",
       schedule: "2–4–6",
       timeSlot: "19:00 – 21:00",
       room: "P206 – Cơ sở Chùa Bộc",
+      startDate: "2026-11-25",
+      endDate: "2027-01-27",
+      totalSessions: 24,
+      gvuId: "GVU003",
       staff: ["GV004", "GV005"],
+      status: "active",
       ended: false,
+      privateHolidays: [],
       students: [
         { id: "HV009", droppedAt: null },
         { id: "HV010", droppedAt: null },
         { id: "HV011", droppedAt: null },
         { id: "HV012", droppedAt: null }
+      ]
+    },
+    {
+      id: "B1-SK006-161226-170227",
+      name: "Pre-IELTS 5.0 – K14",
+      level: "Khóa 3: Trung cấp",
+      levelCode: "B1",
+      courseId: "CRS-003",
+      campus: "Cơ sở Chùa Bộc",
+      schedule: "2–4–6",
+      timeSlot: "18:30 – 20:30",
+      room: "P205 – Cơ sở Chùa Bộc",
+      startDate: "2026-12-16",
+      endDate: "2027-02-17",
+      totalSessions: 24,
+      gvuId: "GVU001",
+      staff: ["GV004"],
+      status: "draft",
+      ended: false,
+      privateHolidays: [],
+      students: []
+    },
+    {
+      id: "B2-SK007-221226-230227",
+      name: "IELTS Intensive 6.5 – K15",
+      level: "Khóa 4: Tiền nâng cao",
+      levelCode: "B2",
+      courseId: "CRS-004",
+      campus: "Cơ sở Chùa Bộc",
+      schedule: "3–5–7",
+      timeSlot: "18:00 – 20:00",
+      room: "P304 – Cơ sở Chùa Bộc",
+      startDate: "2026-12-22",
+      endDate: "2027-02-23",
+      totalSessions: 24,
+      gvuId: "GVU001",
+      staff: ["GV002"],
+      status: "waiting",
+      ended: false,
+      privateHolidays: [],
+      students: [
+        { id: "HV013", droppedAt: null }, { id: "HV014", droppedAt: null },
+        { id: "HV015", droppedAt: null }, { id: "HV016", droppedAt: null },
+        { id: "HV017", droppedAt: null }, { id: "HV018", droppedAt: null },
+        { id: "HV019", droppedAt: null }, { id: "HV020", droppedAt: null },
+        { id: "HV021", droppedAt: null }, { id: "HV022", droppedAt: null },
+        { id: "HV023", droppedAt: null }, { id: "HV024", droppedAt: null }
+      ]
+    },
+    {
+      id: "B2-SK008-211226-220227",
+      name: "IELTS Intensive 6.5 – K16",
+      level: "Khóa 4: Tiền nâng cao",
+      levelCode: "B2",
+      courseId: "CRS-004",
+      campus: "Cơ sở Cầu Giấy",
+      schedule: "2–4–6",
+      timeSlot: "18:30 – 20:30",
+      room: "P306 – Cơ sở Cầu Giấy",
+      startDate: "2026-12-21",
+      endDate: "2027-02-22",
+      totalSessions: 24,
+      gvuId: "GVU002",
+      staff: ["GV002"],
+      status: "waiting",
+      ended: false,
+      privateHolidays: [],
+      students: [
+        { id: "HV013", droppedAt: null }, { id: "HV014", droppedAt: null },
+        { id: "HV015", droppedAt: null }, { id: "HV016", droppedAt: null },
+        { id: "HV017", droppedAt: null }, { id: "HV018", droppedAt: null },
+        { id: "HV019", droppedAt: null }, { id: "HV020", droppedAt: null },
+        { id: "HV021", droppedAt: null }, { id: "HV022", droppedAt: null },
+        { id: "HV023", droppedAt: null }, { id: "HV024", droppedAt: null },
+        { id: "HV025", droppedAt: null }, { id: "HV026", droppedAt: null },
+        { id: "HV027", droppedAt: null }
+      ]
+    },
+    {
+      id: "B2-SK009-261226-270227",
+      name: "IELTS Intensive 6.5 – K17",
+      level: "Khóa 4: Tiền nâng cao",
+      levelCode: "B2",
+      courseId: "CRS-004",
+      campus: "Cơ sở Cầu Giấy",
+      schedule: "T7–CN",
+      timeSlot: "08:30 – 10:30",
+      room: "P301 – Cơ sở Cầu Giấy",
+      startDate: "2026-12-26",
+      endDate: "2027-03-27",
+      totalSessions: 24,
+      gvuId: "GVU003",
+      staff: ["GV001"],
+      status: "waiting",
+      ended: false,
+      privateHolidays: [],
+      students: [
+        { id: "HV013", droppedAt: null }, { id: "HV014", droppedAt: null },
+        { id: "HV015", droppedAt: null }, { id: "HV016", droppedAt: null },
+        { id: "HV017", droppedAt: null }, { id: "HV018", droppedAt: null },
+        { id: "HV019", droppedAt: null }, { id: "HV020", droppedAt: null },
+        { id: "HV021", droppedAt: null }, { id: "HV022", droppedAt: null },
+        { id: "HV023", droppedAt: null }, { id: "HV024", droppedAt: null },
+        { id: "HV025", droppedAt: null }, { id: "HV026", droppedAt: null },
+        { id: "HV027", droppedAt: null }, { id: "HV028", droppedAt: null },
+        { id: "HV029", droppedAt: null }
+      ]
+    },
+    {
+      id: "B1-SK010-201226-210327",
+      name: "Pre-IELTS 5.0 – K15",
+      level: "Khóa 3: Trung cấp",
+      levelCode: "B1",
+      courseId: "CRS-003",
+      campus: "Cơ sở Chùa Bộc",
+      schedule: "T7–CN",
+      timeSlot: "14:00 – 16:00",
+      room: "P202 – Cơ sở Chùa Bộc",
+      startDate: "2026-12-20",
+      endDate: "2027-03-21",
+      totalSessions: 24,
+      gvuId: "GVU001",
+      staff: ["GV004"],
+      status: "waiting",
+      ended: false,
+      privateHolidays: [],
+      students: [
+        { id: "HV001", droppedAt: null, isRetake: true },
+        { id: "HV013", droppedAt: null }, { id: "HV014", droppedAt: null },
+        { id: "HV015", droppedAt: null }, { id: "HV016", droppedAt: null },
+        { id: "HV017", droppedAt: null }, { id: "HV018", droppedAt: null },
+        { id: "HV019", droppedAt: null }, { id: "HV020", droppedAt: null },
+        { id: "HV021", droppedAt: null }, { id: "HV022", droppedAt: null }
+      ]
+    },
+    {
+      id: "B1-SK011-261226-280327",
+      name: "Pre-IELTS 5.0 – K16",
+      level: "Khóa 3: Trung cấp",
+      levelCode: "B1",
+      courseId: "CRS-003",
+      campus: "Cơ sở Cầu Giấy",
+      schedule: "T7–CN",
+      timeSlot: "08:30 – 10:30",
+      room: "P208 – Cơ sở Cầu Giấy",
+      startDate: "2026-12-26",
+      endDate: "2027-03-28",
+      totalSessions: 24,
+      gvuId: "GVU002",
+      staff: ["GV004"],
+      status: "waiting",
+      ended: false,
+      privateHolidays: [],
+      students: [
+        { id: "HV015", droppedAt: null }, { id: "HV016", droppedAt: null },
+        { id: "HV017", droppedAt: null }, { id: "HV018", droppedAt: null },
+        { id: "HV019", droppedAt: null }, { id: "HV020", droppedAt: null },
+        { id: "HV021", droppedAt: null }, { id: "HV022", droppedAt: null },
+        { id: "HV023", droppedAt: null }, { id: "HV024", droppedAt: null },
+        { id: "HV025", droppedAt: null }, { id: "HV026", droppedAt: null },
+        { id: "HV027", droppedAt: null }, { id: "HV028", droppedAt: null }
       ]
     }
   ];
@@ -1161,6 +1370,206 @@ function createInitialDB() {
     }
   ];
 
+  var commonHolidays = [
+    { id: "CHOL-001", date: "2026-11-20", name: "Ngày Nhà giáo Việt Nam 20/11", note: "Toàn trung tâm nghỉ lịch dạy tối 20/11", createdBy: "GVT001", createdAt: now - 30 * DAY_MS },
+    { id: "CHOL-002", date: "2027-01-01", name: "Tết Dương lịch 2027", note: "Nghỉ lễ theo quy định Nhà nước", createdBy: "GVT001", createdAt: now - 15 * DAY_MS },
+    { id: "CHOL-003", date: "2027-02-17", name: "Nghỉ Tết Nguyên đán (Mùng 1)", note: "Lịch nghỉ Tết toàn hệ thống SkillUp Academy", createdBy: "GVT001", createdAt: now - 12 * DAY_MS }
+  ];
+
+  var scheduleAuditLogs = [
+    {
+      id: "SLOG-001",
+      scope: "common",
+      classId: "IELTS-65-K12",
+      className: "IELTS Intensive 6.5 – K12",
+      reason: "Thêm ngày nghỉ chung: Tết Dương lịch 2027 (01/01/2027)",
+      beforeText: "Buổi 17: 01/01/2027 · Kết thúc dự kiến: 22/01/2027",
+      afterText: "Buổi 17: 04/01/2027 · Kết thúc dự kiến: 25/01/2027",
+      by: "GVT001",
+      at: now - 15 * DAY_MS,
+      notifiedRoles: "Giáo vụ phụ trách, Nhân sự lớp, Học viên (5 HV)"
+    },
+    {
+      id: "SLOG-002",
+      scope: "private",
+      classId: "IELTS-65-K12",
+      className: "IELTS Intensive 6.5 – K12",
+      reason: "Thêm ngày nghỉ riêng: Giảng viên tham dự hội thảo chuyên môn IELTS (18/12/2026)",
+      beforeText: "Buổi 11: 18/12/2026 · Kết thúc dự kiến: 22/01/2027",
+      afterText: "Buổi 11: 21/12/2026 · Kết thúc dự kiến: 25/01/2027",
+      by: "GVU001",
+      at: now - 2 * DAY_MS,
+      notifiedRoles: "Nhân sự lớp, Học viên (5 HV)"
+    }
+  ];
+
+  var retakeWindows = [
+    {
+      id: "DOT-DK-001",
+      type: "register",
+      startDate: "2026-12-03",
+      endDate: "2026-12-06",
+      note: "Đợt đăng ký học lại đầu tháng 12 cho các lớp khai giảng cuối tháng 12/2026",
+      createdBy: "GVT001",
+      createdAt: now - 2 * DAY_MS,
+      notifiedInApp: true,
+      deliveries: [
+        { studentId: "HV001", name: "Nguyễn Minh An", email: "an.nm@student.skillup.edu.vn", parentEmail: "", status: "sent", attempts: 1, sentAt: now - 2 * DAY_MS },
+        { studentId: "HV002", name: "Trần Bảo Châu", email: "chau.tb@student.skillup.edu.vn", parentEmail: "tuan.tq@gmail.com", status: "sent", attempts: 1, sentAt: now - 2 * DAY_MS },
+        { studentId: "HV006", name: "Đặng Quang Huy", email: "huy.dq@student.skillup.edu.vn", parentEmail: "", status: "failed", attempts: 1, error: "Hộp thư người nhận đầy hoặc tạm từ chối kết nối", sentAt: now - 2 * DAY_MS }
+      ]
+    },
+    {
+      id: "DOT-CL-001",
+      type: "transfer",
+      startDate: "2026-12-03",
+      endDate: "2026-12-06",
+      note: "Đợt hỗ trợ học viên học lại chuyển đổi ca/lớp cùng trình độ trước khai giảng",
+      createdBy: "GVT001",
+      createdAt: now - 2 * DAY_MS,
+      notifiedInApp: true,
+      deliveries: [
+        { studentId: "HV001", name: "Nguyễn Minh An", email: "an.nm@student.skillup.edu.vn", parentEmail: "", status: "sent", attempts: 1, sentAt: now - 2 * DAY_MS },
+        { studentId: "HV003", name: "Lê Đức Dũng", email: "dung.ld@student.skillup.edu.vn", parentEmail: "", status: "sent", attempts: 1, sentAt: now - 2 * DAY_MS }
+      ]
+    },
+    {
+      id: "DOT-HL-001",
+      type: "cancel",
+      startDate: "2026-12-03",
+      endDate: "2026-12-06",
+      note: "Đợt tiếp nhận yêu cầu hủy lớp học lại trước ngày khai giảng tối thiểu 5 ngày",
+      createdBy: "GVT001",
+      createdAt: now - 2 * DAY_MS,
+      notifiedInApp: true,
+      deliveries: [
+        { studentId: "HV001", name: "Nguyễn Minh An", email: "an.nm@student.skillup.edu.vn", parentEmail: "", status: "sent", attempts: 1, sentAt: now - 2 * DAY_MS }
+      ]
+    },
+    {
+      id: "DOT-DK-002",
+      type: "register",
+      startDate: "2026-12-20",
+      endDate: "2026-12-23",
+      note: "Đợt đăng ký học lại cho các lớp khai giảng tháng 01/2027",
+      createdBy: "GVT001",
+      createdAt: now - 1 * DAY_MS,
+      notifiedInApp: false,
+      deliveries: []
+    },
+    {
+      id: "DOT-DK-000",
+      type: "register",
+      startDate: "2026-11-10",
+      endDate: "2026-11-13",
+      note: "Đợt đăng ký học lại tháng 11/2026",
+      createdBy: "GVT001",
+      createdAt: now - 26 * DAY_MS,
+      notifiedInApp: true,
+      deliveries: [
+        { studentId: "HV007", name: "Bùi Ngọc Mai", email: "mai.bn@student.skillup.edu.vn", parentEmail: "", status: "sent", attempts: 1, sentAt: now - 26 * DAY_MS }
+      ]
+    }
+  ];
+
+  var retakeEntitlements = [
+    {
+      id: "RET-001",
+      studentId: "HV001",
+      courseName: "Khóa 4: Tiền nâng cao",
+      levelCode: "B2",
+      reason: "Thi thử cuối khóa đạt 6.0 / mục tiêu 6.5 · Đủ điều kiện cam kết (vắng 1/3 buổi, BTVN 92%)",
+      reserveUntil: "2027-02-28",
+      status: "waiting_register", // waiting_register | registered | studying | completed | expired
+      registeredClassId: null,
+      cancelUsed: 0,
+      maxCancels: 3
+    },
+    {
+      id: "RET-002",
+      studentId: "HV001",
+      courseName: "Khóa 3: Trung cấp",
+      levelCode: "B1",
+      reason: "IELTS chính thức đạt 5.0 / mục tiêu 5.5 · Đủ điều kiện cam kết (vắng 2/3 buổi, BTVN 88%)",
+      reserveUntil: "2027-02-20",
+      status: "registered",
+      registeredClassId: "B1-SK010-201226-210327",
+      cancelUsed: 1,
+      maxCancels: 3
+    },
+    {
+      id: "RET-003",
+      studentId: "HV001",
+      courseName: "Khóa 1: Foundation",
+      levelCode: "A1",
+      reason: "Đã hoàn thành lớp học lại miễn phí IELTS Foundation – K02",
+      reserveUntil: "2026-11-15",
+      status: "completed",
+      registeredClassId: "FOUND-K02",
+      cancelUsed: 0,
+      maxCancels: 3
+    },
+    {
+      id: "RET-004",
+      studentId: "HV002",
+      courseName: "Khóa 4: Tiền nâng cao",
+      levelCode: "B2",
+      reason: "Thi thử cuối khóa đạt 6.0 / mục tiêu 6.5 · Đủ điều kiện cam kết",
+      reserveUntil: "2027-02-25",
+      status: "waiting_register",
+      registeredClassId: null,
+      cancelUsed: 0,
+      maxCancels: 3
+    },
+    {
+      id: "RET-005",
+      studentId: "HV006",
+      courseName: "Khóa 3: Trung cấp",
+      levelCode: "B1",
+      reason: "Thi thử cuối khóa chưa đạt mục tiêu · Đủ điều kiện cam kết",
+      reserveUntil: "2027-03-01",
+      status: "waiting_register",
+      registeredClassId: null,
+      cancelUsed: 0,
+      maxCancels: 3
+    }
+  ];
+
+  var activationBatches = [
+    {
+      id: "ACT-001",
+      classId: "B2-SK007-221226-230227",
+      createdAt: now - 3 * DAY_MS,
+      createdBy: "GVU001",
+      items: [
+        { studentId: "HV013", name: "Nguyễn Văn Khánh", dob: "2007-04-12", recipientEmail: "khanh.nv@student.skillup.edu.vn", isParentRecipient: false, isExistingAccount: false, activationStatus: "activated", emailStatus: "sent", sentAt: now - 3 * DAY_MS },
+        { studentId: "HV014", name: "Trần Thị Minh Thư", dob: "2008-06-18", recipientEmail: "thu.ttm@student.skillup.edu.vn", isParentRecipient: false, isExistingAccount: false, activationStatus: "pending", emailStatus: "sent", sentAt: now - 3 * DAY_MS },
+        { studentId: "HV015", name: "Lê Hoàng Gia Bảo", dob: "2012-03-25", recipientEmail: "tuan.lh.ph@gmail.com", isParentRecipient: true, isExistingAccount: false, activationStatus: "pending", emailStatus: "failed", sentAt: now - 3 * DAY_MS, error: "Địa chỉ email tạm thời không phản hồi" },
+        { studentId: "HV016", name: "Phạm Quỳnh Chi", dob: "2007-11-08", recipientEmail: "chi.pq@student.skillup.edu.vn", isParentRecipient: false, isExistingAccount: true, activationStatus: "activated", emailStatus: "sent", sentAt: now - 3 * DAY_MS },
+        { studentId: "HV017", name: "Hoàng Nhật Minh", dob: "2008-09-14", recipientEmail: "minh.hn@student.skillup.edu.vn", isParentRecipient: false, isExistingAccount: false, activationStatus: "pending", emailStatus: "not_sent", sentAt: null }
+      ]
+    }
+  ];
+
+  var classAuditLogs = [
+    {
+      id: "CLOG-001",
+      classId: "B2-SK007-221226-230227",
+      action: "Tạo lớp mới (Nháp) & nhập danh sách 12 học viên",
+      detail: "Chuyển trạng thái từ Nháp sang Chờ khai giảng · Đồng bộ sang Điểm danh và BTVN",
+      by: "GVU001",
+      at: now - 3 * DAY_MS
+    },
+    {
+      id: "CLOG-002",
+      classId: "B1-SK006-161226-170227",
+      action: "Tạo lớp mới",
+      detail: "Sinh mã lớp B1-SK006-161226-170227 · Trạng thái Nháp · Phân công GVU001 & GV004",
+      by: "GVT001",
+      at: now - 1 * DAY_MS
+    }
+  ];
+
   return {
     users: users,
     courses: courses,
@@ -1172,6 +1581,12 @@ function createInitialDB() {
     notifications: notifications,
     complaints: complaints,
     profileAuditLogs: profileAuditLogs,
+    commonHolidays: commonHolidays,
+    scheduleAuditLogs: scheduleAuditLogs,
+    retakeWindows: retakeWindows,
+    retakeEntitlements: retakeEntitlements,
+    activationBatches: activationBatches,
+    classAuditLogs: classAuditLogs,
     fails: {},
     lockedUntil: {},
     fpFails: {},
@@ -1182,7 +1597,10 @@ function createInitialDB() {
     nextComplaintSeq: 7,
     nextHwSeq: 7,
     nextSubSeq: 9,
-    nextCourseSeq: 6
+    nextCourseSeq: 6,
+    nextClassSeq: 12,
+    nextHolidaySeq: 4,
+    nextWindowSeq: 3
   };
 }
 

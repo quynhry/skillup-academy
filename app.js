@@ -176,7 +176,10 @@ function ic(name, cls) {
     menu: '<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>',
     trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
     user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
-    mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>'
+    mail: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+    upload: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>',
+    download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>',
+    send: '<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>'
   };
   return '<svg class="' + c + '" viewBox="0 0 24 24" aria-hidden="true">' + (map[name] || "") + '</svg>';
 }
@@ -1464,6 +1467,18 @@ function navigateTo(key) {
   } else if (key === "profile") {
     if (typeof profStopTimer === "function") profStopTimer();
     UI.prof = typeof profDefaultState === "function" ? profDefaultState() : null;
+  } else if (key === "classes") {
+    if (typeof clsInitState === "function") {
+      clsInitState();
+      UI.cls.mode = "list";
+      UI.cls.topTab = "list";
+    }
+  } else if (key === "retake") {
+    if (typeof clsInitState === "function") {
+      clsInitState();
+      UI.retake.gvtMode = "list";
+      UI.retake.selectedEntId = null;
+    }
   }
   render();
 }
@@ -5675,7 +5690,7 @@ function renderAppView() {
           { key: "complaints", icon: "msg", label: "Quản lý khiếu nại", badge: pendingKnCount, warn: true },
           { key: "commitment", icon: "shield", label: "Xét cam kết đầu ra", badge: 0 },
           { key: "ielts", icon: "award", label: "Chứng chỉ IELTS", badge: 0 },
-          { key: "retake", icon: "repeat", label: "Xét học lại miễn phí", badge: 0 }
+          { key: "retake", icon: "repeat", label: "Quản lý đăng ký học lại", badge: 0 }
         ]
       }
     ];
@@ -5706,7 +5721,7 @@ function renderAppView() {
     complaints: u.role === "hv" ? "Khiếu nại" : "Quản lý khiếu nại",
     commitment: u.role === "hv" ? "Cam kết đầu ra" : "Xét cam kết đầu ra",
     ielts: "Chứng chỉ IELTS",
-    retake: u.role === "hv" ? "Đăng ký học lại" : "Xét học lại miễn phí",
+    retake: u.role === "hv" ? "Đăng ký học lại" : "Quản lý đăng ký học lại",
     reports: u.role === "coo" ? "Báo cáo toàn trung tâm" : "Báo cáo cơ sở",
     profile: "Thông tin tài khoản",
     password: "Đổi mật khẩu"
@@ -5723,6 +5738,17 @@ function renderAppView() {
   } else if (UI.nav === "courses") {
     if (UI.courses && UI.courses.mode === "create") subCrumb = "Thêm khóa học";
     else if (UI.courses && UI.courses.mode === "edit") subCrumb = "Sửa khóa học";
+  } else if (UI.nav === "classes" && UI.cls) {
+    if (UI.cls.mode === "create") subCrumb = "Tạo lớp mới";
+    else if (UI.cls.mode === "detail" && UI.cls.selectedId) subCrumb = UI.cls.selectedId;
+    else if (UI.cls.mode === "import") subCrumb = "Nhập danh sách học viên";
+    else if (UI.cls.mode === "add_student") subCrumb = "Thêm học viên";
+    else if (UI.cls.topTab === "holidays") subCrumb = "Lịch nghỉ chung";
+    else if (UI.cls.topTab === "logs") subCrumb = "Lịch sử điều chỉnh";
+  } else if (UI.nav === "retake" && UI.retake) {
+    if (UI.retake.gvtMode === "create") subCrumb = "Tạo đợt mới";
+    else if (UI.retake.gvtMode === "preview") subCrumb = "Xem trước đợt";
+    else if (UI.retake.gvtMode === "notify" && UI.retake.selectedWindowId) subCrumb = UI.retake.selectedWindowId;
   } else if (UI.nav === "complaints") {
     if (UI.complaint.mode === "create") subCrumb = "Gửi khiếu nại mới";
     else if (UI.complaint.mode === "detail" && UI.complaint.selectedCode) subCrumb = UI.complaint.selectedCode;
@@ -5754,6 +5780,10 @@ function renderAppView() {
     mainContent = renderCoursesHub(u);
   } else if (UI.nav === "homework" && typeof renderHomeworkHub === "function") {
     mainContent = renderHomeworkHub(u);
+  } else if (UI.nav === "classes" && typeof renderClassesHub === "function") {
+    mainContent = renderClassesHub(u);
+  } else if (UI.nav === "retake" && typeof renderRetakeHub === "function") {
+    mainContent = renderRetakeHub(u);
   } else if (["classes", "exams", "makeup", "commitment", "ielts", "retake", "reports"].indexOf(UI.nav) !== -1) {
     mainContent = renderPvdModuleView(UI.nav, u);
   } else if (isStaffRole(u.role)) {
@@ -5862,6 +5892,9 @@ function applyInitialStateParam() {
         return;
       }
       if (sc.indexOf("acc_") === 0 && typeof profApplyScreenParam === "function" && profApplyScreenParam(sc)) {
+        return;
+      }
+      if ((sc.indexOf("cls_") === 0 || sc.indexOf("retake_") === 0) && typeof handleClassesScreenRoute === "function" && handleClassesScreenRoute(sc)) {
         return;
       }
       if (sc === "logout_confirm" || sc === "logout_unsaved") {

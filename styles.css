@@ -4370,6 +4370,128 @@ body { font-size: 13.5px; }
   margin-top: 2px;
 }
 
+/* ==================== Classes, Holidays & Retake Module ==================== */
+.chip-info {
+  background: #e6f2fa;
+  color: #165e8a;
+}
+
+.btn-warn {
+  background: #fdf0d8;
+  color: #8f4f06;
+  border: 1px solid #f0cfa0;
+}
+.btn-warn:hover {
+  background: #f9e3bd;
+}
+
+.cls-create-grid {
+  grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+  gap: 18px;
+}
+
+.cls-sched-preview-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.cls-sched-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 12px;
+}
+.cls-sched-pill span {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+.cls-sched-pill b {
+  color: var(--text);
+}
+
+.cls-upload-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 20px 18px;
+  border-radius: 14px;
+  border: 1.5px dashed var(--border-strong);
+  background: var(--bg-subtle);
+}
+
+.cls-upload-ic {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  margin-bottom: 10px;
+}
+
+.cls-method-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  max-width: 760px;
+}
+
+.cls-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 14px;
+}
+
+.cls-row-err td {
+  background: #fff3f2 !important;
+}
+.cls-row-warn td {
+  background: #fff9ec !important;
+}
+.cls-row-edit td {
+  background: #eef7f2 !important;
+}
+
+.email-preview-card {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.email-preview-meta {
+  padding: 12px 16px;
+  background: var(--bg-subtle);
+  border-bottom: 1px solid var(--border);
+  font-size: 12.5px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.email-preview-body {
+  padding: 14px 16px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+@media (max-width: 960px) {
+  .cls-create-grid,
+  .cls-method-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* ==================== Responsive ==================== */
 @media (max-width: 920px) {
   .auth-page { grid-template-columns: 1fr; height: auto; min-height: 100vh; overflow: auto; }
