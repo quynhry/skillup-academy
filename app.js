@@ -4697,7 +4697,7 @@ function renderUserDetailPage(actor) {
             '<div class="prof-info-item"><span>Họ và tên</span><b>' + esc(target.name) + '</b></div>' +
             '<div class="prof-info-item"><span>Địa chỉ Email</span><b>' + esc(target.email || "—") + '</b></div>' +
             '<div class="prof-info-item"><span>Số điện thoại</span><b>' + esc(target.phone || "—") + '</b></div>' +
-            '<div class="prof-info-item"><span>Ngày sinh</span><b>' + esc(target.dob && typeof profFormatDob === "function" ? profFormatDob(target.dob) : (target.dob || "—")) + (age != null ? (' (' + age + ' tuổi)') : '') + '</b></div>' +
+            '<div class="prof-info-item"><span>Ngày sinh</span><b>' + esc(target.dob && typeof profFormatDob === "function" ? profFormatDob(target.dob) : (target.dob || "—")) + '</b></div>' +
             '<div class="prof-info-item"><span>Giới tính</span><b>' + esc(target.gender || "—") + '</b></div>' +
             '<div class="prof-info-item"><span>Địa chỉ thường trú</span><b>' + esc(target.address || "—") + '</b></div>' +
           '</div>' +
