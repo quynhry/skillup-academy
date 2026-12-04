@@ -901,14 +901,16 @@ function crsRenderFormView(u) {
     ? d.materials.map(function (m, idx) {
         return (
           '<div class="crs-mat-edit-row">' +
-            '<select class="input" style="width:96px;padding:7px 8px;" onchange="crsDraftUpdateMaterial(' + idx + ',\'type\',this.value)">' +
-              CRS_MATERIAL_TYPES.map(function (tp) {
-                return '<option value="' + tp + '"' + (m.type === tp ? " selected" : "") + '>' + tp + '</option>';
-              }).join("") +
-            '</select>' +
-            '<input class="input" style="flex:1;" value="' + esc(m.name) + '" placeholder="Tên tài liệu..." oninput="crsDraftUpdateMaterial(' + idx + ',\'name\',this.value)">' +
-            '<span class="text-muted" style="min-width:58px;text-align:right;">' + esc(m.size || "2.0 MB") + '</span>' +
-            '<button type="button" class="btn btn-danger-soft btn-xs" onclick="crsDraftRemoveMaterial(' + idx + ')" title="Gỡ tài liệu">' + ic("trash", "ic-sm") + ' Gỡ</button>' +
+            '<input class="input crs-mat-name-input" value="' + esc(m.name) + '" placeholder="Tên tài liệu..." oninput="crsDraftUpdateMaterial(' + idx + ',\'name\',this.value)">' +
+            '<div class="crs-mat-edit-meta">' +
+              '<select class="input" style="width:92px;height:32px;padding:4px 8px;font-size:12.5px;" onchange="crsDraftUpdateMaterial(' + idx + ',\'type\',this.value)">' +
+                CRS_MATERIAL_TYPES.map(function (tp) {
+                  return '<option value="' + tp + '"' + (m.type === tp ? " selected" : "") + '>' + tp + '</option>';
+                }).join("") +
+              '</select>' +
+              '<span class="text-muted" style="font-size:12px;">' + esc(m.size || "2.0 MB") + '</span>' +
+              '<button type="button" class="btn btn-danger-soft btn-xs" style="margin-left:auto;" onclick="crsDraftRemoveMaterial(' + idx + ')" title="Gỡ tài liệu">' + ic("trash", "ic-sm") + ' Gỡ</button>' +
+            '</div>' +
           '</div>'
         );
       }).join("")
@@ -995,31 +997,70 @@ function crsRenderFormView(u) {
           '<label class="field-label" for="crs-desc">Mô tả mục tiêu khóa học</label>' +
           '<textarea id="crs-desc" class="input" rows="4" placeholder="Mô tả ngắn gọn chuẩn đầu ra, kỹ năng trọng tâm của khóa học..." oninput="crsDraftSet(\'description\',this.value)">' + esc(d.description) + '</textarea>' +
         '</div>' +
-        '<div class="card">' +
-          '<div class="card-header">' +
-            '<h3 class="card-title">2. Tài liệu khóa học (' + (d.materials || []).length + ')</h3>' +
-            '<label class="btn btn-soft btn-sm" style="cursor:pointer;">' + ic("plus", "ic-sm") + ' Tải tệp lên<input type="file" style="display:none;" onchange="crsDraftUploadMaterial(this)"></label>' +
-          '</div>' +
-          '<div class="crs-mat-list mb-12">' + matRowsHtml + '</div>' +
-          '<div class="crs-add-mat-bar">' +
-            '<select class="input" style="width:92px;padding:8px;" onchange="crsDraftSet(\'newMatType\',this.value)">' +
-              CRS_MATERIAL_TYPES.map(function (tp) { return '<option value="' + tp + '"' + (d.newMatType === tp ? " selected" : "") + '>' + tp + '</option>'; }).join("") +
-            '</select>' +
-            '<input class="input" style="flex:1;" placeholder="Nhập tên tài liệu mới để thêm..." value="' + esc(d.newMatName || "") + '" oninput="crsDraftSet(\'newMatName\',this.value)">' +
-            '<button type="button" class="btn btn-white btn-sm" onclick="crsDraftAddCustomMaterial()">Thêm</button>' +
-          '</div>' +
-          '<div class="mt-12">' +
-            '<div class="text-muted mb-8"><b>Chọn nhanh từ kho tài liệu trung tâm:</b></div>' +
-            '<div class="flex gap-6 wrap">' +
-              CRS_LIBRARY_MATERIALS.map(function (lib, idx) {
-                return '<button type="button" class="quick-chip" onclick="crsDraftAddQuickMaterial(' + idx + ')">+ ' + esc(lib.name) + '</button>';
-              }).join("") +
+        '<div style="display:flex;flex-direction:column;gap:16px;min-width:0;">' +
+          '<div class="card" style="margin-bottom:0;">' +
+            '<div class="card-header">' +
+              '<h3 class="card-title">2. Tài liệu khóa học (' + (d.materials || []).length + ')</h3>' +
+              '<label class="btn btn-soft btn-sm" style="cursor:pointer;">' + ic("plus", "ic-sm") + ' Tải tệp lên<input type="file" style="display:none;" onchange="crsDraftUploadMaterial(this)"></label>' +
+            '</div>' +
+            '<div class="crs-mat-list mb-12">' + matRowsHtml + '</div>' +
+            '<div class="crs-add-mat-bar">' +
+              '<select class="input" style="width:88px;height:36px;padding:6px 8px;" onchange="crsDraftSet(\'newMatType\',this.value)">' +
+                CRS_MATERIAL_TYPES.map(function (tp) { return '<option value="' + tp + '"' + (d.newMatType === tp ? " selected" : "") + '>' + tp + '</option>'; }).join("") +
+              '</select>' +
+              '<input class="input" style="flex:1;min-width:120px;height:36px;" placeholder="Nhập tên tài liệu mới..." value="' + esc(d.newMatName || "") + '" oninput="crsDraftSet(\'newMatName\',this.value)">' +
+              '<button type="button" class="btn btn-white btn-sm" onclick="crsDraftAddCustomMaterial()">Thêm</button>' +
+            '</div>' +
+            '<div class="mt-12">' +
+              '<div class="text-muted mb-8"><b>Chọn nhanh từ kho tài liệu trung tâm:</b></div>' +
+              '<div class="flex gap-6 wrap">' +
+                CRS_LIBRARY_MATERIALS.map(function (lib, idx) {
+                  return '<button type="button" class="quick-chip" onclick="crsDraftAddQuickMaterial(' + idx + ')">+ ' + esc(lib.name) + '</button>';
+                }).join("") +
+              '</div>' +
+            '</div>' +
+            '<div class="flex justify-end gap-8 mt-20">' +
+              '<button type="button" class="btn btn-ghost" onclick="crsBackToList()">Hủy</button>' +
+              '<button type="submit" class="btn btn-primary">' + ic("check", "ic-sm") + ' Lưu</button>' +
             '</div>' +
           '</div>' +
-          '<div class="flex justify-end gap-8 mt-20">' +
-            '<button type="button" class="btn btn-ghost" onclick="crsBackToList()">Hủy</button>' +
-            '<button type="submit" class="btn btn-primary">' + ic("check", "ic-sm") + ' Lưu</button>' +
-          '</div>' +
+          (isEdit && editingCourse
+            ? (function () {
+                var cLogs = (DB.courseAuditLogs || []).filter(function (l) { return l.courseId === editingCourse.id; });
+                return (
+                  '<div class="card" style="margin-bottom:0;">' +
+                    '<div class="card-header">' +
+                      '<h3 class="card-title">' + ic("history", "ic-sm") + ' 3. Lịch sử chỉnh sửa (' + cLogs.length + ')</h3>' +
+                      '<button type="button" class="btn-link" style="font-size:12px;" onclick="crsOpenAuditPage(\'' + esc(editingCourse.id) + '\')">Xem toàn bộ</button>' +
+                    '</div>' +
+                    (cLogs.length
+                      ? '<div class="usr-timeline">' +
+                          cLogs.slice(0, 4).map(function (l) {
+                            var act = getUser(l.by);
+                            return (
+                              '<div class="usr-tl-item">' +
+                                '<div class="usr-tl-dot"></div>' +
+                                '<div class="usr-tl-body">' +
+                                  '<div class="usr-tl-head">' +
+                                    '<div><b>' + esc(act ? act.name : l.by) + '</b> · <span class="text-muted">' + formatDateTime(l.at) + '</span></div>' +
+                                    '<span class="chip ' + (l.actionType === "create" ? "chip-ok" : "chip-warn") + '">' + esc(l.versionLabel || (l.actionType === "create" ? "v1" : "Cập nhật")) + '</span>' +
+                                  '</div>' +
+                                  '<div class="text-sm mt-8">' + esc(l.summary) + '</div>' +
+                                  (l.changes && l.changes.length
+                                    ? l.changes.map(function (ch) {
+                                        return '<div class="usr-tl-diff mt-8"><span class="text-muted" style="font-weight:600;">' + esc(ch.field) + ':</span> <span class="usr-diff-old">' + esc(ch.oldVal) + '</span> → <span class="usr-diff-new">' + esc(ch.newVal) + '</span></div>';
+                                      }).join("")
+                                    : '') +
+                                '</div>' +
+                              '</div>'
+                            );
+                          }).join("") +
+                        '</div>'
+                      : '<div class="text-muted text-sm">Chưa có lịch sử chỉnh sửa nào cho khóa học này.</div>') +
+                  '</div>'
+                );
+              })()
+            : '') +
         '</div>' +
       '</div>' +
     '</form>'
