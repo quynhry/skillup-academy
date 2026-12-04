@@ -2897,16 +2897,22 @@ function renderStudentAttendanceDetail(cls, myClasses, u) {
         '</div>' +
       '</div>' +
       (sessions.length
-        ? '<div class="table-wrap"><table class="data-table"><thead><tr><th style="width:72px;">Buổi</th><th style="width:140px;">Ngày học</th><th>Nội dung buổi học</th><th style="width:150px;">Kết quả</th></tr></thead><tbody>' +
+        ? '<div class="table-wrap"><table class="data-table"><thead><tr><th style="width:72px;">Buổi</th><th style="width:140px;">Ngày học</th><th>Nội dung buổi học</th><th style="width:140px;">Kết quả</th><th style="width:130px;text-align:right;">Thao tác</th></tr></thead><tbody>' +
             sessions.map(function (s) {
               var r = s.results[u.id];
               var isAbs = r === "A";
+              var canComplain = isAbs && knIsWithin7Days(s.savedAt);
               return (
                 '<tr class="' + (isAbs ? "row-absent" : "") + '">' +
                   '<td class="text-muted">' + String(s.no).padStart(2, "0") + '</td>' +
                   '<td><b>' + esc(formatDateShort(s.startTime)) + '</b></td>' +
                   '<td>' + esc(s.topic) + '</td>' +
                   '<td><span class="status-pill ' + (isAbs ? "er" : "ok") + '">' + (isAbs ? "Vắng" : "Có mặt") + '</span></td>' +
+                  '<td style="text-align:right;">' +
+                    (canComplain
+                      ? '<button type="button" class="btn btn-soft btn-xs" onclick="knOpenAttVerifyModal(\'' + esc(cls.id) + '\',\'' + esc(s.id) + '\')">Khiếu nại</button>'
+                      : '<span class="text-muted text-sm">—</span>') +
+                  '</td>' +
                 '</tr>'
               );
             }).join("") +
@@ -3122,6 +3128,258 @@ function knOpenResultPopup(kind, title, message, openCode) {
   render();
 }
 
+function knOpenAttVerifyModal(classId, sessionId, opts) {
+  opts = opts || {};
+  var u = currentUser();
+  var cls = getClass(classId);
+  var sess = getSession(sessionId);
+  if (!u || !cls || !sess) return;
+
+  var failedCount = UI.complaint.attemptMap[sessionId] || 0;
+  var remTries = Math.max(0, 3 - failedCount);
+  var isAbs = sess.results && sess.results[u.id] === "A";
+
+  UI.complaint.verifyCtx = {
+    classId: cls.id,
+    sessionId: sess.id,
+    detail: opts.detail || ("Yêu cầu đối chiếu điểm danh Buổi " + String(sess.no).padStart(2, "0") + " (" + sess.topic + ")."),
+    attachments: opts.attachments ? opts.attachments.slice() : []
+  };
+  var preCode = (opts.code || "").toUpperCase();
+  var warnMsg = opts.warnMsg || "";
+
+  UI.modal =
+    '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+      '<div class="modal-box" style="max-width:520px;">' +
+        '<div class="modal-head">' +
+          '<h3>Đối chiếu mã định danh điểm danh</h3>' +
+          '<button type="button" class="popup-close-x" style="position:static;" onclick="closeModal()">' + ic("x") + '</button>' +
+        '</div>' +
+        '<div class="kn-summary-box mt-12">' +
+          '<div class="kn-summary-row"><span>Lớp học</span><b>' + esc(cls.name) + '</b></div>' +
+          '<div class="kn-summary-row"><span>Buổi học</span><b>Buổi ' + String(sess.no).padStart(2, "0") + ' · ' + esc(sess.topic) + '</b></div>' +
+          '<div class="kn-summary-row"><span>Ngày học</span><b>' + esc(formatDateShort(sess.startTime)) + '</b></div>' +
+          '<div class="kn-summary-row"><span>Kết quả hiện tại</span><span class="status-pill ' + (isAbs ? "er" : "ok") + '">' + (isAbs ? "Vắng" : "Có mặt") + '</span></div>' +
+        '</div>' +
+        (warnMsg
+          ? '<div class="alert alert-warn mt-12" style="padding:10px 12px;font-size:12.5px;">' + ic("alert", "ic-sm") + '<div>' + esc(warnMsg) + '</div></div>'
+          : '') +
+        '<form class="mt-12" onsubmit="knSubmitAttVerifyModal(event)" novalidate>' +
+          '<label class="field-label" for="kn-verify-code" style="margin-top:0;">Mã định danh điểm danh (6 ký tự) <span style="color:var(--danger)">*</span></label>' +
+          '<div class="code-input-bar">' +
+            '<div class="code-input-box">' +
+              '<input id="kn-verify-code" class="input" maxlength="6" autocomplete="off" placeholder="Nhập mã 6 ký tự trên phiếu" value="' + esc(preCode) + '" oninput="knUpdateVerifyCodeCounter(this)">' +
+              '<span id="kn-verify-cnt" class="code-char-count">' + preCode.length + '/6</span>' +
+            '</div>' +
+            '<div class="tries-indicator">' +
+              '<span>Lượt đối chiếu còn lại:</span>' +
+              [0, 1, 2].map(function (i) { return '<span class="try-dot ' + (i < failedCount ? "used" : "") + '"></span>'; }).join("") +
+              '<b>' + remTries + '/3</b>' +
+            '</div>' +
+          '</div>' +
+          '<div id="kn-verify-code-err" class="field-error"></div>' +
+          '<div class="flex justify-end gap-8 mt-16">' +
+            '<button type="button" class="btn btn-ghost" onclick="closeModal()">Hủy</button>' +
+            '<button type="submit" class="btn btn-primary">' + ic("check", "ic-sm") + ' Xác nhận đối chiếu</button>' +
+          '</div>' +
+        '</form>' +
+      '</div>' +
+    '</div>';
+  render();
+}
+
+function knUpdateVerifyCodeCounter(el) {
+  var val = String(el.value || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+  el.value = val;
+  var cnt = $("kn-verify-cnt");
+  if (cnt) cnt.textContent = val.length + "/6";
+  clearFieldError("kn-verify-code");
+}
+
+function knSubmitAttVerifyModal(e) {
+  if (e) e.preventDefault();
+  var u = currentUser();
+  var ctx = UI.complaint.verifyCtx;
+  if (!u || !ctx) return;
+
+  var codeEl = $("kn-verify-code");
+  var trimmedCode = (codeEl ? codeEl.value : "").trim().toUpperCase();
+  if (!trimmedCode) {
+    setFieldError("kn-verify-code", "Vui lòng nhập mã định danh điểm danh");
+    return;
+  }
+  if (!/^[A-Z0-9]{6}$/.test(trimmedCode)) {
+    setFieldError("kn-verify-code", "Mã định danh phải gồm đúng 6 ký tự chữ và số");
+    return;
+  }
+  clearFieldError("kn-verify-code");
+
+  var cls = getClass(ctx.classId);
+  var sess = getSession(ctx.sessionId);
+  var nowTs = Date.now();
+  var expectedCode = sess && sess.codes ? sess.codes[u.id] : "";
+  var maxAttempts = 3;
+
+  if (!sess || trimmedCode !== expectedCode) {
+    var usedFails = (UI.complaint.attemptMap[ctx.sessionId] || 0) + 1;
+    UI.complaint.attemptMap[ctx.sessionId] = usedFails;
+    var remAttempts = maxAttempts - usedFails;
+
+    if (remAttempts > 0) {
+      return knOpenAttVerifyModal(ctx.classId, ctx.sessionId, {
+        detail: ctx.detail,
+        attachments: ctx.attachments,
+        code: "",
+        warnMsg: "Mã định danh điểm danh không chính xác. Bạn còn " + remAttempts + "/3 lượt nhập lại trước khi quá trình đối chiếu kết thúc."
+      });
+    }
+
+    UI.complaint.attemptMap[ctx.sessionId] = 0;
+    var failCode = "KN-2026-" + String(DB.nextComplaintSeq++).padStart(3, "0");
+    var failTicket = {
+      code: failCode,
+      studentId: u.id,
+      classId: cls.id,
+      className: cls.name,
+      type: "attendance",
+      sessionId: sess.id,
+      sessionNo: sess.no,
+      sessionTopic: sess.topic,
+      sessionDate: sess.startTime,
+      attendanceCode: trimmedCode,
+      detail: ctx.detail,
+      attachments: ctx.attachments.slice(),
+      status: "Xử lý không thành công",
+      assigneeRole: "system",
+      createdAt: nowTs,
+      dueAt: nowTs,
+      handledBy: "SYSTEM",
+      handledAt: nowTs,
+      resultOutcome: "Đối chiếu mã định danh không hợp lệ",
+      responseText: "Mã định danh điểm danh không chính xác và đã hết số lượt nhập cho phép (3/3). Hệ thống kết thúc đối chiếu và ghi nhận kết quả xử lý không thành công."
+    };
+    DB.complaints.unshift(failTicket);
+    pushNotification(
+      u.id,
+      "Kết quả khiếu nại " + failCode,
+      "Khiếu nại điểm danh Buổi " + sess.no + " (" + cls.name + ") xử lý không thành công do mã định danh không hợp lệ và đã hết lượt nhập.",
+      "warn"
+    );
+    saveDB(DB);
+    return knOpenResultPopup(
+      "er",
+      "Xử lý không thành công",
+      "Mã định danh không chính xác và bạn đã hết lượt nhập cho phép (3/3). Hệ thống đã ghi nhận khiếu nại " + failCode + " với trạng thái Xử lý không thành công.",
+      failCode
+    );
+  }
+
+  UI.complaint.attemptMap[ctx.sessionId] = 0;
+  var okCode = "KN-2026-" + String(DB.nextComplaintSeq++).padStart(3, "0");
+  var curRes = sess.results[u.id];
+  var needAdjust = curRes === "A";
+
+  if (needAdjust) {
+    var prevAbs = countStudentClassStats(u.id, cls.id).absent;
+    sess.results[u.id] = "P";
+    sess.version = (sess.version || 1) + 1;
+    sess.auditLogs = sess.auditLogs || [];
+    sess.auditLogs.push({
+      id: "LOG-SYS-" + nowTs,
+      studentId: u.id,
+      from: "A",
+      to: "P",
+      reason: "Hệ thống tự động điều chỉnh từ khiếu nại điểm danh " + okCode + " (đối chiếu mã định danh hợp lệ).",
+      by: "SYSTEM",
+      at: nowTs
+    });
+    checkAbsenceWarningBR15(u.id, cls.id, prevAbs);
+
+    var adjTicket = {
+      code: okCode,
+      studentId: u.id,
+      classId: cls.id,
+      className: cls.name,
+      type: "attendance",
+      sessionId: sess.id,
+      sessionNo: sess.no,
+      sessionTopic: sess.topic,
+      sessionDate: sess.startTime,
+      attendanceCode: trimmedCode,
+      detail: ctx.detail,
+      attachments: ctx.attachments.slice(),
+      status: "Đã xử lý",
+      assigneeRole: "system",
+      createdAt: nowTs,
+      dueAt: nowTs,
+      handledBy: "SYSTEM",
+      handledAt: nowTs,
+      resultOutcome: "Tự động cập nhật điểm danh từ Vắng sang Có mặt",
+      responseText: "Hệ thống đã đối chiếu mã định danh hợp lệ. Kết quả điểm danh Buổi " + sess.no + " đã được tự động điều chỉnh từ Vắng sang Có mặt, lưu lịch sử điều chỉnh và thông báo tới Nhân sự lớp."
+    };
+    DB.complaints.unshift(adjTicket);
+
+    pushNotification(
+      u.id,
+      "Đã xử lý khiếu nại " + okCode,
+      "Mã định danh hợp lệ. Kết quả điểm danh Buổi " + sess.no + " (" + cls.name + ") đã được tự động cập nhật từ Vắng sang Có mặt.",
+      "info"
+    );
+    cls.staff.forEach(function (stId) {
+      pushNotification(
+        stId,
+        "Cập nhật điểm danh tự động – " + cls.name + " (Buổi " + sess.no + ")",
+        "Hệ thống đã xử lý khiếu nại " + okCode + " của học viên " + u.name + " (" + u.id + ") và cập nhật trạng thái Buổi " + sess.no + " từ Vắng sang Có mặt.",
+        "info"
+      );
+    });
+    saveDB(DB);
+    return knOpenResultPopup(
+      "ok",
+      "Đã xử lý khiếu nại thành công",
+      "Mã định danh hợp lệ. Hệ thống đã tự động cập nhật kết quả điểm danh Buổi " + sess.no + " từ Vắng sang Có mặt, lưu lịch sử điều chỉnh và gửi thông báo cho bạn cùng Nhân sự lớp (Mã: " + okCode + ").",
+      okCode
+    );
+  }
+
+  var keepTicket = {
+    code: okCode,
+    studentId: u.id,
+    classId: cls.id,
+    className: cls.name,
+    type: "attendance",
+    sessionId: sess.id,
+    sessionNo: sess.no,
+    sessionTopic: sess.topic,
+    sessionDate: sess.startTime,
+    attendanceCode: trimmedCode,
+    detail: ctx.detail,
+    attachments: ctx.attachments.slice(),
+    status: "Đã xử lý",
+    assigneeRole: "system",
+    createdAt: nowTs,
+    dueAt: nowTs,
+    handledBy: "SYSTEM",
+    handledAt: nowTs,
+    resultOutcome: "Kết quả điểm danh đã chính xác (Có mặt)",
+    responseText: "Hệ thống đã đối chiếu mã định danh hợp lệ. Trạng thái điểm danh của học viên tại Buổi " + sess.no + " hiện đã được ghi nhận chính xác là Có mặt và được giữ nguyên."
+  };
+  DB.complaints.unshift(keepTicket);
+  pushNotification(
+    u.id,
+    "Đã xử lý khiếu nại " + okCode,
+    "Mã định danh hợp lệ. Kết quả điểm danh Buổi " + sess.no + " (" + cls.name + ") hiện đã chính xác (Có mặt) và được giữ nguyên.",
+    "info"
+  );
+  saveDB(DB);
+  return knOpenResultPopup(
+    "ok",
+    "Đối chiếu hoàn tất",
+    "Mã định danh hợp lệ. Kết quả điểm danh Buổi " + sess.no + " của bạn hiện đã chính xác (Có mặt) nên hệ thống giữ nguyên kết quả và ghi nhận khiếu nại " + okCode + " đã được xử lý.",
+    okCode
+  );
+}
+
 function knSubmitComplaint(e) {
   if (e) e.preventDefault();
   knSyncDraftFromDom();
@@ -3144,17 +3402,6 @@ function knSubmitComplaint(e) {
       hasErr = true;
     } else {
       clearFieldError("kn-session");
-    }
-    var trimmedCode = (d.attendanceCode || "").trim().toUpperCase();
-    d.attendanceCode = trimmedCode;
-    if (!trimmedCode) {
-      setFieldError("kn-att-code", "Trường này là bắt buộc");
-      hasErr = true;
-    } else if (!/^[A-Z0-9]{6}$/.test(trimmedCode)) {
-      setFieldError("kn-att-code", "Mã định danh phải gồm đúng 6 ký tự chữ và số");
-      hasErr = true;
-    } else {
-      clearFieldError("kn-att-code");
     }
   } else if (d.type === "exam") {
     if (!d.examId) {
@@ -3188,171 +3435,10 @@ function knSubmitComplaint(e) {
   var nowTs = Date.now();
 
   if (d.type === "attendance") {
-    var sess = getSession(d.sessionId);
-    var expectedCode = sess && sess.codes ? sess.codes[u.id] : "";
-    var maxAttempts = 3;
-
-    if (!sess || d.attendanceCode !== expectedCode) {
-      var usedFails = (UI.complaint.attemptMap[d.sessionId] || 0) + 1;
-      UI.complaint.attemptMap[d.sessionId] = usedFails;
-      var remAttempts = maxAttempts - usedFails;
-
-      if (remAttempts > 0) {
-        return knOpenResultPopup(
-          "warn",
-          "Mã định danh không chính xác",
-          "Mã định danh điểm danh bạn nhập không khớp với dữ liệu buổi học. Bạn còn " + remAttempts + " lượt nhập lại trước khi quá trình đối chiếu kết thúc.",
-          null
-        );
-      }
-
-      // Hết lượt nhập -> ghi nhận Xử lý không thành công
-      UI.complaint.attemptMap[d.sessionId] = 0;
-      var failCode = "KN-2026-" + String(DB.nextComplaintSeq++).padStart(3, "0");
-      var failTicket = {
-        code: failCode,
-        studentId: u.id,
-        classId: cls.id,
-        className: cls.name,
-        type: "attendance",
-        sessionId: sess.id,
-        sessionNo: sess.no,
-        sessionTopic: sess.topic,
-        sessionDate: sess.startTime,
-        attendanceCode: d.attendanceCode,
-        detail: d.detail.trim(),
-        attachments: d.attachments.slice(),
-        status: "Xử lý không thành công",
-        assigneeRole: "system",
-        createdAt: nowTs,
-        dueAt: nowTs,
-        handledBy: "SYSTEM",
-        handledAt: nowTs,
-        resultOutcome: "Đối chiếu mã định danh không hợp lệ",
-        responseText: "Mã định danh điểm danh không chính xác và đã hết số lượt nhập cho phép (3/3). Hệ thống kết thúc đối chiếu và ghi nhận kết quả xử lý không thành công."
-      };
-      DB.complaints.unshift(failTicket);
-      pushNotification(
-        u.id,
-        "Kết quả khiếu nại " + failCode,
-        "Khiếu nại điểm danh Buổi " + sess.no + " (" + cls.name + ") xử lý không thành công do mã định danh không hợp lệ và đã hết lượt nhập.",
-        "warn"
-      );
-      saveDB(DB);
-      return knOpenResultPopup(
-        "er",
-        "Xử lý không thành công",
-        "Mã định danh không chính xác và bạn đã hết lượt nhập cho phép. Hệ thống đã ghi nhận khiếu nại " + failCode + " với trạng thái Xử lý không thành công.",
-        failCode
-      );
-    }
-
-    // Mã hợp lệ -> đối chiếu dữ liệu điểm danh
-    UI.complaint.attemptMap[d.sessionId] = 0;
-    var okCode = "KN-2026-" + String(DB.nextComplaintSeq++).padStart(3, "0");
-    var curRes = sess.results[u.id];
-    var needAdjust = curRes === "A";
-
-    if (needAdjust) {
-      var prevAbs = countStudentClassStats(u.id, cls.id).absent;
-      sess.results[u.id] = "P";
-      sess.version = (sess.version || 1) + 1;
-      sess.auditLogs = sess.auditLogs || [];
-      sess.auditLogs.push({
-        id: "LOG-SYS-" + nowTs,
-        studentId: u.id,
-        from: "A",
-        to: "P",
-        reason: "Hệ thống tự động điều chỉnh từ khiếu nại điểm danh " + okCode + " (đối chiếu mã định danh hợp lệ).",
-        by: "SYSTEM",
-        at: nowTs
-      });
-      checkAbsenceWarningBR15(u.id, cls.id, prevAbs);
-
-      var adjTicket = {
-        code: okCode,
-        studentId: u.id,
-        classId: cls.id,
-        className: cls.name,
-        type: "attendance",
-        sessionId: sess.id,
-        sessionNo: sess.no,
-        sessionTopic: sess.topic,
-        sessionDate: sess.startTime,
-        attendanceCode: d.attendanceCode,
-        detail: d.detail.trim(),
-        attachments: d.attachments.slice(),
-        status: "Đã xử lý",
-        assigneeRole: "system",
-        createdAt: nowTs,
-        dueAt: nowTs,
-        handledBy: "SYSTEM",
-        handledAt: nowTs,
-        resultOutcome: "Tự động cập nhật điểm danh từ Vắng sang Có mặt",
-        responseText: "Hệ thống đã đối chiếu mã định danh hợp lệ. Kết quả điểm danh Buổi " + sess.no + " đã được tự động điều chỉnh từ Vắng sang Có mặt, lưu lịch sử điều chỉnh và thông báo tới Nhân sự lớp."
-      };
-      DB.complaints.unshift(adjTicket);
-
-      pushNotification(
-        u.id,
-        "Đã xử lý khiếu nại " + okCode,
-        "Mã định danh hợp lệ. Kết quả điểm danh Buổi " + sess.no + " (" + cls.name + ") đã được tự động cập nhật từ Vắng sang Có mặt.",
-        "info"
-      );
-      cls.staff.forEach(function (stId) {
-        pushNotification(
-          stId,
-          "Cập nhật điểm danh tự động – " + cls.name + " (Buổi " + sess.no + ")",
-          "Hệ thống đã xử lý khiếu nại " + okCode + " của học viên " + u.name + " (" + u.id + ") và cập nhật trạng thái Buổi " + sess.no + " từ Vắng sang Có mặt.",
-          "info"
-        );
-      });
-      saveDB(DB);
-      return knOpenResultPopup(
-        "ok",
-        "Đã xử lý khiếu nại thành công",
-        "Mã định danh hợp lệ. Hệ thống đã tự động cập nhật kết quả điểm danh Buổi " + sess.no + " từ Vắng sang Có mặt, lưu lịch sử điều chỉnh và gửi thông báo cho bạn cùng Nhân sự lớp (Mã: " + okCode + ").",
-        okCode
-      );
-    }
-
-    // Mã hợp lệ nhưng đã là Có mặt
-    var keepTicket = {
-      code: okCode,
-      studentId: u.id,
-      classId: cls.id,
-      className: cls.name,
-      type: "attendance",
-      sessionId: sess.id,
-      sessionNo: sess.no,
-      sessionTopic: sess.topic,
-      sessionDate: sess.startTime,
-      attendanceCode: d.attendanceCode,
+    return knOpenAttVerifyModal(cls.id, d.sessionId, {
       detail: d.detail.trim(),
-      attachments: d.attachments.slice(),
-      status: "Đã xử lý",
-      assigneeRole: "system",
-      createdAt: nowTs,
-      dueAt: nowTs,
-      handledBy: "SYSTEM",
-      handledAt: nowTs,
-      resultOutcome: "Kết quả điểm danh đã chính xác (Có mặt)",
-      responseText: "Hệ thống đã đối chiếu mã định danh hợp lệ. Trạng thái điểm danh của học viên tại Buổi " + sess.no + " hiện đã được ghi nhận chính xác là Có mặt và được giữ nguyên."
-    };
-    DB.complaints.unshift(keepTicket);
-    pushNotification(
-      u.id,
-      "Đã xử lý khiếu nại " + okCode,
-      "Mã định danh hợp lệ. Kết quả điểm danh Buổi " + sess.no + " (" + cls.name + ") hiện đã chính xác (Có mặt) và được giữ nguyên.",
-      "info"
-    );
-    saveDB(DB);
-    return knOpenResultPopup(
-      "ok",
-      "Đối chiếu hoàn tất",
-      "Mã định danh hợp lệ. Kết quả điểm danh Buổi " + sess.no + " của bạn hiện đã chính xác (Có mặt) nên hệ thống giữ nguyên kết quả và ghi nhận khiếu nại " + okCode + " đã được xử lý.",
-      okCode
-    );
+      attachments: d.attachments.slice()
+    });
   }
 
   // Điểm thi -> Nhân sự lớp | Khác -> Giáo vụ
@@ -3703,21 +3789,7 @@ function renderStudentComplaintForm(u) {
             }).join("") +
           '</div>'
         : '<div class="alert alert-info">' + ic("info") + '<div>Lớp học này hiện không có buổi học nào còn trong thời hạn khiếu nại 7 ngày.</div></div>') +
-      '<div id="kn-session-err" class="field-error"></div>' +
-
-      '<label class="field-label" for="kn-att-code">Mã định danh điểm danh (6 ký tự) <span style="color:var(--danger)">*</span></label>' +
-      '<div class="code-input-bar">' +
-        '<div class="code-input-box">' +
-          '<input id="kn-att-code" class="input" maxlength="6" autocomplete="off" placeholder="SK26A8" value="' + esc(d.attendanceCode) + '" oninput="knUpdateCodeCounter(this)">' +
-          '<span id="kn-code-cnt" class="code-char-count">' + (d.attendanceCode || "").length + '/6</span>' +
-        '</div>' +
-        '<div class="tries-indicator">' +
-          '<span>Lượt đối chiếu còn lại:</span>' +
-          [0, 1, 2].map(function (i) { return '<span class="try-dot ' + (i < failedCount ? "used" : "") + '"></span>'; }).join("") +
-          '<b>' + remTries + '/3</b>' +
-        '</div>' +
-      '</div>' +
-      '<div id="kn-att-code-err" class="field-error"></div>';
+      '<div id="kn-session-err" class="field-error"></div>';
   } else if (d.type === "exam") {
     quickReasons = [
       "Em nhận thấy điểm tổng hợp hiển thị trên hệ thống chênh lệch so với phiếu chấm tay, nhờ thầy/cô kiểm tra lại giúp em.",
@@ -6309,13 +6381,28 @@ function applyInitialStateParam() {
         loginAs(getUser("HV001"));
         knOpenCreateForm("attendance");
         knSubmitComplaint();
+      } else if (sc === "hv_att_detail") {
+        loginAs(getUser("HV001"));
+        navigateTo("attendance");
+        studentSelectClass("IELTS-65-K12");
+      } else if (sc === "kn_hv_att_modal") {
+        loginAs(getUser("HV001"));
+        navigateTo("attendance");
+        studentSelectClass("IELTS-65-K12");
+        var sAttM = DB.sessions.find(function (s) { return s.classId === "IELTS-65-K12" && s.no === 4; });
+        if (sAttM) knOpenAttVerifyModal("IELTS-65-K12", sAttM.id);
       } else if (sc === "kn_hv_att_retry") {
         loginAs(getUser("HV001"));
         knOpenCreateForm("attendance");
-        UI.complaint.draft.attendanceCode = "XX9999";
         UI.complaint.draft.detail = "Em có mặt tại Buổi 4 và đã nhận phiếu mã trực tiếp nhưng hệ thống đang hiển thị Vắng.";
-        render();
-        knOpenResultPopup("warn", "Mã định danh không chính xác", "Mã định danh điểm danh bạn nhập không khớp với dữ liệu buổi học. Bạn còn 2 lượt nhập lại trước khi quá trình đối chiếu kết thúc.", null);
+        var sAttR = DB.sessions.find(function (s) { return s.classId === "IELTS-65-K12" && s.no === 4; });
+        if (sAttR) {
+          UI.complaint.attemptMap[sAttR.id] = 1;
+          knOpenAttVerifyModal("IELTS-65-K12", sAttR.id, {
+            detail: UI.complaint.draft.detail,
+            warnMsg: "Mã định danh điểm danh không chính xác. Bạn còn 2/3 lượt nhập lại trước khi quá trình đối chiếu kết thúc."
+          });
+        }
       } else if (sc === "kn_hv_att_fail") {
         loginAs(getUser("HV001"));
         navigateTo("complaints");
