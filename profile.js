@@ -354,7 +354,7 @@ function profSaveEdit(e) {
     fErr.email = "Định dạng email không hợp lệ";
   } else {
     var dup = (DB.users || []).find(function (x) {
-      return x.id !== u.id && x.status !== "inactive" && x.email && x.email.toLowerCase() === email.toLowerCase();
+      return x.id !== u.id && x.status !== "inactive" && x.status !== "deleted" && x.email && x.email.toLowerCase() === email.toLowerCase();
     });
     if (dup) fErr.email = "Email này đã tồn tại trên một tài khoản đang hoạt động khác";
   }

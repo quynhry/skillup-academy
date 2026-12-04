@@ -567,6 +567,13 @@ function doLogin(e) {
   }
 
   var u = DB.users.find(function (x) { return x.id.toUpperCase() === id; });
+  if (u && (u.status === "deleted" || u.status === "inactive")) {
+    return openAuthErrorPopup(
+      "Tài khoản không khả dụng",
+      "Tài khoản này đã bị xóa hoặc thu hồi quyền truy cập khỏi hệ thống.",
+      null
+    );
+  }
   DB.lockedUntil = DB.lockedUntil || {};
   if (u && DB.lockedUntil[u.id] && Date.now() >= DB.lockedUntil[u.id]) {
     delete DB.lockedUntil[u.id];
@@ -1049,7 +1056,7 @@ function fpSubmitInfo(e) {
 
   DB.fpLockedUntil = DB.fpLockedUntil || {};
   DB.fpFails = DB.fpFails || {};
-  var u = DB.users.find(function (x) { return x.id.toUpperCase() === idVal && x.status !== "inactive"; });
+  var u = DB.users.find(function (x) { return x.id.toUpperCase() === idVal && x.status !== "inactive" && x.status !== "deleted"; });
   var lockKey = u ? u.id : ("_FP_" + idVal);
 
   if (DB.fpLockedUntil[lockKey] && Date.now() >= DB.fpLockedUntil[lockKey]) {
@@ -3327,7 +3334,7 @@ function knSubmitComplaint(e) {
     });
   } else {
     ticket.title = d.title.trim();
-    DB.users.filter(function (x) { return x.role === "gvu"; }).forEach(function (gvUser) {
+    DB.users.filter(function (x) { return x.role === "gvu" && x.status !== "deleted" && x.status !== "inactive"; }).forEach(function (gvUser) {
       pushNotification(
         gvUser.id,
         "Khiếu nại mới – " + newCode,
@@ -4268,7 +4275,7 @@ function usrSaveEditModal(e, userId) {
     hasErr = true;
   } else {
     var dup = (DB.users || []).find(function (u) {
-      return u.id !== target.id && u.role !== "system" && u.status !== "inactive" && (u.email || "").toLowerCase() === email;
+      return u.id !== target.id && u.role !== "system" && u.status !== "inactive" && u.status !== "deleted" && (u.email || "").toLowerCase() === email;
     });
     if (dup) {
       setFieldError("uedit-email", "Email này đã tồn tại trên một tài khoản đang hoạt động khác");
@@ -4487,7 +4494,7 @@ function usrConfirmDeleteModal(userId) {
         '<button type="button" class="popup-close-x" onclick="closeModal()" aria-label="Đóng">' + ic("x") + '</button>' +
         '<div class="popup-icon-circle">' + ic("trash", "ic-lg") + '</div>' +
         '<h3>Xác nhận xóa người dùng</h3>' +
-        '<p>Bạn có chắc chắn muốn xóa tài khoản <b>' + esc(target.name) + ' (' + esc(target.id) + ')</b> · <b>' + esc(ROLE_SHORT[target.role]) + '</b> khỏi hệ thống? Thao tác này sẽ thu hồi quyền truy cập của tài khoản ngay lập tức.</p>' +
+        '<p>Bạn có chắc chắn muốn xóa tài khoản <b>' + esc(target.name) + ' (' + esc(target.id) + ')</b> · <b>' + esc(ROLE_SHORT[target.role]) + '</b>? Tài khoản sẽ bị thu hồi quyền truy cập ngay lập tức, đồng thời toàn bộ dữ liệu lịch sử trước đó (điểm danh, lớp học, bài tập, nhật ký chỉnh sửa) vẫn được bảo toàn để đối soát.</p>' +
         '<div class="popup-alert-actions">' +
           '<button type="button" class="btn btn-ghost" onclick="closeModal()">Hủy bỏ</button>' +
           '<button type="button" class="btn btn-danger" onclick="usrDoDelete(\'' + esc(target.id) + '\')">' + ic("trash", "ic-sm") + ' Xác nhận xóa</button>' +
@@ -4506,12 +4513,24 @@ function usrDoDelete(userId) {
     return;
   }
 
-  DB.users = DB.users.filter(function (x) { return x.id !== userId; });
+  target.status = "deleted";
+  target.deletedAt = Date.now();
+  target.deletedBy = actor.id;
+  DB.profileAuditLogs = DB.profileAuditLogs || [];
+  DB.profileAuditLogs.unshift({
+    id: "PLOG-" + String(Date.now()).slice(-6),
+    userId: target.id,
+    actorId: actor.id,
+    verifiedByParent: false,
+    at: Date.now(),
+    changes: [{ field: "Trạng thái tài khoản", oldVal: "Đang hoạt động", newVal: "Đã xóa (bảo toàn lịch sử)" }],
+    notifiedEmails: target.email ? [target.email] : []
+  });
   saveDB(DB);
   UI.modal = null;
   UI.userMgmt.mode = "list";
   UI.userMgmt.selectedId = null;
-  toast("Đã xóa người dùng " + target.name + " (" + target.id + ") khỏi hệ thống.");
+  toast("Đã xóa tài khoản " + target.name + " (" + target.id + "). Quyền truy cập đã thu hồi và dữ liệu lịch sử vẫn được bảo toàn.");
   render();
 }
 
@@ -4584,7 +4603,8 @@ function usrSubmitCreate(e) {
     var activeDup = (DB.users || []).find(function (u) {
       return u.role !== "system" &&
         (u.email || "").toLowerCase() === email &&
-        u.status !== "inactive";
+        u.status !== "inactive" &&
+        u.status !== "deleted";
     });
     if (activeDup) {
       setFieldError("usr-email", "Email này đã tồn tại và đang hoạt động trên hệ thống");
@@ -4897,7 +4917,7 @@ function renderUserManagementHub(u) {
 }
 
 function renderUserListView(u) {
-  var all = (DB.users || []).filter(function (x) { return x.role !== "system"; });
+  var all = (DB.users || []).filter(function (x) { return x.role !== "system" && x.status !== "deleted"; });
   var flt = UI.userMgmt.filterRole || "all";
   var q = (UI.userMgmt.search || "").trim().toLowerCase();
 
@@ -5160,7 +5180,7 @@ function renderUserCreateForm(u) {
 function clsGetEligibleStaff(courseName) {
   var targetIdx = SKILLUP_COURSES.indexOf(courseName);
   return (DB.users || []).filter(function (u) {
-    if (!isStaffRole(u.role) || u.status === "inactive") return false;
+    if (!isStaffRole(u.role) || u.status === "inactive" || u.status === "deleted") return false;
     if (u.maxCourse) {
       var mIdx = SKILLUP_COURSES.indexOf(u.maxCourse);
       if (mIdx !== -1 && targetIdx !== -1) return mIdx >= targetIdx;
@@ -5282,7 +5302,7 @@ function saveOwnProfile(e) {
     hasErr = true;
   } else {
     var dup = (DB.users || []).find(function (x) {
-      return x.id !== u.id && x.role !== "system" && x.status !== "inactive" && (x.email || "").toLowerCase() === email;
+      return x.id !== u.id && x.role !== "system" && x.status !== "inactive" && x.status !== "deleted" && (x.email || "").toLowerCase() === email;
     });
     if (dup) {
       setFieldError("pf-email", "Email này đã được sử dụng bởi tài khoản đang hoạt động khác");
