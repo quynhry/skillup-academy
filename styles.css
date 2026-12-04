@@ -5537,6 +5537,19 @@ body { font-size: 13.5px; }
   opacity: 1;
 }
 
+.cls-time-range {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.cls-time-sep {
+  color: var(--text-muted);
+  font-weight: 700;
+  font-size: 14px;
+}
+
 .cls-course-spec-card {
   background: #f5faf7;
   border: 1px solid #d5e8dc;

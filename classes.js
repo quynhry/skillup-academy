@@ -650,6 +650,40 @@ function clsGetUserCampus(u) {
   return CLS_CAMPUSES[0] || "Cơ sở Chùa Bộc";
 }
 
+function clsSplitTimeSlot(slot) {
+  var m = String(slot || "").match(/(\d{1,2}:\d{2})\s*[–-]\s*(\d{1,2}:\d{2})/);
+  if (!m) return { start: "", end: "" };
+  var pad = function (t) {
+    var p = t.split(":");
+    return String(p[0]).padStart(2, "0") + ":" + String(p[1]).padStart(2, "0");
+  };
+  return { start: pad(m[1]), end: pad(m[2]) };
+}
+
+function clsAddHoursToTime(hhmm, addHours) {
+  var m = String(hhmm || "").match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return "";
+  var totalMin = parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + Math.round((addHours || 2) * 60);
+  if (totalMin > 22 * 60 + 30) totalMin = 22 * 60 + 30;
+  var hh = Math.floor(totalMin / 60);
+  var mm = totalMin % 60;
+  return String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0");
+}
+
+function clsTimeToMin(hhmm) {
+  var m = String(hhmm || "").match(/^(\d{1,2}):(\d{2})$/);
+  return m ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) : -1;
+}
+
+function clsValidateTimeRange(start, end) {
+  if (!start || !end) return "Vui lòng chọn giờ bắt đầu và giờ kết thúc";
+  var sMin = clsTimeToMin(start);
+  var eMin = clsTimeToMin(end);
+  if (sMin < 0 || eMin < 0) return "Khung giờ học không hợp lệ";
+  if (eMin <= sMin) return "Giờ kết thúc phải sau giờ bắt đầu";
+  return "";
+}
+
 function clsOpenCreatePage(presetCourse) {
   clsInitState();
   UI.cls.mode = "create";
@@ -657,6 +691,8 @@ function clsOpenCreatePage(presetCourse) {
     course: presetCourse || "",
     name: "",
     schedule: "",
+    startTime: "",
+    endTime: "",
     timeSlot: "",
     startDate: "",
     totalSessions: "",
@@ -675,7 +711,20 @@ function clsSyncCreateDraft() {
   if ($("cc-course")) d.course = $("cc-course").value;
   if ($("cc-name")) d.name = $("cc-name").value;
   if ($("cc-sched")) d.schedule = $("cc-sched").value;
-  if ($("cc-slot")) d.timeSlot = $("cc-slot").value;
+  if ($("cc-time-start") || $("cc-time-end")) {
+    var stVal = $("cc-time-start") ? $("cc-time-start").value : (d.startTime || "");
+    var enVal = $("cc-time-end") ? $("cc-time-end").value : (d.endTime || "");
+    if (stVal && !enVal && stVal !== d.startTime) {
+      enVal = clsAddHoursToTime(stVal, 2);
+    }
+    d.startTime = stVal;
+    d.endTime = enVal;
+    d.timeSlot = (stVal && enVal) ? (stVal + " – " + enVal) : "";
+  } else if (d.timeSlot && (!d.startTime || !d.endTime)) {
+    var sp = clsSplitTimeSlot(d.timeSlot);
+    d.startTime = sp.start;
+    d.endTime = sp.end;
+  }
   if ($("cc-start")) d.startDate = $("cc-start").value;
   if ($("cc-sessions")) {
     var rawSess = String($("cc-sessions").value || "").replace(/[^0-9]/g, "");
@@ -727,7 +776,10 @@ function clsSubmitCreate(e) {
   if (!d.course) errs.course = "Vui lòng chọn khóa học";
   if (!(d.name || "").trim()) errs.name = "Vui lòng nhập tên lớp học";
   if (!d.schedule) errs.schedule = "Vui lòng chọn lịch học cố định";
-  if (!d.timeSlot) errs.timeSlot = "Vui lòng chọn ca học";
+  var cParts = (d.startTime || d.endTime) ? { start: d.startTime, end: d.endTime } : clsSplitTimeSlot(d.timeSlot);
+  var timeErr = clsValidateTimeRange(cParts.start, cParts.end);
+  if (timeErr) errs.timeSlot = timeErr;
+  else d.timeSlot = cParts.start + " – " + cParts.end;
   if (!d.startDate) errs.startDate = "Vui lòng chọn ngày bắt đầu";
   else if (clsIsPastOrStarted(d.startDate)) errs.startDate = "Ngày bắt đầu phải sau ngày hiện tại";
   var sessNum = parseInt(d.totalSessions, 10) || 0;
@@ -874,16 +926,20 @@ function renderClassCreatePage(u) {
             '</select>' +
             clsRenderFieldErr(errs.schedule) +
           '</div>' +
-          '<div>' +
-            '<label class="field-label" for="cc-slot" style="margin-top:0;">Ca học <span style="color:var(--danger)">*</span></label>' +
-            '<select id="cc-slot" class="input' + (errs.timeSlot ? ' is-error' : '') + '" onchange="clsCreateFieldChange(false)">' +
-              '<option value=""' + (!d.timeSlot ? " selected" : "") + '>-- Chọn ca học --</option>' +
-              CLS_TIMESLOTS.map(function (ts) {
-                return '<option value="' + esc(ts) + '"' + (d.timeSlot === ts ? " selected" : "") + '>' + esc(ts) + '</option>';
-              }).join("") +
-            '</select>' +
-            clsRenderFieldErr(errs.timeSlot) +
-          '</div>' +
+          (function () {
+            var tp = (d.startTime || d.endTime) ? { start: d.startTime || "", end: d.endTime || "" } : clsSplitTimeSlot(d.timeSlot);
+            return (
+              '<div>' +
+                '<label class="field-label" for="cc-time-start" style="margin-top:0;">Khung giờ học (Bắt đầu – Kết thúc) <span style="color:var(--danger)">*</span></label>' +
+                '<div class="cls-time-range">' +
+                  '<input id="cc-time-start" class="input' + (errs.timeSlot ? ' is-error' : '') + '" type="time" value="' + esc(tp.start) + '" onchange="clsCreateFieldChange(false)" aria-label="Giờ bắt đầu">' +
+                  '<span class="cls-time-sep">–</span>' +
+                  '<input id="cc-time-end" class="input' + (errs.timeSlot ? ' is-error' : '') + '" type="time" value="' + esc(tp.end) + '" onchange="clsCreateFieldChange(false)" aria-label="Giờ kết thúc">' +
+                '</div>' +
+                clsRenderFieldErr(errs.timeSlot) +
+              '</div>'
+            );
+          })() +
         '</div>' +
 
         '<div class="kn-form-row-2 mt-12">' +
@@ -3412,6 +3468,8 @@ function clsOpenEditPage(classId) {
     campus: cls.campus || (roomParts[1] || "Cơ sở Chùa Bộc"),
     roomCode: roomParts[0] || "",
     schedule: cls.schedule || "2–4–6",
+    startTime: clsSplitTimeSlot(cls.timeSlot || "18:30 – 20:30").start,
+    endTime: clsSplitTimeSlot(cls.timeSlot || "18:30 – 20:30").end,
     timeSlot: cls.timeSlot || "18:30 – 20:30",
     startDate: cls.startDate || clsTodayStr(),
     totalSessions: cls.totalSessions || 24,
@@ -3429,7 +3487,16 @@ function clsSyncEditDraft() {
   if ($("ce-campus")) d.campus = $("ce-campus").value;
   if ($("ce-room")) d.roomCode = $("ce-room").value;
   if ($("ce-sched")) d.schedule = $("ce-sched").value;
-  if ($("ce-slot")) d.timeSlot = $("ce-slot").value;
+  if ($("ce-time-start") || $("ce-time-end")) {
+    var est = $("ce-time-start") ? $("ce-time-start").value : (d.startTime || "");
+    var een = $("ce-time-end") ? $("ce-time-end").value : (d.endTime || "");
+    if (est && !een && est !== d.startTime) {
+      een = clsAddHoursToTime(est, 2);
+    }
+    d.startTime = est;
+    d.endTime = een;
+    d.timeSlot = (est && een) ? (est + " – " + een) : "";
+  }
   if ($("ce-start")) d.startDate = $("ce-start").value;
   if ($("ce-sessions")) d.totalSessions = parseInt($("ce-sessions").value, 10) || d.totalSessions;
   if ($("ce-gvu")) d.gvuId = $("ce-gvu").value;
@@ -3459,6 +3526,9 @@ function clsSubmitEdit(e) {
   if (!d.gvuId) errs.gvuId = "Mỗi lớp bắt buộc tối thiểu 1 Giáo vụ phụ trách";
   if (!d.staff || !d.staff.length) errs.staff = "Mỗi lớp bắt buộc tối thiểu 1 Nhân sự lớp phụ trách";
   if (!isRunning) {
+    var eTimeErr = clsValidateTimeRange(d.startTime, d.endTime);
+    if (eTimeErr) errs.timeSlot = eTimeErr;
+    else d.timeSlot = d.startTime + " – " + d.endTime;
     if (!d.startDate) errs.startDate = "Vui lòng chọn ngày bắt đầu";
     if (!d.totalSessions || d.totalSessions < 6 || d.totalSessions > 60) errs.totalSessions = "Tổng số buổi từ 6 đến 60 buổi";
   }
@@ -3645,14 +3715,20 @@ function renderClassEditPage(u) {
               }).join("") +
             '</select>' +
           '</div>' +
-          '<div>' +
-            '<label class="field-label" for="ce-slot" style="margin-top:0;">Ca học</label>' +
-            '<select id="ce-slot" class="input" ' + (isRunning ? "disabled" : "") + ' onchange="clsSyncEditDraft();render()">' +
-              CLS_TIMESLOTS.map(function (ts) {
-                return '<option value="' + esc(ts) + '"' + (d.timeSlot === ts ? " selected" : "") + '>' + esc(ts) + '</option>';
-              }).join("") +
-            '</select>' +
-          '</div>' +
+          (function () {
+            var ep = (d.startTime || d.endTime) ? { start: d.startTime || "", end: d.endTime || "" } : clsSplitTimeSlot(d.timeSlot);
+            return (
+              '<div>' +
+                '<label class="field-label" for="ce-time-start" style="margin-top:0;">Khung giờ học (Bắt đầu – Kết thúc)</label>' +
+                '<div class="cls-time-range">' +
+                  '<input id="ce-time-start" class="input' + (errs.timeSlot ? ' is-error' : '') + '" type="time" value="' + esc(ep.start) + '" ' + (isRunning ? "disabled" : "") + ' onchange="clsSyncEditDraft();render()" aria-label="Giờ bắt đầu">' +
+                  '<span class="cls-time-sep">–</span>' +
+                  '<input id="ce-time-end" class="input' + (errs.timeSlot ? ' is-error' : '') + '" type="time" value="' + esc(ep.end) + '" ' + (isRunning ? "disabled" : "") + ' onchange="clsSyncEditDraft();render()" aria-label="Giờ kết thúc">' +
+                '</div>' +
+                clsRenderFieldErr(errs.timeSlot) +
+              '</div>'
+            );
+          })() +
         '</div>' +
 
         '<div class="kn-form-row-2 mt-12">' +
