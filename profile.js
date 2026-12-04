@@ -570,11 +570,17 @@ function profRenderViewMode(u, under16, age) {
 
   var logsHtml = myLogs.length
     ? myLogs.map(function (l) {
+        var actUser = getUser(l.actorId);
+        var isAdminEdit = actUser && actUser.id !== u.id;
         return (
           '<div class="audit-item">' +
             '<div class="audit-head">' +
-              '<div><b>' + esc(formatDateTime(l.at)) + '</b> · Người thực hiện: <b>' + esc(u.name) + ' (' + esc(l.actorId) + ')</b></div>' +
-              (l.parentConfirmed ? '<span class="chip chip-ok">' + ic("shield", "ic-sm") + ' Phụ huynh đã xác nhận bằng mã</span>' : '<span class="chip chip-neu">Tự xác nhận</span>') +
+              '<div><b>' + esc(formatDateTime(l.at)) + '</b> · Người thực hiện: <b>' + esc(actUser ? actUser.name : l.actorId) + ' (' + esc(l.actorId) + ')</b></div>' +
+              (isAdminEdit
+                ? '<span class="chip chip-warn">' + esc(ROLE_SHORT[actUser.role] || "Quản trị") + ' cập nhật</span>'
+                : l.parentConfirmed
+                  ? '<span class="chip chip-ok">' + ic("shield", "ic-sm") + ' Phụ huynh đã xác nhận bằng mã</span>'
+                  : '<span class="chip chip-neu">Tự xác nhận</span>') +
             '</div>' +
             '<div class="prof-log-changes">' +
               (l.changes || []).map(function (c) {

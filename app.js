@@ -4397,9 +4397,35 @@ function usrSaveEditModal(e, userId) {
 
   if (hasErr) return;
 
+  var actor = currentUser();
+  var oldEmail = target.email || "";
+  var oldParentEmail = target.parentEmail || "";
+  var changes = [];
+  if (name !== (target.name || "")) changes.push({ field: "Họ và tên", oldVal: target.name || "—", newVal: name });
+  if (email !== oldEmail.toLowerCase()) changes.push({ field: "Email", oldVal: oldEmail || "—", newVal: email });
+  if (phone !== (target.phone || "")) changes.push({ field: "Số điện thoại", oldVal: target.phone || "—", newVal: phone });
+  if (dob && dob !== (target.dob || "")) changes.push({ field: "Ngày sinh", oldVal: target.dob || "—", newVal: dob });
+  if (address !== (target.address || "")) changes.push({ field: "Địa chỉ", oldVal: target.address || "—", newVal: address });
+
   if (target.role === "hv") {
-    target.parentName = pName;
-    target.parentEmail = pEmail;
+    if (pName !== (target.parentName || "")) changes.push({ field: "Họ tên phụ huynh", oldVal: target.parentName || "—", newVal: pName || "—" });
+    if (pEmail !== oldParentEmail.toLowerCase()) changes.push({ field: "Email phụ huynh", oldVal: oldParentEmail || "—", newVal: pEmail || "—" });
+  }
+
+  var newMaxCourse = "";
+  if (isStaffRole(target.role) && $("uedit-maxcourse")) {
+    newMaxCourse = $("uedit-maxcourse").value;
+    var oldMc = usrResolveMaxCourse(target).maxName;
+    if (newMaxCourse && newMaxCourse !== oldMc) {
+      changes.push({ field: "Khóa học phụ trách", oldVal: oldMc || "—", newVal: newMaxCourse });
+    }
+  }
+
+  if (changes.length === 0) {
+    UI.modal = null;
+    render();
+    toast("Không có thông tin nào thay đổi.");
+    return;
   }
 
   target.name = name;
@@ -4407,15 +4433,71 @@ function usrSaveEditModal(e, userId) {
   target.phone = phone;
   if (dob) target.dob = dob;
   target.address = address;
-  if (isStaffRole(target.role) && $("uedit-maxcourse")) {
-    var mc = $("uedit-maxcourse").value;
-    target.maxCourse = mc;
-    target.courses = usrExpandCoursesUpTo(mc);
+  if (target.role === "hv") {
+    target.parentName = pName;
+    target.parentEmail = pEmail;
   }
+  if (newMaxCourse) {
+    target.maxCourse = newMaxCourse;
+    target.courses = usrExpandCoursesUpTo(newMaxCourse);
+  }
+
+  var emailList = [];
+  if (email !== oldEmail.toLowerCase() && oldEmail) emailList.push(oldEmail + " (email cũ)");
+  if (email) emailList.push(email);
+  if (target.role === "hv") {
+    if (pEmail !== oldParentEmail.toLowerCase() && oldParentEmail) emailList.push(oldParentEmail + " (email PH cũ)");
+    if (pEmail) emailList.push(pEmail + " (phụ huynh)");
+  }
+
+  DB.profileAuditLogs = DB.profileAuditLogs || [];
+  DB.profileAuditLogs.unshift({
+    id: "PLOG-" + String(DB.profileAuditLogs.length + 1).padStart(3, "0"),
+    userId: target.id,
+    actorId: actor ? actor.id : "GVT001",
+    at: Date.now(),
+    parentConfirmed: false,
+    parentEmail: target.parentEmail || "",
+    notifiedEmail: emailList.join(", "),
+    changes: changes
+  });
+
+  var fieldSummary = changes.map(function (c) { return c.field; }).join(", ");
+  var actorLabel = actor ? ((ROLE_SHORT[actor.role] || "") + " " + actor.name) : "Giáo vụ trưởng";
+  pushNotification(
+    target.id,
+    "Thông tin tài khoản đã được cập nhật",
+    actorLabel + " vừa cập nhật thông tin hồ sơ của bạn (" + fieldSummary + "). Email xác nhận đã được gửi tới hộp thư liên kết.",
+    "info"
+  );
+
   saveDB(DB);
-  UI.modal = null;
+  usrOpenEditSuccessModal(target, actorLabel, changes, emailList);
+}
+
+function usrOpenEditSuccessModal(target, actorLabel, changes, emailList) {
+  var listHtml = (changes || []).map(function (c) {
+    return '<li><b>' + esc(c.field) + ':</b> ' + esc(c.oldVal) + ' → <b>' + esc(c.newVal) + '</b></li>';
+  }).join("");
+  UI.modal =
+    '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+      '<div class="popup-alert-box" style="max-width:480px;text-align:left;">' +
+        '<button type="button" class="popup-close-x" onclick="closeModal()" aria-label="Đóng">' + ic("x") + '</button>' +
+        '<div class="popup-icon-circle ok">' + ic("check", "ic-lg") + '</div>' +
+        '<h3 style="text-align:center;">Cập nhật người dùng thành công</h3>' +
+        '<p style="text-align:center;margin-bottom:14px;">Đã lưu thay đổi cho tài khoản <b>' + esc(target.name) + ' (' + esc(target.id) + ')</b>, ghi nhật ký chỉnh sửa và gửi thông báo.</p>' +
+        '<div class="kn-side-card" style="margin-bottom:14px;padding:12px 14px;">' +
+          '<div style="font-size:12px;font-weight:700;margin-bottom:6px;">Chi tiết thay đổi:</div>' +
+          '<ul style="margin:0 0 10px 18px;padding:0;font-size:12.5px;line-height:1.6;">' + listHtml + '</ul>' +
+          '<div class="text-muted" style="font-size:12px;">• Đã gửi <b>thông báo trong hệ thống</b> tới <b>' + esc(target.id) + '</b></div>' +
+          '<div class="text-muted" style="font-size:12px;margin-top:3px;">• Đã gửi <b>email thông báo</b> tới: <b>' + esc((emailList || []).join(", ")) + '</b></div>' +
+        '</div>' +
+        '<div class="popup-alert-actions">' +
+          '<button type="button" class="btn btn-primary" style="min-width:160px;" onclick="closeModal()">Đóng</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
   render();
-  toast("Đã cập nhật thông tin người dùng " + target.name + " (" + target.id + ").");
 }
 
 function usrConfirmDeleteModal(userId) {
@@ -5774,6 +5856,19 @@ function applyInitialStateParam() {
         if ($("uedit-email")) $("uedit-email").value = "chau.tb@student.skillup.edu.vn";
         if ($("uedit-phone")) $("uedit-phone").value = "12345";
         usrSaveEditModal(null, "GV001");
+      } else if (sc === "usr_edit_success") {
+        loginAs(getUser("GVT001"));
+        navigateTo("users");
+        var hv2 = getUser("HV002");
+        usrOpenEditSuccessModal(
+          hv2,
+          "Giáo vụ trưởng Lê Minh Trang",
+          [
+            { field: "Số điện thoại", oldVal: "0389223355", newVal: "0389998877" },
+            { field: "Email phụ huynh", oldVal: "tuan.tq@gmail.com", newVal: "tuan.tran.ph@gmail.com" }
+          ],
+          ["chau.tb@student.skillup.edu.vn", "tuan.tq@gmail.com (email PH cũ)", "tuan.tran.ph@gmail.com (phụ huynh)"]
+        );
       } else if (sc === "usr_search") {
         loginAs(getUser("GVT001"));
         navigateTo("users");
