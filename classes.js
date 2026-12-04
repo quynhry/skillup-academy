@@ -1256,8 +1256,21 @@ function clsBuildSampleImportRows(variant) {
       { name: "Đỗ Hải Đăng", dob: "2009-01-11", phone: "0981100209", email: "dang.dh26@gmail.com", parentName: "", parentEmail: "" },
       { name: "Ngô Tường Lâm", dob: "2008-10-03", phone: "0981100210", email: "lam.nt26@gmail.com", parentName: "", parentEmail: "" },
       { name: "Dương Bảo Hân", dob: "2012-04-09", phone: "0981100211", email: "han.db26@gmail.com", parentName: "Dương Minh Đức", parentEmail: "duc.dm.ph@gmail.com" },
-      { name: "Nguyễn Minh An", dob: "2008-05-14", phone: "0365112244", email: "an.nm@student.skillup.edu.vn", parentName: "", parentEmail: "" }
+      { name: "Phạm Khánh Linh", dob: "2009-02-11", phone: "0394445577", email: "linh.pk@student.skillup.edu.vn", parentName: "", parentEmail: "" }
     ];
+  }
+  if (variant === "under_10") {
+    return clsBuildSampleImportRows("valid_12").slice(0, 8);
+  }
+  if (variant === "over_17_draft") {
+    return clsBuildSampleImportRows("valid_12").concat([
+      { name: "Tô Minh Quân", dob: "2007-04-14", phone: "0972200301", email: "quan.tm26@gmail.com", parentName: "", parentEmail: "" },
+      { name: "Lý Thanh Trúc", dob: "2008-06-21", phone: "0972200302", email: "truc.lt26@gmail.com", parentName: "", parentEmail: "" },
+      { name: "Chu Quang Hải", dob: "2007-09-10", phone: "0972200303", email: "hai.cq26@gmail.com", parentName: "", parentEmail: "" },
+      { name: "Mai Khánh Huyền", dob: "2012-01-18", phone: "0972200304", email: "huyen.mk26@gmail.com", parentName: "Mai Văn Hùng", parentEmail: "hung.mv.ph@gmail.com" },
+      { name: "Trịnh Nhật Nam", dob: "2008-11-29", phone: "0972200305", email: "nam.tn26@gmail.com", parentName: "", parentEmail: "" },
+      { name: "Phan Thảo Nhi", dob: "2007-08-07", phone: "0972200306", email: "nhi.pt26@gmail.com", parentName: "", parentEmail: "" }
+    ]);
   }
   if (variant === "with_issues") {
     // 13 dòng: có 1 dòng thiếu email PH (<16t), 1 dòng sai SĐT, 1 cặp trùng (Họ tên + SĐT), 1 dòng trùng lịch học (HV001 đang học IELTS-65-K12 cùng ca 2-4-6 18:30-20:30)
@@ -4127,6 +4140,8 @@ function handleClassesScreenRoute(sc) {
     clsOpenCreatePage("Khóa 4: Tiền nâng cao");
     UI.cls.createDraft.name = "IELTS Intensive 6.5 – K18";
     UI.cls.createDraft.schedule = "2–4–6";
+    UI.cls.createDraft.startTime = "18:30";
+    UI.cls.createDraft.endTime = "20:30";
     UI.cls.createDraft.timeSlot = "18:30 – 20:30";
     UI.cls.createDraft.startDate = "2026-12-21";
     UI.cls.createDraft.totalSessions = 42;
@@ -4135,6 +4150,31 @@ function handleClassesScreenRoute(sc) {
     UI.cls.createDraft.gvuId = "GVU003";
     UI.cls.createDraft.staffId = "GV003";
     render();
+    return true;
+  }
+  if (sc === "cls_create_invalid_time") {
+    loginAs(getUser("GVT001"));
+    navigateTo("classes");
+    clsOpenCreatePage("Khóa 4: Tiền nâng cao");
+    UI.cls.createDraft.name = "IELTS Intensive 6.5 – K18";
+    UI.cls.createDraft.schedule = "2–4–6";
+    UI.cls.createDraft.startTime = "20:30";
+    UI.cls.createDraft.endTime = "18:30";
+    UI.cls.createDraft.timeSlot = "20:30 – 18:30";
+    UI.cls.createDraft.startDate = "2026-12-01";
+    UI.cls.createDraft.totalSessions = 42;
+    UI.cls.createDraft.campus = "Cơ sở Chùa Bộc";
+    UI.cls.createDraft.room = "P305";
+    UI.cls.createDraft.gvuId = "GVU003";
+    UI.cls.createDraft.staffId = "GV003";
+    render();
+    clsSubmitCreate();
+    return true;
+  }
+  if (sc === "cls_draft_detail") {
+    loginAs(getUser("GVT001"));
+    navigateTo("classes");
+    clsOpenDetail("B1-SK006-161226-170227", "students");
     return true;
   }
   if (sc === "cls_create_conflict") {
@@ -4173,6 +4213,35 @@ function handleClassesScreenRoute(sc) {
     loginAs(getUser("GVT001"));
     navigateTo("classes");
     clsOpenImportPage("B1-SK006-161226-170227", "with_issues");
+    return true;
+  }
+  if (sc === "cls_import_bad_file") {
+    loginAs(getUser("GVT001"));
+    navigateTo("classes");
+    clsOpenImportPage("B1-SK006-161226-170227");
+    clsLoadImportSample("bad_file", false);
+    return true;
+  }
+  if (sc === "cls_import_valid") {
+    loginAs(getUser("GVT001"));
+    navigateTo("classes");
+    clsOpenImportPage("B1-SK006-161226-170227", "valid_12");
+    return true;
+  }
+  if (sc === "cls_import_under") {
+    loginAs(getUser("GVT001"));
+    navigateTo("classes");
+    clsOpenImportPage("B1-SK006-161226-170227", "under_10");
+    UI.cls.importDraft.fileName = "DS_HocVien_K14_ChuaDu10.xlsx";
+    clsConfirmImportCommit();
+    return true;
+  }
+  if (sc === "cls_import_over") {
+    loginAs(getUser("GVT001"));
+    navigateTo("classes");
+    clsOpenImportPage("B1-SK006-161226-170227", "over_17_draft");
+    UI.cls.importDraft.fileName = "DS_HocVien_K14_Vuot17.xlsx";
+    clsConfirmImportCommit();
     return true;
   }
   if (sc === "cls_activation") {
