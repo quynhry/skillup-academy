@@ -4094,6 +4094,17 @@ table.data-table tbody tr.row-dropped { opacity: 0.62; }
   gap: 10px;
 }
 
+.crs-card-clickable {
+  cursor: pointer;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, transform 0.14s ease;
+}
+
+.crs-card-clickable:hover {
+  border-color: #9dc6b1;
+  box-shadow: 0 6px 18px rgba(24, 78, 57, 0.07);
+  transform: translateY(-1px);
+}
+
 .crs-mat-groups-scroll {
   max-height: 510px;
   overflow-y: auto;

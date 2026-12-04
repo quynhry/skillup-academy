@@ -5740,6 +5740,7 @@ function renderAppView() {
   } else if (UI.nav === "courses") {
     if (UI.courses && UI.courses.mode === "create") subCrumb = "Thêm khóa học";
     else if (UI.courses && UI.courses.mode === "edit") subCrumb = "Sửa khóa học";
+    else if (UI.courses && UI.courses.mode === "detail") subCrumb = "Chi tiết khóa học";
     else if (UI.courses && UI.courses.mode === "audit") subCrumb = "Lịch sử chỉnh sửa";
   } else if (UI.nav === "classes" && UI.cls) {
     if (UI.cls.mode === "create") subCrumb = "Tạo lớp mới";
@@ -5853,7 +5854,7 @@ function render() {
   var root = $("root");
   if (!root) return;
   var activeEl = document.activeElement;
-  var focusIds = ["staff-search", "class-search", "kn-search", "usr-search", "hw-search", "crs-search", "crs-mat-search"];
+  var focusIds = ["staff-search", "class-search", "kn-search", "usr-search", "hw-search", "crs-search", "crs-mat-search", "crs-detail-mat-search"];
   var focusId = activeEl && focusIds.indexOf(activeEl.id) !== -1 ? activeEl.id : null;
   var selStart = focusId ? activeEl.selectionStart : null;
   var selEnd = focusId ? activeEl.selectionEnd : null;
