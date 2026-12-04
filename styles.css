@@ -4071,6 +4071,51 @@ table.data-table tbody tr.row-dropped { opacity: 0.62; }
   text-decoration: none;
 }
 
+/* ==================== Compact Global Density ==================== */
+body { font-size: 13px; }
+.topbar { height: 48px; padding: 0 22px; }
+.content { padding: 14px 20px 28px; }
+.kicker { font-size: 10px; margin-bottom: 2px; }
+.page-header { margin-bottom: 10px; gap: 10px; }
+.page-header h1 { font-size: 20px; }
+.page-header p { font-size: 12px; margin-top: 2px; }
+.card { padding: 13px 15px; margin-bottom: 11px; border-radius: 13px; }
+.card-header { margin-bottom: 9px; }
+.card-title { font-size: 14px; }
+.stat-grid { gap: 9px; margin-bottom: 11px; }
+.stat-card { padding: 10px 13px; border-radius: 12px; }
+.stat-icon { width: 25px; height: 25px; border-radius: 7px; }
+.stat-icon svg { width: 13px; height: 13px; }
+.stat-card .stat-val { font-size: 20px; }
+.stat-card .stat-label { font-size: 12px; margin-top: 4px; }
+.stat-card .stat-sub { font-size: 10.5px; }
+.card-table-head { padding: 10px 14px; }
+.card-table-foot { padding: 8px 14px; font-size: 11.5px; }
+.kn-pill-tab { padding: 5px 10px; font-size: 12px; }
+.input { padding: 7px 11px; font-size: 12.5px; border-radius: 9px; }
+.field-label { font-size: 12px; margin-top: 9px; margin-bottom: 4px; }
+.btn { padding: 6px 12px; font-size: 12.5px; border-radius: 9px; }
+.btn-lg { padding: 8px 14px; font-size: 13px; }
+.btn-sm { padding: 5px 10px; font-size: 12px; }
+.alert { padding: 9px 12px; font-size: 12px; border-radius: 10px; }
+.prof-grid { grid-template-columns: 248px minmax(0, 1fr); gap: 12px; }
+.prof-avatar-lg { width: 48px; height: 48px; font-size: 17px; margin: 0 auto 8px; }
+.prof-name { font-size: 14.5px; }
+.prof-info-grid { gap: 8px 10px; }
+.prof-info-item { padding: 7px 10px; border-radius: 9px; }
+.prof-info-item span { font-size: 10.5px; margin-bottom: 1px; }
+.prof-info-item b { font-size: 12.5px; }
+.prof-parent-box { padding: 10px 12px; border-radius: 10px; }
+.prof-parent-title { font-size: 12px; }
+.prof-ro-row { padding: 7px 10px; font-size: 12px; border-radius: 8px; }
+.prof-log-changes { gap: 3px; font-size: 12px; }
+.audit-item { padding: 8px 11px; font-size: 12px; }
+.audit-head { margin-bottom: 4px; font-size: 12px; }
+.audit-meta { font-size: 11px; }
+.sidebar { width: 224px; }
+.sidebar .nav-item { padding: 7px 10px; font-size: 12.5px; }
+.nav-group-label { font-size: 10px; margin-top: 10px; }
+
 @media (max-width: 960px) {
   .hw-ebook-grid, .hw-chooser-grid, .hw-stepper, .hw-crit-grid, .form-row-2, .crs-detail-meta, .prof-grid, .prof-info-grid {
     grid-template-columns: 1fr;
