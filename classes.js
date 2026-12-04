@@ -3413,7 +3413,7 @@ function clsOpenEditPage(classId) {
     startDate: cls.startDate || clsTodayStr(),
     totalSessions: cls.totalSessions || 24,
     gvuId: cls.gvuId || "",
-    staff: (cls.staff || []).slice(),
+    staff: (cls.staff && cls.staff.length) ? [cls.staff[0]] : [],
     errors: {}
   };
   render();
@@ -3430,15 +3430,14 @@ function clsSyncEditDraft() {
   if ($("ce-start")) d.startDate = $("ce-start").value;
   if ($("ce-sessions")) d.totalSessions = parseInt($("ce-sessions").value, 10) || d.totalSessions;
   if ($("ce-gvu")) d.gvuId = $("ce-gvu").value;
+  if ($("ce-staff")) d.staff = $("ce-staff").value ? [$("ce-staff").value] : [];
 }
 
 function clsEditToggleStaff(staffId) {
   clsSyncEditDraft();
   var d = UI.cls.editDraft;
   if (!d) return;
-  var idx = d.staff.indexOf(staffId);
-  if (idx === -1) d.staff.push(staffId);
-  else d.staff.splice(idx, 1);
+  d.staff = staffId ? [staffId] : [];
   render();
 }
 
@@ -3625,38 +3624,18 @@ function renderClassEditPage(u) {
           '</div>' +
         '</div>' +
 
-        (function () {
-          var remainingStaff = eligStaff.filter(function (s) { return d.staff.indexOf(s.id) === -1; });
-          return (
-            '<div class="mt-12">' +
-              '<label class="field-label" for="ce-staff-add" style="margin-top:0;">Nhân sự lớp phụ trách <span style="color:var(--danger)">*</span></label>' +
-              '<div class="cls-staff-select-box' + (errs.staff ? ' is-error' : '') + '">' +
-                '<div class="cls-staff-tags">' +
-                  (d.staff.length
-                    ? d.staff.map(function (sid) {
-                        var su = getUser(sid);
-                        var cnt = clsCountStaffClasses(sid);
-                        return (
-                          '<span class="cls-staff-tag">' +
-                            '<span><b>' + esc(su ? su.name : sid) + '</b> (' + esc(sid) + ') · ' + cnt + ' lớp</span>' +
-                            '<button type="button" class="cls-staff-tag-x" onclick="clsEditToggleStaff(\'' + esc(sid) + '\')" title="Gỡ nhân sự">' + ic("x", "ic-sm") + '</button>' +
-                          '</span>'
-                        );
-                      }).join("")
-                    : '<span class="text-muted" style="font-size:12.5px;">Chưa chọn nhân sự lớp nào</span>') +
-                '</div>' +
-                '<select id="ce-staff-add" class="input cls-staff-add-sel" onchange="if(this.value){clsEditToggleStaff(this.value);}" ' + (!remainingStaff.length ? "disabled" : "") + '>' +
-                  '<option value="">' + (remainingStaff.length ? '-- Chọn thêm nhân sự lớp đủ cấp ' + esc(cls.level) + ' --' : 'Đã chọn tất cả nhân sự đủ cấp') + '</option>' +
-                  remainingStaff.map(function (s) {
-                    var cnt = clsCountStaffClasses(s.id);
-                    return '<option value="' + esc(s.id) + '">' + esc(s.name) + ' (' + esc(s.id) + ') · Đang phụ trách ' + cnt + ' lớp</option>';
-                  }).join("") +
-                '</select>' +
-              '</div>' +
-              clsRenderFieldErr(errs.staff) +
-            '</div>'
-          );
-        })() +
+        '<div class="mt-12">' +
+          '<label class="field-label" for="ce-staff" style="margin-top:0;">Nhân sự lớp phụ trách <span style="color:var(--danger)">*</span></label>' +
+          '<select id="ce-staff" class="input' + (errs.staff ? ' is-error' : '') + '" onchange="clsSyncEditDraft();render()">' +
+            '<option value="">-- Chọn nhân sự lớp --</option>' +
+            eligStaff.map(function (s) {
+              var cnt = clsCountStaffClasses(s.id);
+              var curStaffId = d.staff && d.staff.length ? d.staff[0] : "";
+              return '<option value="' + esc(s.id) + '"' + (curStaffId === s.id ? " selected" : "") + '>' + esc(s.name) + ' (' + esc(s.id) + ') · Đang phụ trách ' + cnt + ' lớp</option>';
+            }).join("") +
+          '</select>' +
+          clsRenderFieldErr(errs.staff) +
+        '</div>' +
 
         '<div class="kn-form-row-2 mt-12">' +
           '<div>' +
