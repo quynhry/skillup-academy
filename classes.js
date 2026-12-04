@@ -64,6 +64,7 @@ function clsInitState() {
       singleDraft: null,     // { name, dob, phone, email, parentName, parentEmail, errors: {}, conflictClass: null }
       selectedActIds: {},
       schedLogScope: "all",
+      schedLogCourse: "all",
       schedLogClass: "all",
       schedLogQuery: ""
     };
@@ -3181,6 +3182,7 @@ function renderScheduleLogsView(u) {
   clsInitState();
   var allLogs = DB.scheduleAuditLogs || [];
   var scope = UI.cls.schedLogScope || "all";
+  var courseFilter = UI.cls.schedLogCourse || "all";
   var classFilter = UI.cls.schedLogClass || "all";
   var q = (UI.cls.schedLogQuery || "").trim().toLowerCase();
 
@@ -3189,22 +3191,33 @@ function renderScheduleLogsView(u) {
 
   var classOpts = [];
   var seenCls = {};
-  allLogs.forEach(function (l) {
-    if (l.classId && !seenCls[l.classId]) {
-      seenCls[l.classId] = true;
-      classOpts.push({ id: l.classId, name: l.className || l.classId });
-    }
-  });
   (DB.classes || []).forEach(function (c) {
+    if (courseFilter !== "all" && c.level !== courseFilter) return;
     if (!seenCls[c.id]) {
       seenCls[c.id] = true;
-      classOpts.push({ id: c.id, name: c.name });
+      classOpts.push({ id: c.id, name: c.name, level: c.level });
     }
   });
+  allLogs.forEach(function (l) {
+    if (l.classId && !seenCls[l.classId]) {
+      var coObj = getClass(l.classId);
+      if (courseFilter !== "all" && (!coObj || coObj.level !== courseFilter)) return;
+      seenCls[l.classId] = true;
+      classOpts.push({ id: l.classId, name: l.className || l.classId, level: coObj ? coObj.level : "" });
+    }
+  });
+  if (classFilter !== "all" && !classOpts.some(function (co) { return co.id === classFilter; })) {
+    classFilter = "all";
+    UI.cls.schedLogClass = "all";
+  }
 
   var logs = allLogs.filter(function (l) {
     if (scope === "common" && l.scope !== "common") return false;
     if (scope === "private" && l.scope === "common") return false;
+    if (courseFilter !== "all") {
+      var cObj = getClass(l.classId);
+      if (!cObj || cObj.level !== courseFilter) return false;
+    }
     if (classFilter !== "all" && l.classId !== classFilter) return false;
     if (q) {
       var act = getUser(l.by);
@@ -3214,7 +3227,7 @@ function renderScheduleLogsView(u) {
     return true;
   });
 
-  var hasFilter = scope !== "all" || classFilter !== "all" || !!q;
+  var hasFilter = scope !== "all" || courseFilter !== "all" || classFilter !== "all" || !!q;
 
   return (
     '<div class="kicker">QUẢN LÝ ĐÀO TẠO / LỊCH SỬ ĐIỀU CHỈNH LỊCH HỌC</div>' +
@@ -3228,13 +3241,19 @@ function renderScheduleLogsView(u) {
           '<button type="button" class="kn-pill-tab ' + (scope === "private" ? "active" : "") + '" onclick="UI.cls.schedLogScope=\'private\';render()">Ngày nghỉ riêng (' + privateCnt + ')</button>' +
         '</div>' +
         '<div class="flex items-center gap-8 wrap">' +
-          '<select class="input" style="width:210px;height:36px;padding:6px 10px;" onchange="UI.cls.schedLogClass=this.value;render()">' +
+          '<select class="input" style="width:185px;height:36px;padding:6px 10px;" onchange="UI.cls.schedLogCourse=this.value;UI.cls.schedLogClass=\'all\';render()">' +
+            '<option value="all"' + (courseFilter === "all" ? " selected" : "") + '>Tất cả khóa học</option>' +
+            (DB.courses || []).map(function (co) {
+              return '<option value="' + esc(co.name) + '"' + (courseFilter === co.name ? " selected" : "") + '>' + esc(co.name) + '</option>';
+            }).join("") +
+          '</select>' +
+          '<select class="input" style="width:205px;height:36px;padding:6px 10px;" onchange="UI.cls.schedLogClass=this.value;render()">' +
             '<option value="all"' + (classFilter === "all" ? " selected" : "") + '>Tất cả lớp học</option>' +
             classOpts.map(function (co) {
               return '<option value="' + esc(co.id) + '"' + (classFilter === co.id ? " selected" : "") + '>' + esc(co.name) + ' (' + esc(co.id) + ')</option>';
             }).join("") +
           '</select>' +
-          '<div class="search-box" style="width:250px;"><span class="search-ic">' + ic("search", "ic-sm") + '</span><input id="slog-search" class="input" type="text" placeholder="Tìm lớp, nguyên nhân, người sửa..." value="' + esc(UI.cls.schedLogQuery || "") + '" oninput="UI.cls.schedLogQuery=this.value;render()"></div>' +
+          '<div class="search-box" style="width:230px;"><span class="search-ic">' + ic("search", "ic-sm") + '</span><input id="slog-search" class="input" type="text" placeholder="Tìm lớp, nguyên nhân..." value="' + esc(UI.cls.schedLogQuery || "") + '" oninput="UI.cls.schedLogQuery=this.value;render()"></div>' +
         '</div>' +
       '</div>' +
       '<div style="padding:18px 20px;">' +
@@ -3259,7 +3278,7 @@ function renderScheduleLogsView(u) {
               }).join("") +
             '</div>'
           : '<div class="empty-state">Không tìm thấy lịch sử điều chỉnh lịch học phù hợp.' +
-              (hasFilter ? '<div class="mt-8"><button type="button" class="btn btn-ghost btn-sm" onclick="UI.cls.schedLogScope=\'all\';UI.cls.schedLogClass=\'all\';UI.cls.schedLogQuery=\'\';render()">Đặt lại bộ lọc</button></div>' : '') +
+              (hasFilter ? '<div class="mt-8"><button type="button" class="btn btn-ghost btn-sm" onclick="UI.cls.schedLogScope=\'all\';UI.cls.schedLogCourse=\'all\';UI.cls.schedLogClass=\'all\';UI.cls.schedLogQuery=\'\';render()">Đặt lại bộ lọc</button></div>' : '') +
             '</div>') +
       '</div>' +
     '</div>'
