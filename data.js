@@ -3,7 +3,7 @@
    Tuân thủ đầy đủ BR01 – BR15 (Quy trình Điểm danh AS-IS & TO-BE)
    ========================================================================== */
 
-var STORAGE_KEY = "skillup_attendance_db_v13";
+var STORAGE_KEY = "skillup_attendance_db_v14";
 var DAY_MS = 86400000;
 var HOUR_MS = 3600000;
 
@@ -71,20 +71,31 @@ function createInitialDB() {
   var usedCodes = {};
 
   var users = [
-    { id: "GVT001", email: "trang.lm@skillup.edu.vn", pass: "Abc12345", role: "gvt", name: "Lê Minh Trang", phone: "0912345678", dob: "1992-04-12", address: "Cơ sở Chùa Bộc, Đống Đa, Hà Nội", status: "active", courses: [] },
-    { id: "GVU001", email: "nam.dp@skillup.edu.vn", pass: "Abc12345", role: "gvu", name: "Đặng Phương Nam", phone: "0912668899", dob: "1996-08-21", address: "Cơ sở Chùa Bộc, Đống Đa, Hà Nội", status: "active", courses: [] },
-    { id: "GV001", email: "lan.nh@skillup.edu.vn", pass: "Abc12345", role: "gv", name: "ThS. Nguyễn Hoàng Lan", phone: "0983112233", dob: "1991-11-05", address: "Cầu Giấy, Hà Nội", status: "active", maxCourse: "Khóa 5: Nâng cao", courses: ["Khóa 1: Foundation", "Khóa 2: Nền tảng", "Khóa 3: Trung cấp", "Khóa 4: Tiền nâng cao", "Khóa 5: Nâng cao"] },
-    { id: "GV002", email: "huy.pg@skillup.edu.vn", pass: "Abc12345", role: "gv", name: "Phạm Gia Huy", phone: "0974556677", dob: "2001-03-19", address: "Thanh Xuân, Hà Nội", status: "active", maxCourse: "Khóa 4: Tiền nâng cao", courses: ["Khóa 1: Foundation", "Khóa 2: Nền tảng", "Khóa 3: Trung cấp", "Khóa 4: Tiền nâng cao"] },
-    { id: "HV001", email: "an.nm@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Nguyễn Minh An", phone: "0365112244", dob: "2008-05-14", address: "Số 42 Chùa Bộc, Đống Đa, Hà Nội", parentName: "", parentEmail: "", status: "active", courses: [] },
-    { id: "HV002", email: "chau.tb@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Trần Bảo Châu", phone: "0389223355", dob: "2012-09-20", address: "Số 18 Thái Hà, Đống Đa, Hà Nội", parentName: "Trần Quốc Tuấn", parentEmail: "tuan.tq@gmail.com", status: "active", courses: [] },
-    { id: "HV003", email: "dung.ld@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Lê Đức Dũng", phone: "0357334466", dob: "2007-11-02", address: "Ba Đình, Hà Nội", parentName: "", parentEmail: "", status: "active", courses: [] },
-    { id: "HV004", email: "linh.pk@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Phạm Khánh Linh", phone: "0394445577", dob: "2009-02-11", address: "Hai Bà Trưng, Hà Nội", parentName: "", parentEmail: "", status: "active", courses: [] },
-    { id: "HV005", email: "ha.vt@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Võ Thanh Hà", phone: "0372556688", dob: "2011-07-15", address: "Hoàng Mai, Hà Nội", parentName: "Võ Văn Hải", parentEmail: "hai.vv@gmail.com", status: "active", courses: [] },
-    { id: "HV006", email: "huy.dq@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Đặng Quang Huy", phone: "0348667799", dob: "2006-10-08", address: "Cầu Giấy, Hà Nội", parentName: "", parentEmail: "", status: "active", courses: [] },
-    { id: "HV007", email: "mai.bn@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Bùi Ngọc Mai", phone: "0336778800", dob: "2008-01-29", address: "Tây Hồ, Hà Nội", parentName: "", parentEmail: "", status: "active", courses: [] },
-    { id: "HV008", email: "khanh.hg@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Hoàng Gia Khánh", phone: "0325889911", dob: "2012-03-17", address: "Nam Từ Liêm, Hà Nội", parentName: "Hoàng Thị Lan", parentEmail: "lan.ht.ph@gmail.com", status: "active", courses: [] },
-    { id: "COO001", email: "huong.tt@skillup.edu.vn", pass: "Abc12345", role: "coo", name: "Trần Thu Hương", phone: "0904001122", dob: "1986-06-10", address: "Trụ sở chính SkillUp Academy", status: "active", courses: [] },
-    { id: "SYSTEM", email: "system@skillup.edu.vn", pass: "", role: "system", name: "Hệ thống", phone: "", dob: "", address: "", status: "active", courses: [] }
+    { id: "GVT001", email: "trang.lm@skillup.edu.vn", pass: "Abc12345", role: "gvt", name: "Lê Minh Trang", phone: "0912345678", dob: "1992-04-12", gender: "Nữ", address: "Cơ sở Chùa Bộc, Đống Đa, Hà Nội", status: "active", courses: [] },
+    { id: "GVT002", email: "yen.nh@skillup.edu.vn", pass: "Abc12345", role: "gvt", name: "Nguyễn Hải Yến", phone: "0918456789", dob: "1990-09-25", gender: "Nữ", address: "Cơ sở Cầu Giấy, Hà Nội", status: "active", courses: [] },
+    { id: "GVU001", email: "nam.dp@skillup.edu.vn", pass: "Abc12345", role: "gvu", name: "Đặng Phương Nam", phone: "0912668899", dob: "1996-08-21", gender: "Nam", address: "Cơ sở Chùa Bộc, Đống Đa, Hà Nội", status: "active", courses: [] },
+    { id: "GVU002", email: "my.vtt@skillup.edu.vn", pass: "Abc12345", role: "gvu", name: "Vũ Thị Thảo My", phone: "0963221144", dob: "1998-03-14", gender: "Nữ", address: "Đống Đa, Hà Nội", status: "active", courses: [] },
+    { id: "GVU003", email: "khanh.bq@skillup.edu.vn", pass: "Abc12345", role: "gvu", name: "Bùi Quốc Khánh", phone: "0934887766", dob: "1997-11-09", gender: "Nam", address: "Cầu Giấy, Hà Nội", status: "active", courses: [] },
+    { id: "GV001", email: "lan.nh@skillup.edu.vn", pass: "Abc12345", role: "gv", name: "ThS. Nguyễn Hoàng Lan", phone: "0983112233", dob: "1991-11-05", gender: "Nữ", address: "Cầu Giấy, Hà Nội", status: "active", maxCourse: "Khóa 5: Nâng cao", courses: ["Khóa 1: Foundation", "Khóa 2: Nền tảng", "Khóa 3: Trung cấp", "Khóa 4: Tiền nâng cao", "Khóa 5: Nâng cao"] },
+    { id: "GV002", email: "huy.pg@skillup.edu.vn", pass: "Abc12345", role: "gv", name: "Phạm Gia Huy", phone: "0974556677", dob: "2001-03-19", gender: "Nam", address: "Thanh Xuân, Hà Nội", status: "active", maxCourse: "Khóa 4: Tiền nâng cao", courses: ["Khóa 1: Foundation", "Khóa 2: Nền tảng", "Khóa 3: Trung cấp", "Khóa 4: Tiền nâng cao"] },
+    { id: "GV003", email: "khoi.tm@skillup.edu.vn", pass: "Abc12345", role: "gv", name: "ThS. Trần Minh Khôi", phone: "0988345612", dob: "1989-07-18", gender: "Nam", address: "Ba Đình, Hà Nội", status: "active", maxCourse: "Khóa 5: Nâng cao", courses: ["Khóa 1: Foundation", "Khóa 2: Nền tảng", "Khóa 3: Trung cấp", "Khóa 4: Tiền nâng cao", "Khóa 5: Nâng cao"] },
+    { id: "GV004", email: "ha.lt@skillup.edu.vn", pass: "Abc12345", role: "gv", name: "Lê Thu Hà", phone: "0976123987", dob: "1995-02-27", gender: "Nữ", address: "Hai Bà Trưng, Hà Nội", status: "active", maxCourse: "Khóa 3: Trung cấp", courses: ["Khóa 1: Foundation", "Khóa 2: Nền tảng", "Khóa 3: Trung cấp"] },
+    { id: "GV005", email: "vinh.dq@skillup.edu.vn", pass: "Abc12345", role: "gv", name: "Đỗ Quang Vinh", phone: "0945789321", dob: "1997-06-11", gender: "Nam", address: "Đống Đa, Hà Nội", status: "active", maxCourse: "Khóa 2: Nền tảng", courses: ["Khóa 1: Foundation", "Khóa 2: Nền tảng"] },
+    { id: "GV006", email: "diep.hn@skillup.edu.vn", pass: "Abc12345", role: "gv", name: "Hoàng Ngọc Diệp", phone: "0968452310", dob: "1999-12-03", gender: "Nữ", address: "Hoàng Mai, Hà Nội", status: "active", maxCourse: "Khóa 1: Foundation", courses: ["Khóa 1: Foundation"] },
+    { id: "HV001", email: "an.nm@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Nguyễn Minh An", phone: "0365112244", dob: "2008-05-14", gender: "Nam", address: "Số 42 Chùa Bộc, Đống Đa, Hà Nội", parentName: "", parentEmail: "", status: "active", courses: [] },
+    { id: "HV002", email: "chau.tb@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Trần Bảo Châu", phone: "0389223355", dob: "2012-09-20", gender: "Nữ", address: "Số 18 Thái Hà, Đống Đa, Hà Nội", parentName: "Trần Quốc Tuấn", parentEmail: "tuan.tq@gmail.com", status: "active", courses: [] },
+    { id: "HV003", email: "dung.ld@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Lê Đức Dũng", phone: "0357334466", dob: "2007-11-02", gender: "Nam", address: "Ba Đình, Hà Nội", parentName: "", parentEmail: "", status: "active", courses: [] },
+    { id: "HV004", email: "linh.pk@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Phạm Khánh Linh", phone: "0394445577", dob: "2009-02-11", gender: "Nữ", address: "Hai Bà Trưng, Hà Nội", parentName: "", parentEmail: "", status: "active", courses: [] },
+    { id: "HV005", email: "ha.vt@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Võ Thanh Hà", phone: "0372556688", dob: "2011-07-15", gender: "Nữ", address: "Hoàng Mai, Hà Nội", parentName: "Võ Văn Hải", parentEmail: "hai.vv@gmail.com", status: "active", courses: [] },
+    { id: "HV006", email: "huy.dq@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Đặng Quang Huy", phone: "0348667799", dob: "2006-10-08", gender: "Nam", address: "Cầu Giấy, Hà Nội", parentName: "", parentEmail: "", status: "active", courses: [] },
+    { id: "HV007", email: "mai.bn@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Bùi Ngọc Mai", phone: "0336778800", dob: "2008-01-29", gender: "Nữ", address: "Tây Hồ, Hà Nội", parentName: "", parentEmail: "", status: "active", courses: [] },
+    { id: "HV008", email: "khanh.hg@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Hoàng Gia Khánh", phone: "0325889911", dob: "2012-03-17", gender: "Nam", address: "Nam Từ Liêm, Hà Nội", parentName: "Hoàng Thị Lan", parentEmail: "lan.ht.ph@gmail.com", status: "active", courses: [] },
+    { id: "HV009", email: "phuong.nt@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Nguyễn Thảo Phương", phone: "0382451122", dob: "2007-08-22", gender: "Nữ", address: "Thanh Xuân, Hà Nội", parentName: "", parentEmail: "", status: "active", courses: [] },
+    { id: "HV010", email: "minh.tq@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Trịnh Quang Minh", phone: "0391774422", dob: "2011-11-30", gender: "Nam", address: "Cầu Giấy, Hà Nội", parentName: "Trịnh Văn Hùng", parentEmail: "hung.tv@gmail.com", status: "active", courses: [] },
+    { id: "HV011", email: "nhi.dy@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Dương Yến Nhi", phone: "0354998811", dob: "2006-04-09", gender: "Nữ", address: "Đống Đa, Hà Nội", parentName: "", parentEmail: "", status: "active", courses: [] },
+    { id: "HV012", email: "nam.vh@student.skillup.edu.vn", pass: "Abc12345", role: "hv", name: "Vũ Hoàng Nam", phone: "0379332211", dob: "2008-12-19", gender: "Nam", address: "Long Biên, Hà Nội", parentName: "", parentEmail: "", status: "active", courses: [] },
+    { id: "COO001", email: "huong.tt@skillup.edu.vn", pass: "Abc12345", role: "coo", name: "Trần Thu Hương", phone: "0904001122", dob: "1986-06-10", gender: "Nữ", address: "Trụ sở chính SkillUp Academy", status: "active", courses: [] },
+    { id: "SYSTEM", email: "system@skillup.edu.vn", pass: "", role: "system", name: "Hệ thống", phone: "", dob: "", gender: "", address: "", status: "active", courses: [] }
   ];
 
   // droppedAt: timestamp khi học viên ngừng học (BR11)
@@ -151,6 +162,22 @@ function createInitialDB() {
         { id: "HV001", droppedAt: null },
         { id: "HV002", droppedAt: null },
         { id: "HV007", droppedAt: null }
+      ]
+    },
+    {
+      id: "NENTANG-K10",
+      name: "IELTS Nền tảng 4.5 – K10",
+      level: "Khóa 2: Nền tảng",
+      schedule: "2–4–6",
+      timeSlot: "19:00 – 21:00",
+      room: "P206 – Cơ sở Chùa Bộc",
+      staff: ["GV004", "GV005"],
+      ended: false,
+      students: [
+        { id: "HV009", droppedAt: null },
+        { id: "HV010", droppedAt: null },
+        { id: "HV011", droppedAt: null },
+        { id: "HV012", droppedAt: null }
       ]
     }
   ];
