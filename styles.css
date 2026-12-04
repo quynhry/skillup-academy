@@ -4084,53 +4084,61 @@ body { font-size: 13.5px; }
 .sidebar { width: 244px; }
 
 .prof-grid {
-  grid-template-columns: 280px minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: 268px minmax(0, 1fr);
+  gap: 12px;
 }
 
-.prof-summary-card {
-  padding: 0 0 18px;
+.prof-grid .card {
+  padding: 13px 15px;
+}
+
+.prof-grid .card-header {
+  margin-bottom: 9px;
+}
+
+.prof-grid .prof-summary-card {
+  padding: 0 0 13px;
   overflow: hidden;
   text-align: center;
 }
 
 .prof-hero-strip {
-  height: 64px;
+  height: 44px;
   background: linear-gradient(135deg, #dff1e6 0%, #eaf6ef 55%, #faefe2 100%);
   border-bottom: 1px solid #d5e7dc;
 }
 
 .prof-summary-body {
-  padding: 0 18px;
+  padding: 0 14px;
 }
 
 .prof-avatar-lg {
-  width: 66px;
-  height: 66px;
-  font-size: 21px;
-  margin: -33px auto 10px;
+  width: 50px;
+  height: 50px;
+  font-size: 17px;
+  margin: -25px auto 7px;
   background: #1d5b42;
   color: #ffffff;
-  border: 4px solid #ffffff;
-  box-shadow: 0 8px 20px -6px rgba(24, 62, 46, 0.28);
+  border: 3px solid #ffffff;
+  box-shadow: 0 6px 16px -4px rgba(24, 62, 46, 0.26);
 }
 
 .prof-name {
-  font-size: 16.5px;
+  font-size: 15px;
   font-weight: 800;
   letter-spacing: -0.015em;
-  margin: 0 0 4px;
+  margin: 0 0 2px;
 }
 
 .prof-info-grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px 12px;
+  gap: 8px 10px;
 }
 
 .prof-info-item {
-  padding: 10px 12px;
-  border-radius: 11px;
+  padding: 7px 10px;
+  border-radius: 10px;
   background: #f8fbf9;
   border: 1px solid #e5efe9;
   transition: border-color 0.15s ease;
@@ -4141,31 +4149,47 @@ body { font-size: 13.5px; }
 }
 
 .prof-info-item span {
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   color: var(--text-muted);
-  margin-bottom: 3px;
+  margin-bottom: 2px;
 }
 
 .prof-info-item b {
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--text);
+}
+
+.prof-ro-row {
+  padding: 6px 10px;
+  font-size: 12px;
+  gap: 8px;
+}
+
+.prof-ro-row > div {
+  min-width: 0;
+}
+
+.prof-ro-row b {
+  display: block;
+  font-size: 12.5px;
+  line-height: 1.25;
 }
 
 .prof-timeline {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding-left: 18px;
+  gap: 8px;
+  padding-left: 16px;
 }
 
 .prof-timeline::before {
   content: "";
   position: absolute;
-  left: 5px;
-  top: 8px;
-  bottom: 8px;
+  left: 4px;
+  top: 7px;
+  bottom: 7px;
   width: 2px;
   background: #d7e8de;
   border-radius: 99px;
@@ -4173,23 +4197,39 @@ body { font-size: 13.5px; }
 
 .prof-tl-item {
   position: relative;
-  padding: 12px 14px;
-  border-radius: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
   background: #f8fbf9;
   border: 1px solid #e4eee8;
+  font-size: 12.5px;
 }
 
 .prof-tl-item::before {
   content: "";
   position: absolute;
-  left: -18px;
-  top: 16px;
-  width: 10px;
-  height: 10px;
+  left: -17px;
+  top: 13px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: #1d5b42;
   border: 2px solid #ffffff;
   box-shadow: 0 0 0 2px #c8e3d3;
+}
+
+.prof-tl-item .audit-head {
+  margin-bottom: 4px;
+  font-size: 12.5px;
+}
+
+.prof-tl-item .audit-meta {
+  font-size: 11px;
+  margin-top: 5px;
+}
+
+.prof-grid .alert {
+  padding: 8px 11px;
+  font-size: 12px;
 }
 
 .prof-tl-item.is-admin::before {
