@@ -684,6 +684,179 @@ function clsValidateTimeRange(start, end) {
   return "";
 }
 
+function clsGetScheduleDays(schedKey) {
+  var s = CLS_SCHEDULES.find(function (x) { return x.key === schedKey; });
+  return s ? s.days : [];
+}
+
+function clsSchedulesOverlap(schedA, schedB) {
+  if (!schedA || !schedB) return false;
+  if (schedA === schedB) return true;
+  var dA = clsGetScheduleDays(schedA);
+  var dB = clsGetScheduleDays(schedB);
+  return dA.some(function (d) { return dB.indexOf(d) !== -1; });
+}
+
+function clsTimeSlotsOverlap(slotA, slotB) {
+  var pA = clsSplitTimeSlot(slotA);
+  var pB = clsSplitTimeSlot(slotB);
+  var sA = clsTimeToMin(pA.start), eA = clsTimeToMin(pA.end);
+  var sB = clsTimeToMin(pB.start), eB = clsTimeToMin(pB.end);
+  if (sA < 0 || eA < 0 || sB < 0 || eB < 0) return String(slotA || "") === String(slotB || "");
+  return sA < eB && sB < eA;
+}
+
+function clsDateRangesOverlap(startA, endA, startB, endB) {
+  if (!startA || !endA || !startB || !endB) return true;
+  return startA <= endB && startB <= endA;
+}
+
+function clsNormRoomKey(roomStr, campusStr) {
+  var r = String(roomStr || "").trim();
+  if (!r) return "";
+  var parts = r.split("–").map(function (x) { return x.trim(); });
+  var code = parts[0].toLowerCase().replace(/\s+/g, " ");
+  var camp = (parts[1] || String(campusStr || "")).trim().toLowerCase().replace(/\s+/g, " ");
+  if (!code || code === camp) return "";
+  return code + "::" + camp;
+}
+
+function clsFindRoomConflict(opts) {
+  var targetRoomKey = clsNormRoomKey(opts.roomCode || opts.room, opts.campus);
+  if (!targetRoomKey || !opts.schedule || !opts.timeSlot) return null;
+  return (DB.classes || []).find(function (c) {
+    if (opts.excludeClassId && c.id === opts.excludeClassId) return false;
+    var st = clsGetStatus(c);
+    if (st === "ended" || c.ended) return false;
+    var cKey = clsNormRoomKey(c.room, c.campus);
+    if (!cKey || cKey !== targetRoomKey) return false;
+    if (!clsSchedulesOverlap(c.schedule, opts.schedule)) return false;
+    if (!clsTimeSlotsOverlap(c.timeSlot, opts.timeSlot)) return false;
+    return clsDateRangesOverlap(c.startDate, c.endDate, opts.startDate, opts.endDate);
+  }) || null;
+}
+
+function clsFindStaffConflict(opts) {
+  if (!opts.staffId || !opts.schedule || !opts.timeSlot) return null;
+  return (DB.classes || []).find(function (c) {
+    if (opts.excludeClassId && c.id === opts.excludeClassId) return false;
+    var st = clsGetStatus(c);
+    if (st === "ended" || c.ended) return false;
+    if ((c.staff || []).indexOf(opts.staffId) === -1) return false;
+    if (!clsSchedulesOverlap(c.schedule, opts.schedule)) return false;
+    if (!clsTimeSlotsOverlap(c.timeSlot, opts.timeSlot)) return false;
+    return clsDateRangesOverlap(c.startDate, c.endDate, opts.startDate, opts.endDate);
+  }) || null;
+}
+
+function clsGetUserCampus(u) {
+  if (u && u.campus) return u.campus;
+  var addr = String((u && u.address) || "");
+  for (var i = 0; i < CLS_CAMPUSES.length; i++) {
+    if (addr.indexOf(CLS_CAMPUSES[i]) !== -1) return CLS_CAMPUSES[i];
+  }
+  return CLS_CAMPUSES[0] || "Cơ sở Chùa Bộc";
+}
+
+function clsSplitTimeSlot(slot) {
+  var m = String(slot || "").match(/(\d{1,2}:\d{2})\s*[–-]\s*(\d{1,2}:\d{2})/);
+  if (!m) return { start: "", end: "" };
+  var pad = function (t) {
+    var p = t.split(":");
+    return String(p[0]).padStart(2, "0") + ":" + String(p[1]).padStart(2, "0");
+  };
+  return { start: pad(m[1]), end: pad(m[2]) };
+}
+
+function clsAddHoursToTime(hhmm, addHours) {
+  var m = String(hhmm || "").match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return "";
+  var totalMin = parseInt(m[1], 10) * 60 + parseInt(m[2], 10) + Math.round((addHours || 2) * 60);
+  if (totalMin > 22 * 60 + 30) totalMin = 22 * 60 + 30;
+  var hh = Math.floor(totalMin / 60);
+  var mm = totalMin % 60;
+  return String(hh).padStart(2, "0") + ":" + String(mm).padStart(2, "0");
+}
+
+function clsTimeToMin(hhmm) {
+  var m = String(hhmm || "").match(/^(\d{1,2}):(\d{2})$/);
+  return m ? (parseInt(m[1], 10) * 60 + parseInt(m[2], 10)) : -1;
+}
+
+function clsValidateTimeRange(start, end) {
+  if (!start || !end) return "Vui lòng chọn giờ bắt đầu và giờ kết thúc";
+  var sMin = clsTimeToMin(start);
+  var eMin = clsTimeToMin(end);
+  if (sMin < 0 || eMin < 0) return "Khung giờ học không hợp lệ";
+  if (eMin <= sMin) return "Giờ kết thúc phải sau giờ bắt đầu";
+  return "";
+}
+
+function clsGetScheduleDays(schedKey) {
+  var s = CLS_SCHEDULES.find(function (x) { return x.key === schedKey; });
+  return s ? s.days : [];
+}
+
+function clsSchedulesOverlap(schedA, schedB) {
+  if (!schedA || !schedB) return false;
+  if (schedA === schedB) return true;
+  var dA = clsGetScheduleDays(schedA);
+  var dB = clsGetScheduleDays(schedB);
+  return dA.some(function (d) { return dB.indexOf(d) !== -1; });
+}
+
+function clsTimeSlotsOverlap(slotA, slotB) {
+  var pA = clsSplitTimeSlot(slotA);
+  var pB = clsSplitTimeSlot(slotB);
+  var sA = clsTimeToMin(pA.start), eA = clsTimeToMin(pA.end);
+  var sB = clsTimeToMin(pB.start), eB = clsTimeToMin(pB.end);
+  if (sA < 0 || eA < 0 || sB < 0 || eB < 0) return String(slotA || "") === String(slotB || "");
+  return sA < eB && sB < eA;
+}
+
+function clsDateRangesOverlap(startA, endA, startB, endB) {
+  if (!startA || !endA || !startB || !endB) return true;
+  return startA <= endB && startB <= endA;
+}
+
+function clsNormRoomKey(roomStr, campusStr) {
+  var r = String(roomStr || "").trim();
+  if (!r) return "";
+  var parts = r.split("–").map(function (x) { return x.trim(); });
+  var code = parts[0].toLowerCase().replace(/\s+/g, " ");
+  var camp = (parts[1] || String(campusStr || "")).trim().toLowerCase().replace(/\s+/g, " ");
+  if (!code || code === camp) return "";
+  return code + "::" + camp;
+}
+
+function clsFindRoomConflict(opts) {
+  var targetRoomKey = clsNormRoomKey(opts.roomCode || opts.room, opts.campus);
+  if (!targetRoomKey || !opts.schedule || !opts.timeSlot) return null;
+  return (DB.classes || []).find(function (c) {
+    if (opts.excludeClassId && c.id === opts.excludeClassId) return false;
+    var st = clsGetStatus(c);
+    if (st === "ended" || c.ended) return false;
+    var cKey = clsNormRoomKey(c.room, c.campus);
+    if (!cKey || cKey !== targetRoomKey) return false;
+    if (!clsSchedulesOverlap(c.schedule, opts.schedule)) return false;
+    if (!clsTimeSlotsOverlap(c.timeSlot, opts.timeSlot)) return false;
+    return clsDateRangesOverlap(c.startDate, c.endDate, opts.startDate, opts.endDate);
+  }) || null;
+}
+
+function clsFindStaffConflict(opts) {
+  if (!opts.staffId || !opts.schedule || !opts.timeSlot) return null;
+  return (DB.classes || []).find(function (c) {
+    if (opts.excludeClassId && c.id === opts.excludeClassId) return false;
+    var st = clsGetStatus(c);
+    if (st === "ended" || c.ended) return false;
+    if ((c.staff || []).indexOf(opts.staffId) === -1) return false;
+    if (!clsSchedulesOverlap(c.schedule, opts.schedule)) return false;
+    if (!clsTimeSlotsOverlap(c.timeSlot, opts.timeSlot)) return false;
+    return clsDateRangesOverlap(c.startDate, c.endDate, opts.startDate, opts.endDate);
+  }) || null;
+}
+
 function clsOpenCreatePage(presetCourse) {
   clsInitState();
   UI.cls.mode = "create";
@@ -747,6 +920,7 @@ function clsCreateFieldChange(resetStaff) {
     if (d.startDate && !clsIsPastOrStarted(d.startDate)) delete d.errors.startDate;
     if (parseInt(d.totalSessions, 10) >= 6) delete d.errors.totalSessions;
     if (d.campus) delete d.errors.campus;
+    delete d.errors.room;
     if (d.gvuId) delete d.errors.gvuId;
     if (d.staffId) delete d.errors.staffId;
   }
@@ -787,6 +961,34 @@ function clsSubmitCreate(e) {
   if (!d.campus) errs.campus = "Vui lòng chọn cơ sở đào tạo";
   if (!d.gvuId) errs.gvuId = "Vui lòng phân công Giáo vụ phụ trách";
   if (!d.staffId) errs.staffId = "Vui lòng phân công Nhân sự lớp phụ trách";
+
+  if (!errs.schedule && !errs.timeSlot && !errs.startDate && !errs.totalSessions) {
+    var checkSched = clsGenerateSchedule(d.startDate, d.schedule, sessNum, []);
+    var roomConf = clsFindRoomConflict({
+      roomCode: d.room,
+      campus: d.campus,
+      schedule: d.schedule,
+      timeSlot: d.timeSlot,
+      startDate: d.startDate,
+      endDate: checkSched.expectedEndDate
+    });
+    if (roomConf) {
+      errs.room = "Phòng " + d.room.trim() + " đã bị trùng lịch với lớp " + roomConf.name + " (" + roomConf.id + " · Thứ " + roomConf.schedule + ", " + roomConf.timeSlot + ")";
+    }
+    if (d.staffId) {
+      var staffConf = clsFindStaffConflict({
+        staffId: d.staffId,
+        schedule: d.schedule,
+        timeSlot: d.timeSlot,
+        startDate: d.startDate,
+        endDate: checkSched.expectedEndDate
+      });
+      if (staffConf) {
+        var stuU = getUser(d.staffId);
+        errs.staffId = (stuU ? stuU.name : d.staffId) + " đã có lịch dạy trùng với lớp " + staffConf.name + " (" + staffConf.id + " · Thứ " + staffConf.schedule + ", " + staffConf.timeSlot + ")";
+      }
+    }
+  }
 
   d.errors = errs;
   if (Object.keys(errs).length > 0) {
@@ -862,7 +1064,7 @@ function renderClassCreatePage(u) {
   var errs = d.errors || {};
   var selectedCourse = d.course ? (DB.courses || []).find(function (x) { return x.name === d.course; }) : null;
   if (selectedCourse && !d.totalSessions) d.totalSessions = selectedCourse.totalSessions;
-  var lvlCode = d.course ? (CLS_LEVEL_MAP[d.course] || "B1") : "";
+  var lvlCode = d.course ? clsGetLevelCode(d.course) : "";
   var sessNum = parseInt(d.totalSessions, 10) || 0;
   var canPreview = !!(d.course && d.schedule && d.startDate && sessNum >= 6);
   var sched = canPreview ? clsGenerateSchedule(d.startDate, d.schedule, sessNum, []) : { dates: [], skippedHolidays: [], lastSessionDate: "", expectedEndDate: "" };
@@ -962,7 +1164,8 @@ function renderClassCreatePage(u) {
           '</div>' +
           '<div>' +
             '<label class="field-label" for="cc-room" style="margin-top:0;">Phòng học</label>' +
-            '<input id="cc-room" class="input" placeholder="VD: P305" value="' + esc(d.room) + '" oninput="clsSyncCreateDraft()">' +
+            '<input id="cc-room" class="input' + (errs.room ? ' is-error' : '') + '" placeholder="VD: P305" value="' + esc(d.room) + '" oninput="clsSyncCreateDraft();if(UI.cls.createDraft.errors)delete UI.cls.createDraft.errors.room;">' +
+            clsRenderFieldErr(errs.room) +
           '</div>' +
         '</div>' +
 
@@ -985,7 +1188,16 @@ function renderClassCreatePage(u) {
               '<option value=""' + (!d.staffId ? " selected" : "") + '>' + (d.course ? '-- Chọn nhân sự lớp --' : '-- Chọn khóa học trước --') + '</option>' +
               staffList.map(function (s) {
                 var cnt = clsCountStaffClasses(s.id);
-                return '<option value="' + esc(s.id) + '"' + (d.staffId === s.id ? " selected" : "") + '>' + esc(s.name) + ' (' + s.id + ') · Đang phụ trách ' + cnt + ' lớp</option>';
+                var cConf = (d.schedule && d.timeSlot)
+                  ? clsFindStaffConflict({
+                      staffId: s.id,
+                      schedule: d.schedule,
+                      timeSlot: d.timeSlot,
+                      startDate: d.startDate,
+                      endDate: sched ? sched.expectedEndDate : ""
+                    })
+                  : null;
+                return '<option value="' + esc(s.id) + '"' + (d.staffId === s.id ? " selected" : "") + '>' + esc(s.name) + ' (' + s.id + ') · Đang phụ trách ' + cnt + ' lớp' + (cConf ? (' · Trùng lịch ' + cConf.id) : '') + '</option>';
               }).join("") +
             '</select>' +
             '<div class="text-muted" style="font-size:11.5px;margin-top:3px;">' + (d.course ? ('Chỉ hiển thị nhân sự đủ năng lực giảng dạy cấp độ ' + esc(d.course) + '.') : 'Chọn khóa học để lọc nhân sự lớp đủ năng lực giảng dạy.') + '</div>' +
@@ -3533,6 +3745,40 @@ function clsSubmitEdit(e) {
     if (!d.totalSessions || d.totalSessions < 6 || d.totalSessions > 60) errs.totalSessions = "Tổng số buổi từ 6 đến 60 buổi";
   }
 
+  var effSched = isRunning ? cls.schedule : d.schedule;
+  var effSlot = isRunning ? cls.timeSlot : d.timeSlot;
+  var effStart = isRunning ? cls.startDate : d.startDate;
+  var effEnd = isRunning ? cls.endDate : ((!errs.startDate && !errs.totalSessions) ? clsGenerateSchedule(d.startDate, d.schedule, d.totalSessions, cls.privateHolidays || []).expectedEndDate : cls.endDate);
+
+  if (effSched && effSlot && !errs.timeSlot) {
+    var editRoomConf = clsFindRoomConflict({
+      excludeClassId: cls.id,
+      roomCode: d.roomCode,
+      campus: d.campus,
+      schedule: effSched,
+      timeSlot: effSlot,
+      startDate: effStart,
+      endDate: effEnd
+    });
+    if (editRoomConf) {
+      errs.room = "Phòng " + d.roomCode.trim() + " đã bị trùng lịch với lớp " + editRoomConf.name + " (" + editRoomConf.id + " · Thứ " + editRoomConf.schedule + ", " + editRoomConf.timeSlot + ")";
+    }
+    if (d.staff && d.staff.length) {
+      var editStaffConf = clsFindStaffConflict({
+        excludeClassId: cls.id,
+        staffId: d.staff[0],
+        schedule: effSched,
+        timeSlot: effSlot,
+        startDate: effStart,
+        endDate: effEnd
+      });
+      if (editStaffConf) {
+        var esU = getUser(d.staff[0]);
+        errs.staff = (esU ? esU.name : d.staff[0]) + " đã có lịch dạy trùng với lớp " + editStaffConf.name + " (" + editStaffConf.id + " · Thứ " + editStaffConf.schedule + ", " + editStaffConf.timeSlot + ")";
+      }
+    }
+  }
+
   d.errors = errs;
   if (Object.keys(errs).length > 0) {
     render();
@@ -3608,7 +3854,7 @@ function clsSubmitEdit(e) {
       changes.push({ field: "Lịch học lớp", oldVal: prevSched, newVal: cls.schedule + " (" + cls.timeSlot + "), KG " + clsFormatVN(cls.startDate) });
     }
   }
-  if (changes.some(function (ch) { return ch.field === "Cơ sở & Phòng học"; })) {
+  if (changes.some(function (ch) { return ch.field === "Phòng học"; })) {
     (DB.sessions || []).forEach(function (s) {
       if (s.classId === cls.id && s.status !== "saved" && s.status !== "cancelled") {
         s.room = cls.room;
@@ -3689,7 +3935,8 @@ function renderClassEditPage(u) {
           '</div>' +
           '<div>' +
             '<label class="field-label" for="ce-room" style="margin-top:0;">Phòng học</label>' +
-            '<input id="ce-room" class="input" value="' + esc(d.roomCode) + '" oninput="clsSyncEditDraft()">' +
+            '<input id="ce-room" class="input' + (errs.room ? ' is-error' : '') + '" value="' + esc(d.roomCode) + '" oninput="clsSyncEditDraft();if(UI.cls.editDraft.errors)delete UI.cls.editDraft.errors.room;">' +
+            clsRenderFieldErr(errs.room) +
           '</div>' +
         '</div>' +
 
@@ -3700,7 +3947,15 @@ function renderClassEditPage(u) {
             eligStaff.map(function (s) {
               var cnt = clsCountStaffClasses(s.id);
               var curStaffId = d.staff && d.staff.length ? d.staff[0] : "";
-              return '<option value="' + esc(s.id) + '"' + (curStaffId === s.id ? " selected" : "") + '>' + esc(s.name) + ' (' + esc(s.id) + ') · Đang phụ trách ' + cnt + ' lớp</option>';
+              var eConf = clsFindStaffConflict({
+                excludeClassId: cls.id,
+                staffId: s.id,
+                schedule: isRunning ? cls.schedule : d.schedule,
+                timeSlot: isRunning ? cls.timeSlot : d.timeSlot,
+                startDate: isRunning ? cls.startDate : d.startDate,
+                endDate: isRunning ? cls.endDate : previewSched.expectedEndDate
+              });
+              return '<option value="' + esc(s.id) + '"' + (curStaffId === s.id ? " selected" : "") + '>' + esc(s.name) + ' (' + esc(s.id) + ') · Đang phụ trách ' + cnt + ' lớp' + (eConf ? (' · Trùng lịch ' + eConf.id) : '') + '</option>';
             }).join("") +
           '</select>' +
           clsRenderFieldErr(errs.staff) +
@@ -3825,6 +4080,25 @@ function handleClassesScreenRoute(sc) {
     UI.cls.createDraft.gvuId = "GVU003";
     UI.cls.createDraft.staffId = "GV003";
     render();
+    return true;
+  }
+  if (sc === "cls_create_conflict") {
+    loginAs(getUser("GVT001"));
+    navigateTo("classes");
+    clsOpenCreatePage("Khóa 4: Tiền nâng cao");
+    UI.cls.createDraft.name = "IELTS Intensive 6.5 – K19";
+    UI.cls.createDraft.schedule = "2–4–6";
+    UI.cls.createDraft.startTime = "19:00";
+    UI.cls.createDraft.endTime = "21:00";
+    UI.cls.createDraft.timeSlot = "19:00 – 21:00";
+    UI.cls.createDraft.startDate = "2026-12-21";
+    UI.cls.createDraft.totalSessions = 42;
+    UI.cls.createDraft.campus = "Cơ sở Chùa Bộc";
+    UI.cls.createDraft.room = "P302";
+    UI.cls.createDraft.gvuId = "GVU001";
+    UI.cls.createDraft.staffId = "GV001";
+    render();
+    clsSubmitCreate();
     return true;
   }
   if (sc === "cls_detail") {
