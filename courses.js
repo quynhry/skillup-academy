@@ -90,9 +90,26 @@ function crsGet(id) {
   return (DB.courses || []).find(function (c) { return c.id === id; }) || null;
 }
 
-function crsLevelLabelByKey(key) {
-  var found = CRS_LEVEL_OPTIONS.find(function (o) { return o.key === key; });
-  return found ? found.label : key;
+function crsGetAllLevels() {
+  var list = CRS_LEVEL_OPTIONS.slice();
+  var seen = {};
+  list.forEach(function (o) { seen[o.key.toLowerCase()] = true; });
+  (DB.courses || []).forEach(function (c) {
+    var k = String(c.levelKey || "").trim();
+    if (k && !seen[k.toLowerCase()]) {
+      seen[k.toLowerCase()] = true;
+      list.push({ key: k, label: k + (c.targetScore ? (" (Mục tiêu " + c.targetScore + " IELTS)") : ""), defaultTarget: c.targetScore || "" });
+    }
+  });
+  return list;
+}
+
+function crsLevelLabelByKey(key, targetScore) {
+  var k = String(key || "").trim();
+  var ts = String(targetScore || "").trim();
+  if (k && ts) return k + " (Mục tiêu " + ts + " IELTS)";
+  var found = crsGetAllLevels().find(function (o) { return o.key === k; });
+  return found ? found.label : k;
 }
 
 function crsSyncGlobalCourseNames() {
@@ -228,6 +245,7 @@ function crsOpenCreate() {
   st.draft = {
     name: "",
     levelKey: "",
+    customLevelMode: false,
     targetScore: "",
     totalSessions: "",
     totalHomeworks: "",
@@ -264,6 +282,7 @@ function crsOpenEdit(courseId) {
   st.draft = {
     name: c.name,
     levelKey: c.levelKey || "Foundation",
+    customLevelMode: false,
     targetScore: String(c.targetScore || ""),
     totalSessions: String(c.totalSessions),
     totalHomeworks: String(c.totalHomeworks != null ? c.totalHomeworks : derived.totalHomeworks),
@@ -294,8 +313,14 @@ function crsDraftSet(field, val, shouldRender) {
   d.notice = null;
   if (d.fieldErrors) delete d.fieldErrors[field];
   if (field === "levelKey") {
-    var lv = CRS_LEVEL_OPTIONS.find(function (o) { return o.key === val; });
-    if (lv && !String(d.targetScore || "").trim()) {
+    if (val === "__custom__") {
+      d.customLevelMode = true;
+      d.levelKey = "";
+      if (shouldRender) render();
+      return;
+    }
+    var lv = crsGetAllLevels().find(function (o) { return o.key === val; });
+    if (lv && lv.defaultTarget && !String(d.targetScore || "").trim()) {
       d.targetScore = lv.defaultTarget;
     }
   }
@@ -1263,7 +1288,7 @@ function crsSaveCourse(e) {
   }
 
   if (!levelKey) {
-    errs.push("Vui lòng chọn trình độ (Level) cho khóa học.");
+    errs.push("Vui lòng chọn hoặc nhập trình độ (Level) cho khóa học.");
     fErrs.levelKey = "Trường này là bắt buộc";
   }
 
@@ -1352,7 +1377,7 @@ function crsSaveCourse(e) {
     if (!existing) return;
     var diffs = [];
     if (existing.name !== name) diffs.push({ field: "Tên khóa học", oldVal: existing.name, newVal: name });
-    if (existing.levelKey !== levelKey) diffs.push({ field: "Trình độ", oldVal: existing.level, newVal: crsLevelLabelByKey(levelKey) });
+    if (existing.levelKey !== levelKey) diffs.push({ field: "Trình độ", oldVal: existing.level, newVal: crsLevelLabelByKey(levelKey, targetScoreRaw) });
     if (String(existing.targetScore || "") !== targetScoreRaw) diffs.push({ field: "Điểm mục tiêu IELTS", oldVal: String(existing.targetScore || "—"), newVal: targetScoreRaw });
     if (existing.totalSessions !== totalSessions) diffs.push({ field: "Số buổi học", oldVal: existing.totalSessions + " buổi", newVal: totalSessions + " buổi" });
     if ((existing.totalHomeworks || 0) !== derivedHw.totalHomeworks) diffs.push({ field: "Số BTVN", oldVal: (existing.totalHomeworks || 0) + " bài", newVal: derivedHw.totalHomeworks + " bài" });
@@ -1392,7 +1417,7 @@ function crsSaveCourse(e) {
     var newVer = oldVer + 1;
     existing.name = name;
     existing.levelKey = levelKey;
-    existing.level = crsLevelLabelByKey(levelKey);
+    existing.level = crsLevelLabelByKey(levelKey, targetScoreRaw);
     existing.targetScore = targetScoreRaw;
     existing.totalSessions = totalSessions;
     existing.totalHomeworks = derivedHw.totalHomeworks;
@@ -1429,7 +1454,7 @@ function crsSaveCourse(e) {
       id: newId,
       name: name,
       levelKey: levelKey,
-      level: crsLevelLabelByKey(levelKey),
+      level: crsLevelLabelByKey(levelKey, targetScoreRaw),
       targetScore: targetScoreRaw,
       totalSessions: totalSessions,
       totalHomeworks: derivedHw.totalHomeworks,
@@ -1847,8 +1872,8 @@ function crsRenderListView(u) {
       '<div class="toolbar-row">' +
         '<div class="kn-pill-tabs" style="flex-wrap:wrap;">' +
           '<button type="button" class="kn-pill-tab ' + (st.filterLevel === "all" ? "active" : "") + '" onclick="crsSetLevelFilter(\'all\')">Tất cả level (' + all.length + ')</button>' +
-          CRS_LEVEL_OPTIONS.map(function (lv) {
-            return '<button type="button" class="kn-pill-tab ' + (st.filterLevel === lv.key ? "active" : "") + '" onclick="crsSetLevelFilter(\'' + lv.key + '\')">' + esc(lv.key) + '</button>';
+          crsGetAllLevels().map(function (lv) {
+            return '<button type="button" class="kn-pill-tab ' + (st.filterLevel === lv.key ? "active" : "") + '" onclick="crsSetLevelFilter(\'' + esc(lv.key) + '\')">' + esc(lv.key) + '</button>';
           }).join("") +
         '</div>' +
         '<div class="flex items-center gap-8 wrap">' +
@@ -2024,13 +2049,21 @@ function crsRenderFormView(u) {
           (fErr.name ? '<div class="field-error show">' + ic("alert", "ic-sm") + '<span>' + esc(fErr.name) + '</span></div>' : '') +
           '<div class="form-row-2 mt-12">' +
             '<div>' +
-              '<label class="field-label" for="crs-level" style="margin-top:0;">Trình độ (Level) *</label>' +
-              '<select id="crs-level" class="input ' + (fErr.levelKey ? "is-error" : "") + '" onchange="crsDraftSet(\'levelKey\',this.value,true)">' +
-                '<option value="">-- Chọn trình độ --</option>' +
-                CRS_LEVEL_OPTIONS.map(function (lv) {
-                  return '<option value="' + lv.key + '"' + (d.levelKey === lv.key ? " selected" : "") + '>' + esc(lv.label) + '</option>';
-                }).join("") +
-              '</select>' +
+              '<div class="flex items-center justify-between" style="margin-bottom:6px;">' +
+                '<label class="field-label" for="crs-level" style="margin:0;">Trình độ (Level) *</label>' +
+                (d.customLevelMode
+                  ? '<button type="button" class="btn-link" style="font-size:11.5px;font-weight:700;" onclick="UI.courses.draft.customLevelMode=false;UI.courses.draft.levelKey=\'\';render()">Chọn từ danh sách</button>'
+                  : '') +
+              '</div>' +
+              (d.customLevelMode
+                ? '<input id="crs-level" class="input ' + (fErr.levelKey ? "is-error" : "") + '" placeholder="Nhập tên trình độ mới (VD: Master, Chuyên sâu...)" value="' + esc(d.levelKey) + '" oninput="crsDraftSet(\'levelKey\',this.value)">'
+                : '<select id="crs-level" class="input ' + (fErr.levelKey ? "is-error" : "") + '" onchange="crsDraftSet(\'levelKey\',this.value,true)">' +
+                    '<option value="">-- Chọn trình độ --</option>' +
+                    crsGetAllLevels().map(function (lv) {
+                      return '<option value="' + esc(lv.key) + '"' + (d.levelKey === lv.key ? " selected" : "") + '>' + esc(lv.key) + '</option>';
+                    }).join("") +
+                    '<option value="__custom__">+ Thêm trình độ (Level) mới...</option>' +
+                  '</select>') +
               (fErr.levelKey ? '<div class="field-error show">' + ic("alert", "ic-sm") + '<span>' + esc(fErr.levelKey) + '</span></div>' : '') +
             '</div>' +
             '<div>' +
