@@ -216,6 +216,7 @@ function clsCapacityChip(c) {
   var st = clsGetStatus(c);
   var n = clsActiveStudentCount(c);
   if (st === "draft") return '<span class="chip chip-muted">Chưa nhập HV (' + n + '/17)</span>';
+  if (st === "ended" || c.ended) return '<span class="chip chip-muted">' + n + ' / 17 HV</span>';
   if (n >= 17) return '<span class="chip chip-er">Đã đạt giới hạn tối đa (' + n + '/17)</span>';
   if (n >= 15) return '<span class="chip chip-warn">Có thể xếp lớp (' + n + '/17)</span>';
   if (n >= 10) return '<span class="chip chip-ok">Ưu tiên xếp lớp (' + n + '/17)</span>';
@@ -450,6 +451,13 @@ function renderClassListView(u) {
       if (hay.indexOf(q) === -1) return false;
     }
     return true;
+  });
+
+  // Đưa toàn bộ lớp Đã kết thúc xuống cuối danh sách
+  shown.sort(function (a, b) {
+    var aEnd = (clsGetStatus(a) === "ended" || a.ended) ? 1 : 0;
+    var bEnd = (clsGetStatus(b) === "ended" || b.ended) ? 1 : 0;
+    return aEnd - bEnd;
   });
 
   var draftCount = baseList.filter(function (c) { return clsGetStatus(c) === "draft"; }).length;
@@ -2142,7 +2150,12 @@ function clsDoDeleteCommonHoliday(holId) {
 }
 
 function renderCommonHolidaysView(u) {
-  var list = (DB.commonHolidays || []).slice().sort(function (a, b) { return a.date.localeCompare(b.date); });
+  var list = (DB.commonHolidays || []).slice().sort(function (a, b) {
+    var ap = clsIsPastOrStarted(a.date) ? 1 : 0;
+    var bp = clsIsPastOrStarted(b.date) ? 1 : 0;
+    if (ap !== bp) return ap - bp;
+    return a.date.localeCompare(b.date);
+  });
   return (
     '<div class="kicker">QUẢN LÝ ĐÀO TẠO / LỊCH NGHỈ CHUNG</div>' +
     '<div class="page-header">' +
@@ -2304,7 +2317,12 @@ function clsDoDeletePrivateHoliday(classId, pholId) {
 
 function renderPrivateHolidaysTab(cls, u) {
   var canEdit = u.role === "gvu" && cls.gvuId === u.id;
-  var list = (cls.privateHolidays || []).slice().sort(function (a, b) { return a.date.localeCompare(b.date); });
+  var list = (cls.privateHolidays || []).slice().sort(function (a, b) {
+    var ap = clsIsPastOrStarted(a.date) ? 1 : 0;
+    var bp = clsIsPastOrStarted(b.date) ? 1 : 0;
+    if (ap !== bp) return ap - bp;
+    return a.date.localeCompare(b.date);
+  });
 
   return (
     '<div class="card-table-shell">' +
@@ -3192,7 +3210,10 @@ function renderStaffRetakeWindowsHub(u) {
   }
 
   // Default: List of Retake Windows
-  var windows = DB.retakeWindows || [];
+  var winOrder = { active: 0, upcoming: 1, ended: 2 };
+  var windows = (DB.retakeWindows || []).slice().sort(function (a, b) {
+    return (winOrder[rtWindowStatus(a)] || 0) - (winOrder[rtWindowStatus(b)] || 0);
+  });
   return (
     '<div class="kicker">QUẢN LÝ ĐÀO TẠO / QUẢN LÝ ĐĂNG KÝ HỌC LẠI</div>' +
     '<div class="page-header">' +
