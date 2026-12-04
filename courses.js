@@ -1723,31 +1723,38 @@ function crsRenderDetailView(u) {
           '<div class="usr-info-cell"><span>Tổng số BTVN</span><b>' + (c.totalHomeworks || 0) + ' bài</b></div>' +
           '<div class="usr-info-cell"><span>BTVN tối thiểu (' + (c.minHomeworkPct != null ? c.minHomeworkPct : 80) + '%)</span><b>' + (c.minHomeworks || 0) + ' bài (thiếu tối đa ' + (c.maxMissingHomeworks || 0) + ')</b></div>' +
           '<div class="usr-info-cell"><span>Nghỉ / Học bù tối đa</span><b>' + (c.maxAbsences != null ? c.maxAbsences : 3) + ' buổi / ' + (c.maxMakeups != null ? c.maxMakeups : 3) + ' buổi</b></div>' +
-          '<div class="usr-info-cell"><span>Lớp đang diễn ra</span><b>' + clsInfo.active + ' lớp</b></div>' +
-          '<div class="usr-info-cell"><span>Tổng lớp từng mở</span><b>' + clsInfo.total + ' lớp</b></div>' +
+          (canEdit ? '<div class="usr-info-cell"><span>Lớp đang diễn ra</span><b>' + clsInfo.active + ' lớp</b></div>' : '') +
+          (canEdit ? '<div class="usr-info-cell"><span>Tổng lớp từng mở</span><b>' + clsInfo.total + ' lớp</b></div>' : '') +
           '<div class="usr-info-cell"><span>Cập nhật gần nhất</span><b>' + esc(formatDateShort(c.updatedAt)) + (updater ? (' · ' + esc(updater.name)) : '') + '</b></div>' +
         '</div>' +
-        '<div class="mt-16">' +
-          '<div style="font-weight:700;font-size:13px;margin-bottom:8px;color:var(--text);">Các lớp học thuộc khóa học này (' + clsInfo.total + ')</div>' +
-          (clsInfo.list.length
-            ? '<div class="crs-mat-list" style="max-height:240px;overflow-y:auto;">' +
-                clsInfo.list.map(function (cl) {
-                  var activeStu = (cl.students || []).filter(function (s) { return !s.droppedAt; }).length;
-                  var stLbl = cl.ended ? 'Đã kết thúc' : (cl.status === 'draft' ? 'Nháp' : cl.status === 'waiting' ? 'Chờ khai giảng' : 'Đang học');
-                  var stChip = cl.ended ? 'chip-muted' : (cl.status === 'draft' ? 'chip-warn' : 'chip-ok');
-                  return (
-                    '<div class="crs-mat-item" style="padding:8px 11px;">' +
-                      '<div class="crs-mat-item-main">' +
-                        '<div class="crs-mat-item-name">' + esc(cl.name) + ' <span class="kn-code-id" style="font-size:10.5px;">' + esc(cl.id) + '</span></div>' +
-                        '<div class="crs-mat-item-sub">' + esc(cl.schedule || "—") + ' · ' + esc(cl.timeSlot || "—") + ' · Sĩ số ' + activeStu + '/17</div>' +
-                      '</div>' +
-                      '<span class="chip ' + stChip + '">' + stLbl + '</span>' +
-                    '</div>'
-                  );
-                }).join("") +
-              '</div>'
-            : '<div class="crs-mat-group-empty">Chưa có lớp học nào được mở cho khóa học này.</div>') +
-        '</div>' +
+        (canEdit
+          ? '<div class="mt-16">' +
+              '<div style="font-weight:700;font-size:13px;margin-bottom:8px;color:var(--text);">Các lớp học thuộc khóa học này (' + clsInfo.total + ')</div>' +
+              (clsInfo.list.length
+                ? '<div class="crs-mat-list" style="max-height:240px;overflow-y:auto;">' +
+                    clsInfo.list.map(function (cl) {
+                      var activeStu = (cl.students || []).filter(function (s) { return !s.droppedAt; }).length;
+                      var stLbl = cl.ended ? 'Đã kết thúc' : (cl.status === 'draft' ? 'Nháp' : cl.status === 'waiting' ? 'Chờ khai giảng' : 'Đang học');
+                      var stChip = cl.ended ? 'chip-muted' : (cl.status === 'draft' ? 'chip-warn' : 'chip-ok');
+                      return (
+                        '<div class="crs-mat-item" style="padding:8px 11px;">' +
+                          '<div class="crs-mat-item-main">' +
+                            '<div class="crs-mat-item-name">' + esc(cl.name) + ' <span class="kn-code-id" style="font-size:10.5px;">' + esc(cl.id) + '</span></div>' +
+                            '<div class="crs-mat-item-sub">' + esc(cl.schedule || "—") + ' · ' + esc(cl.timeSlot || "—") + ' · Sĩ số ' + activeStu + '/17</div>' +
+                          '</div>' +
+                          '<span class="chip ' + stChip + '">' + stLbl + '</span>' +
+                        '</div>'
+                      );
+                    }).join("") +
+                  '</div>'
+                : '<div class="crs-mat-group-empty">Chưa có lớp học nào được mở cho khóa học này.</div>') +
+            '</div>'
+          : (c.description
+              ? '<div class="mt-16" style="padding:12px 14px;border-radius:10px;background:#f8fbf9;border:1px solid #e4eee8;">' +
+                  '<div style="font-weight:700;font-size:12.5px;color:var(--primary);margin-bottom:4px;">Mục tiêu &amp; Chuẩn đầu ra</div>' +
+                  '<div class="text-sm" style="color:var(--text);line-height:1.55;">' + esc(c.description) + '</div>' +
+                '</div>'
+              : '')) +
       '</div>' +
       '<div class="card crs-mat-card" style="margin-bottom:0;">' +
         '<div class="card-header">' +
@@ -2050,7 +2057,9 @@ function crsRenderListView(u) {
               '</div>' +
             '</div>' +
             '<div class="crs-card-foot">' +
-              '<span class="text-muted">' + ic("book", "ic-sm") + ' ' + clsInfo.active + ' lớp đang mở · ' + clsInfo.total + ' tổng lớp từng triển khai</span>' +
+              (canEdit
+                ? '<span class="text-muted">' + ic("book", "ic-sm") + ' ' + clsInfo.active + ' lớp đang mở · ' + clsInfo.total + ' tổng lớp từng triển khai</span>'
+                : '<span class="text-muted">' + ic("file", "ic-sm") + ' ' + mats.length + ' học liệu · Phiên bản v' + (c.version || 1) + '</span>') +
               '<span class="text-muted">Cập nhật: ' + esc(formatDateShort(c.updatedAt)) + '</span>' +
             '</div>' +
           '</div>'
@@ -2075,7 +2084,7 @@ function crsRenderListView(u) {
     '<div class="stat-grid">' +
       '<div class="stat-card"><div class="stat-top"><div class="stat-val">' + String(all.length).padStart(2, "0") + '</div><div class="stat-icon">' + ic("book") + '</div></div><div class="stat-label">Tổng số khóa học</div><div class="stat-sub">Theo lộ trình chuẩn IELTS</div></div>' +
       '<div class="stat-card ok"><div class="stat-top"><div class="stat-val">' + String(totalMats).padStart(2, "0") + '</div><div class="stat-icon">' + ic("file") + '</div></div><div class="stat-label">Tài liệu giảng dạy</div><div class="stat-sub">Giáo trình, slide &amp; audio</div></div>' +
-      '<div class="stat-card warn"><div class="stat-top"><div class="stat-val">' + String(totalActiveClasses).padStart(2, "0") + '</div><div class="stat-icon">' + ic("users") + '</div></div><div class="stat-label">Lớp học đang triển khai</div><div class="stat-sub">Áp dụng theo khung khóa học</div></div>' +
+      (canEdit ? '<div class="stat-card warn"><div class="stat-top"><div class="stat-val">' + String(totalActiveClasses).padStart(2, "0") + '</div><div class="stat-icon">' + ic("users") + '</div></div><div class="stat-label">Lớp học đang triển khai</div><div class="stat-sub">Áp dụng theo khung khóa học</div></div>' : '') +
     '</div>' +
     '<div class="card">' +
       '<div class="toolbar-row">' +
