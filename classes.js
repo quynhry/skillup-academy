@@ -641,6 +641,15 @@ function renderClassListView(u) {
 }
 
 /* ==================== 2.2 Tạo lớp mới (Giáo vụ trưởng) ==================== */
+function clsGetUserCampus(u) {
+  if (u && u.campus) return u.campus;
+  var addr = String((u && u.address) || "");
+  for (var i = 0; i < CLS_CAMPUSES.length; i++) {
+    if (addr.indexOf(CLS_CAMPUSES[i]) !== -1) return CLS_CAMPUSES[i];
+  }
+  return CLS_CAMPUSES[0] || "Cơ sở Chùa Bộc";
+}
+
 function clsOpenCreatePage(presetCourse) {
   clsInitState();
   UI.cls.mode = "create";
@@ -651,7 +660,7 @@ function clsOpenCreatePage(presetCourse) {
     timeSlot: "",
     startDate: "",
     totalSessions: "",
-    campus: "",
+    campus: clsGetUserCampus(currentUser()),
     room: "",
     gvuId: "",
     staffId: "",
@@ -892,14 +901,8 @@ function renderClassCreatePage(u) {
 
         '<div class="kn-form-row-2 mt-12">' +
           '<div>' +
-            '<label class="field-label" for="cc-campus" style="margin-top:0;">Cơ sở đào tạo <span style="color:var(--danger)">*</span></label>' +
-            '<select id="cc-campus" class="input' + (errs.campus ? ' is-error' : '') + '" onchange="clsCreateFieldChange(false)">' +
-              '<option value=""' + (!d.campus ? " selected" : "") + '>-- Chọn cơ sở --</option>' +
-              CLS_CAMPUSES.map(function (cp) {
-                return '<option value="' + esc(cp) + '"' + (d.campus === cp ? " selected" : "") + '>' + esc(cp) + '</option>';
-              }).join("") +
-            '</select>' +
-            clsRenderFieldErr(errs.campus) +
+            '<label class="field-label" for="cc-campus" style="margin-top:0;">Cơ sở đào tạo</label>' +
+            '<input id="cc-campus" class="input" value="' + esc(d.campus || clsGetUserCampus(currentUser())) + '" readonly disabled>' +
           '</div>' +
           '<div>' +
             '<label class="field-label" for="cc-room" style="margin-top:0;">Phòng học</label>' +
@@ -3612,11 +3615,7 @@ function renderClassEditPage(u) {
         '<div class="kn-form-row-2 mt-12">' +
           '<div>' +
             '<label class="field-label" for="ce-campus" style="margin-top:0;">Cơ sở đào tạo</label>' +
-            '<select id="ce-campus" class="input" onchange="clsSyncEditDraft()">' +
-              CLS_CAMPUSES.map(function (cp) {
-                return '<option value="' + esc(cp) + '"' + (d.campus === cp ? " selected" : "") + '>' + esc(cp) + '</option>';
-              }).join("") +
-            '</select>' +
+            '<input id="ce-campus" class="input" value="' + esc(d.campus) + '" readonly disabled>' +
           '</div>' +
           '<div>' +
             '<label class="field-label" for="ce-room" style="margin-top:0;">Phòng học</label>' +
