@@ -5869,6 +5869,11 @@ function formatVnDateTimeInputText(el) {
     if (mt) return { text: mt[1] + ":" + mt[2], empty: false };
     return { text: "--:--", empty: true };
   }
+  if (el && el.type === "datetime-local") {
+    var mdt = val.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+    if (mdt) return { text: mdt[3] + "/" + mdt[2] + "/" + mdt[1] + " " + mdt[4] + ":" + mdt[5], empty: false };
+    return { text: "dd/mm/yyyy --:--", empty: true };
+  }
   return { text: val, empty: !val };
 }
 
@@ -5886,7 +5891,7 @@ function syncVnDateTimeInputs() {
   if (typeof document === "undefined" || !document.querySelectorAll) return;
   var root = $("root");
   if (!root || !root.querySelectorAll) return;
-  var inputs = root.querySelectorAll('input[type="date"], input[type="time"]');
+  var inputs = root.querySelectorAll('input[type="date"], input[type="time"], input[type="datetime-local"]');
   for (var i = 0; i < inputs.length; i++) {
     var el = inputs[i];
     if (!el.parentNode) continue;
