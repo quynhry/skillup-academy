@@ -3,7 +3,7 @@
    Tuân thủ đầy đủ BR01 – BR15 (Quy trình Điểm danh AS-IS & TO-BE)
    ========================================================================== */
 
-var STORAGE_KEY = "skillup_attendance_db_v26";
+var STORAGE_KEY = "skillup_attendance_db_v27";
 var DAY_MS = 86400000;
 var HOUR_MS = 3600000;
 
@@ -142,8 +142,8 @@ function createInitialDB() {
       status: "active",
       ended: false,
       privateHolidays: [
-        { id: "PHOL-001", date: "2026-11-27", reason: "Bảo trì hệ thống điện phòng P302", createdBy: "GVU001", createdAt: now - 10 * DAY_MS },
-        { id: "PHOL-002", date: "2026-12-18", reason: "Giảng viên tham dự hội thảo chuyên môn IELTS", createdBy: "GVU001", createdAt: now - 2 * DAY_MS }
+        { id: "PHOL-001", date: "2026-11-27", startDate: "2026-11-27", endDate: "2026-11-27", reason: "Bảo trì hệ thống điện phòng P302", note: "", createdBy: "GVU001", createdAt: now - 10 * DAY_MS },
+        { id: "PHOL-002", date: "2026-12-18", startDate: "2026-12-18", endDate: "2026-12-18", reason: "Giảng viên tham dự hội thảo chuyên môn IELTS", note: "", createdBy: "GVU001", createdAt: now - 2 * DAY_MS }
       ],
       students: [
         { id: "HV001", droppedAt: null },
@@ -1560,9 +1560,9 @@ function createInitialDB() {
   ];
 
   var commonHolidays = [
-    { id: "CHOL-001", date: "2026-11-20", name: "Ngày Nhà giáo Việt Nam 20/11", note: "Toàn trung tâm nghỉ lịch dạy tối 20/11", createdBy: "GVT001", createdAt: now - 30 * DAY_MS },
-    { id: "CHOL-002", date: "2027-01-01", name: "Tết Dương lịch 2027", note: "Nghỉ lễ theo quy định Nhà nước", createdBy: "GVT001", createdAt: now - 15 * DAY_MS },
-    { id: "CHOL-003", date: "2027-02-17", name: "Nghỉ Tết Nguyên đán (Mùng 1)", note: "Lịch nghỉ Tết toàn hệ thống SkillUp Academy", createdBy: "GVT001", createdAt: now - 12 * DAY_MS }
+    { id: "CHOL-001", date: "2026-11-20", startDate: "2026-11-20", endDate: "2026-11-20", name: "Ngày Nhà giáo Việt Nam 20/11", note: "Toàn trung tâm nghỉ lịch dạy tối 20/11", createdBy: "GVT001", createdAt: now - 30 * DAY_MS },
+    { id: "CHOL-002", date: "2027-01-01", startDate: "2027-01-01", endDate: "2027-01-01", name: "Tết Dương lịch 2027", note: "Nghỉ lễ theo quy định Nhà nước", createdBy: "GVT001", createdAt: now - 15 * DAY_MS },
+    { id: "CHOL-003", date: "2027-02-15", startDate: "2027-02-15", endDate: "2027-02-21", name: "Nghỉ Tết Nguyên đán 2027", note: "Lịch nghỉ Tết Nguyên đán toàn hệ thống SkillUp Academy (7 ngày)", createdBy: "GVT001", createdAt: now - 12 * DAY_MS }
   ];
 
   var scheduleAuditLogs = [

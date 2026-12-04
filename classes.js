@@ -157,10 +157,65 @@ function clsGetScheduleDays(scheduleKey) {
   return found ? found.days : [1, 3, 5];
 }
 
+function clsHolidayStart(h) {
+  return (h && (h.startDate || h.date)) || "";
+}
+
+function clsHolidayEnd(h) {
+  return (h && (h.endDate || h.startDate || h.date)) || "";
+}
+
+function clsHolidayExpandDates(h) {
+  var s = clsHolidayStart(h);
+  var e = clsHolidayEnd(h);
+  var dCur = clsParseDate(s);
+  var dEnd = clsParseDate(e) || dCur;
+  if (!dCur) return [];
+  if (dEnd.getTime() < dCur.getTime()) dEnd = new Date(dCur.getTime());
+  var out = [];
+  var guard = 0;
+  while (dCur.getTime() <= dEnd.getTime() && guard < 60) {
+    guard++;
+    out.push(clsFormatISO(dCur));
+    dCur.setDate(dCur.getDate() + 1);
+  }
+  return out;
+}
+
+function clsHolidayDayCount(h) {
+  var s = clsParseDate(clsHolidayStart(h));
+  var e = clsParseDate(clsHolidayEnd(h)) || s;
+  if (!s) return 0;
+  var diff = Math.round((e.getTime() - s.getTime()) / 86400000);
+  return diff >= 0 ? diff + 1 : 1;
+}
+
+function clsHolidayRangeLabel(h) {
+  var s = clsHolidayStart(h);
+  var e = clsHolidayEnd(h);
+  if (!s) return "—";
+  if (!e || s === e) return clsFormatVN(s);
+  return clsFormatVN(s) + " → " + clsFormatVN(e);
+}
+
+function clsHolidaySubLabel(h) {
+  var cnt = clsHolidayDayCount(h);
+  var s = clsHolidayStart(h);
+  if (cnt <= 1) return clsWeekdayVN(s) + " · 1 ngày";
+  return cnt + " ngày nghỉ";
+}
+
+function clsHolidayRangesOverlap(s1, e1, s2, e2) {
+  if (!s1 || !e1 || !s2 || !e2) return false;
+  return s1 <= e2 && s2 <= e1;
+}
+
 function clsGetCommonHolidayMap() {
   var map = {};
   (DB.commonHolidays || []).forEach(function (h) {
-    map[h.date] = h;
+    clsHolidayExpandDates(h).forEach(function (iso) {
+      map[iso] = h;
+    });
   });
   return map;
 }
@@ -169,7 +224,11 @@ function clsGenerateSchedule(startDate, scheduleKey, totalSessions, extraPrivate
   var days = clsGetScheduleDays(scheduleKey);
   var commonMap = clsGetCommonHolidayMap();
   var privMap = {};
-  (extraPrivateHolidays || []).forEach(function (h) { privMap[h.date] = h; });
+  (extraPrivateHolidays || []).forEach(function (h) {
+    clsHolidayExpandDates(h).forEach(function (iso) {
+      privMap[iso] = h;
+    });
+  });
 
   var cur = clsParseDate(startDate);
   if (!cur || !totalSessions || totalSessions < 1) {
@@ -2631,24 +2690,45 @@ function renderClassDetailPage(u) {
 }
 
 /* ==================== 2.7 Quản lý Lịch nghỉ chung (Giáo vụ trưởng) ==================== */
+function clsSyncHolidayEndMin(startId, endId) {
+  var sEl = $(startId);
+  var eEl = $(endId);
+  if (!sEl || !eEl) return;
+  if (sEl.value && (!eEl.value || eEl.value < sEl.value)) {
+    eEl.value = sEl.value;
+  }
+  if (sEl.value) eEl.min = sEl.value;
+}
+
 function clsOpenCommonHolidayModal(holId) {
   var existing = holId ? (DB.commonHolidays || []).find(function (h) { return h.id === holId; }) : null;
-  var isPast = existing ? clsIsPastOrStarted(existing.date) : false;
+  var exStart = existing ? clsHolidayStart(existing) : "";
+  var exEnd = existing ? clsHolidayEnd(existing) : "";
+  var isPast = existing ? clsIsPastOrStarted(exStart) : false;
 
   UI.modal =
     '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
-      '<div class="modal-box" style="max-width:480px;">' +
+      '<div class="modal-box" style="max-width:500px;">' +
         '<div class="modal-head"><h3>' + (existing ? "Chỉnh sửa ngày nghỉ chung" : "Thêm mới ngày nghỉ chung") + '</h3><button type="button" class="popup-close-x" style="position:static;" onclick="closeModal()">' + ic("x") + '</button></div>' +
         (isPast
-          ? '<div class="alert alert-warn mt-12" style="padding:10px 12px;font-size:12.5px;">' + ic("lock", "ic-sm") + '<div>Ngày nghỉ này đã bắt đầu hoặc đã qua nên <b>khóa trường Ngày nghỉ</b>. Bạn chỉ có thể chỉnh sửa Tên ngày nghỉ và Ghi chú (không làm thay đổi lịch học đã diễn ra).</div></div>'
+          ? '<div class="alert alert-warn mt-12" style="padding:10px 12px;font-size:12.5px;">' + ic("lock", "ic-sm") + '<div>Ngày nghỉ này đã bắt đầu hoặc đã qua nên <b>khóa khoảng thời gian nghỉ</b>. Bạn chỉ có thể chỉnh sửa Tên ngày nghỉ và Ghi chú (không làm thay đổi lịch học đã diễn ra).</div></div>'
           : '') +
         '<form class="mt-12" onsubmit="clsSaveCommonHoliday(event,\'' + esc(holId || "") + '\')" novalidate>' +
-          '<label class="field-label" for="chol-date" style="margin-top:0;">Ngày nghỉ <span style="color:var(--danger)">*</span></label>' +
-          '<input id="chol-date" class="input" type="date" value="' + esc(existing ? existing.date : "") + '" ' + (isPast ? "disabled" : "") + '>' +
-          '<div id="chol-date-err" class="field-error"></div>' +
+          '<div class="kn-form-row-2">' +
+            '<div>' +
+              '<label class="field-label" for="chol-start" style="margin-top:0;">Từ ngày <span style="color:var(--danger)">*</span></label>' +
+              '<input id="chol-start" class="input" type="date" value="' + esc(exStart) + '" ' + (isPast ? "disabled" : 'onchange="clsSyncHolidayEndMin(\'chol-start\',\'chol-end\')"') + '>' +
+              '<div id="chol-start-err" class="field-error"></div>' +
+            '</div>' +
+            '<div>' +
+              '<label class="field-label" for="chol-end" style="margin-top:0;">Đến ngày <span style="color:var(--danger)">*</span></label>' +
+              '<input id="chol-end" class="input" type="date" value="' + esc(exEnd) + '" ' + (isPast ? "disabled" : (exStart ? ('min="' + esc(exStart) + '"') : "")) + '>' +
+              '<div id="chol-end-err" class="field-error"></div>' +
+            '</div>' +
+          '</div>' +
 
           '<label class="field-label" for="chol-name">Tên ngày nghỉ <span style="color:var(--danger)">*</span></label>' +
-          '<input id="chol-name" class="input" placeholder="VD: Nghỉ lễ Giỗ Tổ Hùng Vương" value="' + esc(existing ? existing.name : "") + '">' +
+          '<input id="chol-name" class="input" placeholder="VD: Nghỉ lễ Giỗ Tổ Hùng Vương / Tết Nguyên đán" value="' + esc(existing ? existing.name : "") + '">' +
           '<div id="chol-name-err" class="field-error"></div>' +
 
           '<label class="field-label" for="chol-note">Ghi chú</label>' +
@@ -2667,24 +2747,44 @@ function clsOpenCommonHolidayModal(holId) {
 function clsSaveCommonHoliday(e, holId) {
   if (e) e.preventDefault();
   var existing = holId ? (DB.commonHolidays || []).find(function (h) { return h.id === holId; }) : null;
-  var isPast = existing ? clsIsPastOrStarted(existing.date) : false;
+  var exStart = existing ? clsHolidayStart(existing) : "";
+  var exEnd = existing ? clsHolidayEnd(existing) : "";
+  var isPast = existing ? clsIsPastOrStarted(exStart) : false;
 
-  var dateVal = isPast ? existing.date : (($("chol-date") ? $("chol-date").value : "").trim());
+  var startVal = isPast ? exStart : (($("chol-start") ? $("chol-start").value : "").trim());
+  var endVal = isPast ? exEnd : (($("chol-end") ? $("chol-end").value : "").trim() || startVal);
   var nameVal = ($("chol-name") ? $("chol-name").value : "").trim();
   var noteVal = ($("chol-note") ? $("chol-note").value : "").trim();
 
   var hasErr = false;
-  if (!dateVal) {
-    setFieldError("chol-date", "Vui lòng chọn ngày nghỉ");
+  if (!startVal) {
+    setFieldError("chol-start", "Vui lòng chọn ngày bắt đầu nghỉ");
     hasErr = true;
-  } else if (!isPast && clsIsPastOrStarted(dateVal)) {
-    setFieldError("chol-date", "Ngày nghỉ phải là ngày chưa bắt đầu (sau hôm nay)");
-    hasErr = true;
-  } else if ((DB.commonHolidays || []).some(function (h) { return h.id !== holId && h.date === dateVal; })) {
-    setFieldError("chol-date", "Ngày nghỉ này đã trùng với một ngày nghỉ chung đã khai báo");
+  } else if (!isPast && clsIsPastOrStarted(startVal)) {
+    setFieldError("chol-start", "Ngày bắt đầu nghỉ phải sau hôm nay");
     hasErr = true;
   } else {
-    clearFieldError("chol-date");
+    clearFieldError("chol-start");
+  }
+
+  if (!endVal) {
+    setFieldError("chol-end", "Vui lòng chọn ngày kết thúc nghỉ");
+    hasErr = true;
+  } else if (startVal && endVal < startVal) {
+    setFieldError("chol-end", "Đến ngày phải lớn hơn hoặc bằng Từ ngày");
+    hasErr = true;
+  } else {
+    clearFieldError("chol-end");
+  }
+
+  if (!hasErr && !isPast) {
+    var overlap = (DB.commonHolidays || []).find(function (h) {
+      return h.id !== holId && clsHolidayRangesOverlap(startVal, endVal, clsHolidayStart(h), clsHolidayEnd(h));
+    });
+    if (overlap) {
+      setFieldError("chol-start", "Khoảng thời gian nghỉ bị trùng với ngày nghỉ chung \"" + overlap.name + "\" (" + clsHolidayRangeLabel(overlap) + ")");
+      hasErr = true;
+    }
   }
 
   if (!nameVal) {
@@ -2696,13 +2796,15 @@ function clsSaveCommonHoliday(e, holId) {
   if (hasErr) return;
 
   var actor = currentUser();
-  var dateChanged = !existing || existing.date !== dateVal;
-  var oldDate = existing ? existing.date : "";
+  var dateChanged = !existing || exStart !== startVal || exEnd !== endVal;
+  var oldRange = existing ? clsHolidayRangeLabel(existing) : "";
   var oldName = existing ? existing.name : "";
   var oldNote = existing ? (existing.note || "") : "";
 
   if (existing) {
-    existing.date = dateVal;
+    existing.date = startVal;
+    existing.startDate = startVal;
+    existing.endDate = endVal;
     existing.name = nameVal;
     existing.note = noteVal;
   } else {
@@ -2710,24 +2812,27 @@ function clsSaveCommonHoliday(e, holId) {
     DB.nextHolidaySeq = seq + 1;
     DB.commonHolidays.push({
       id: "CHOL-" + String(seq).padStart(3, "0"),
-      date: dateVal,
+      date: startVal,
+      startDate: startVal,
+      endDate: endVal,
       name: nameVal,
       note: noteVal,
       createdBy: actor.id,
       createdAt: Date.now()
     });
   }
+  var newRange = clsHolidayRangeLabel({ startDate: startVal, endDate: endVal });
 
   var affected = [];
   if (dateChanged) {
     var reason = existing
-      ? ("Điều chỉnh ngày nghỉ chung \"" + nameVal + "\" (" + clsFormatVN(oldDate) + " → " + clsFormatVN(dateVal) + ")")
-      : ("Thêm mới ngày nghỉ chung: " + nameVal + " (" + clsFormatVN(dateVal) + ")");
+      ? ("Điều chỉnh ngày nghỉ chung \"" + nameVal + "\" (" + oldRange + " → " + newRange + ")")
+      : ("Thêm mới ngày nghỉ chung: " + nameVal + " (" + newRange + ")");
     affected = clsRecalculateAffectedClasses(reason, "common", null, actor.id);
   } else if (existing && (oldName !== nameVal || oldNote !== noteVal)) {
     (DB.classes || []).forEach(function (c) {
       if (c.ended || clsGetStatus(c) === "ended") return;
-      clsAddAuditLog(c.id, "Cập nhật thông tin ngày nghỉ chung (" + clsFormatVN(dateVal) + ")", "Cập nhật tên/ghi chú ngày nghỉ chung toàn trung tâm (không thay đổi lịch học).", actor.id, {
+      clsAddAuditLog(c.id, "Cập nhật thông tin ngày nghỉ chung (" + newRange + ")", "Cập nhật tên/ghi chú ngày nghỉ chung toàn trung tâm (không thay đổi lịch học).", actor.id, {
         category: "holiday",
         badgeLabel: "Lịch nghỉ chung",
         changes: [
@@ -2742,9 +2847,9 @@ function clsSaveCommonHoliday(e, holId) {
   toast(
     existing
       ? (dateChanged
-          ? ("Đã cập nhật ngày nghỉ chung và tự động điều chỉnh lịch " + affected.length + " lớp bị ảnh hưởng.")
+          ? ("Đã cập nhật ngày nghỉ chung (" + newRange + ") và tự động điều chỉnh lịch " + affected.length + " lớp bị ảnh hưởng.")
           : "Đã cập nhật tên/ghi chú ngày nghỉ chung (không thay đổi lịch học).")
-      : ("Đã thêm ngày nghỉ chung " + clsFormatVN(dateVal) + " và tự động điều chỉnh " + affected.length + " lớp bị ảnh hưởng.")
+      : ("Đã thêm ngày nghỉ chung " + newRange + " và tự động điều chỉnh " + affected.length + " lớp bị ảnh hưởng.")
   );
   render();
 }
@@ -2752,7 +2857,7 @@ function clsSaveCommonHoliday(e, holId) {
 function clsConfirmDeleteCommonHoliday(holId) {
   var h = (DB.commonHolidays || []).find(function (x) { return x.id === holId; });
   if (!h) return;
-  if (clsIsPastOrStarted(h.date)) {
+  if (clsIsPastOrStarted(clsHolidayStart(h))) {
     toast("Không thể xóa ngày nghỉ đã bắt đầu hoặc đã qua.", "error");
     return;
   }
@@ -2762,7 +2867,7 @@ function clsConfirmDeleteCommonHoliday(holId) {
         '<button type="button" class="popup-close-x" onclick="closeModal()">' + ic("x") + '</button>' +
         '<div class="popup-icon-circle">' + ic("trash", "ic-lg") + '</div>' +
         '<h3>Xác nhận xóa ngày nghỉ chung</h3>' +
-        '<p>Bạn có chắc chắn muốn xóa ngày nghỉ <b>' + esc(h.name) + ' (' + clsFormatVN(h.date) + ')</b>? Hệ thống sẽ tự động tính lại lịch học các buổi chưa diễn ra cho những lớp bị ảnh hưởng và gửi thông báo.</p>' +
+        '<p>Bạn có chắc chắn muốn xóa ngày nghỉ <b>' + esc(h.name) + ' (' + clsHolidayRangeLabel(h) + ')</b>? Hệ thống sẽ tự động tính lại lịch học các buổi chưa diễn ra cho những lớp bị ảnh hưởng và gửi thông báo.</p>' +
         '<div class="popup-alert-actions">' +
           '<button type="button" class="btn btn-ghost" onclick="closeModal()">Hủy</button>' +
           '<button type="button" class="btn btn-danger" onclick="clsDoDeleteCommonHoliday(\'' + esc(h.id) + '\')">' + ic("trash", "ic-sm") + ' Xác nhận xóa</button>' +
@@ -2774,9 +2879,9 @@ function clsConfirmDeleteCommonHoliday(holId) {
 
 function clsDoDeleteCommonHoliday(holId) {
   var h = (DB.commonHolidays || []).find(function (x) { return x.id === holId; });
-  if (!h || clsIsPastOrStarted(h.date)) return;
+  if (!h || clsIsPastOrStarted(clsHolidayStart(h))) return;
   DB.commonHolidays = (DB.commonHolidays || []).filter(function (x) { return x.id !== holId; });
-  var affected = clsRecalculateAffectedClasses("Xóa ngày nghỉ chung: " + h.name + " (" + clsFormatVN(h.date) + ")", "common", null, currentUser().id);
+  var affected = clsRecalculateAffectedClasses("Xóa ngày nghỉ chung: " + h.name + " (" + clsHolidayRangeLabel(h) + ")", "common", null, currentUser().id);
   saveDB(DB);
   UI.modal = null;
   toast("Đã xóa ngày nghỉ chung và tự động tính lại lịch cho " + affected.length + " lớp bị ảnh hưởng.");
@@ -2785,27 +2890,29 @@ function clsDoDeleteCommonHoliday(holId) {
 
 function renderCommonHolidaysView(u) {
   var list = (DB.commonHolidays || []).slice().sort(function (a, b) {
-    var ap = clsIsPastOrStarted(a.date) ? 1 : 0;
-    var bp = clsIsPastOrStarted(b.date) ? 1 : 0;
+    var sa = clsHolidayStart(a);
+    var sb = clsHolidayStart(b);
+    var ap = clsIsPastOrStarted(sa) ? 1 : 0;
+    var bp = clsIsPastOrStarted(sb) ? 1 : 0;
     if (ap !== bp) return ap - bp;
-    return a.date.localeCompare(b.date);
+    return sa.localeCompare(sb);
   });
   return (
     '<div class="kicker">QUẢN LÝ ĐÀO TẠO / LỊCH NGHỈ CHUNG</div>' +
     '<div class="page-header">' +
-      '<div><h1>Quản lý lịch nghỉ chung</h1><p>Thiết lập ngày nghỉ toàn trung tâm. Khi thay đổi, hệ thống tự động đẩy lịch học các buổi chưa diễn ra và đồng bộ sang điểm danh.</p></div>' +
+      '<div><h1>Quản lý lịch nghỉ chung</h1><p>Thiết lập ngày nghỉ toàn trung tâm (từ ngày đến ngày). Khi thay đổi, hệ thống tự động đẩy lịch học các buổi chưa diễn ra và đồng bộ sang điểm danh.</p></div>' +
       '<button type="button" class="btn btn-primary btn-lg" onclick="clsOpenCommonHolidayModal()">' + ic("plus", "ic-sm") + ' Thêm ngày nghỉ chung</button>' +
     '</div>' +
     renderClassesTopTabs(u) +
     '<div class="card-table-shell">' +
       '<div class="card-table-head"><h3 class="card-title" style="margin:0;">Danh sách ngày nghỉ chung (' + list.length + ')</h3></div>' +
       (list.length
-        ? '<div class="table-wrap"><table class="data-table compact"><thead><tr><th>Ngày nghỉ</th><th>Tên ngày nghỉ</th><th>Ghi chú</th><th>Trạng thái</th><th style="text-align:right;">Thao tác</th></tr></thead><tbody>' +
+        ? '<div class="table-wrap"><table class="data-table compact"><thead><tr><th>Thời gian nghỉ</th><th>Tên ngày nghỉ</th><th>Ghi chú</th><th>Trạng thái</th><th style="text-align:right;">Thao tác</th></tr></thead><tbody>' +
             list.map(function (h) {
-              var isPast = clsIsPastOrStarted(h.date);
+              var isPast = clsIsPastOrStarted(clsHolidayStart(h));
               return (
                 '<tr>' +
-                  '<td><b>' + clsFormatVN(h.date) + '</b><div class="text-muted" style="font-size:11.5px;">' + clsWeekdayVN(h.date) + '</div></td>' +
+                  '<td><b>' + clsHolidayRangeLabel(h) + '</b><div class="text-muted" style="font-size:11.5px;">' + clsHolidaySubLabel(h) + '</div></td>' +
                   '<td><b>' + esc(h.name) + '</b></td>' +
                   '<td class="text-sm text-muted">' + esc(h.note || "—") + '</td>' +
                   '<td>' + (isPast ? '<span class="chip chip-muted">Đã qua (khóa ngày)</span>' : '<span class="chip chip-ok">Chưa bắt đầu</span>') + '</td>' +
@@ -2831,20 +2938,31 @@ function clsOpenPrivateHolidayModal(classId, pholId) {
   var cls = getClass(classId);
   if (!cls) return;
   var existing = pholId ? (cls.privateHolidays || []).find(function (h) { return h.id === pholId; }) : null;
-  var isPast = existing ? clsIsPastOrStarted(existing.date) : false;
+  var exStart = existing ? clsHolidayStart(existing) : "";
+  var exEnd = existing ? clsHolidayEnd(existing) : "";
+  var isPast = existing ? clsIsPastOrStarted(exStart) : false;
 
   UI.modal =
     '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
-      '<div class="modal-box" style="max-width:480px;">' +
+      '<div class="modal-box" style="max-width:500px;">' +
         '<div class="modal-head"><h3>' + (existing ? "Chỉnh sửa ngày nghỉ riêng" : "Thêm mới ngày nghỉ riêng") + '</h3><button type="button" class="popup-close-x" style="position:static;" onclick="closeModal()">' + ic("x") + '</button></div>' +
         '<div class="text-muted mt-8" style="font-size:12.5px;">Áp dụng riêng cho lớp <b>' + esc(cls.name) + ' (' + esc(cls.id) + ')</b> · Tự động điều chỉnh lịch và thông báo tới Nhân sự lớp &amp; Học viên.</div>' +
         (isPast
-          ? '<div class="alert alert-warn mt-12" style="padding:10px 12px;font-size:12.5px;">' + ic("lock", "ic-sm") + '<div>Ngày nghỉ đã bắt đầu hoặc đã qua nên <b>khóa trường Ngày nghỉ</b>. Chỉ được chỉnh sửa Lý do nghỉ và Ghi chú.</div></div>'
+          ? '<div class="alert alert-warn mt-12" style="padding:10px 12px;font-size:12.5px;">' + ic("lock", "ic-sm") + '<div>Ngày nghỉ đã bắt đầu hoặc đã qua nên <b>khóa khoảng thời gian nghỉ</b>. Chỉ được chỉnh sửa Lý do nghỉ và Ghi chú.</div></div>'
           : '') +
         '<form class="mt-12" onsubmit="clsSavePrivateHoliday(event,\'' + esc(classId) + '\',\'' + esc(pholId || "") + '\')" novalidate>' +
-          '<label class="field-label" for="phol-date" style="margin-top:0;">Ngày nghỉ <span style="color:var(--danger)">*</span></label>' +
-          '<input id="phol-date" class="input" type="date" value="' + esc(existing ? existing.date : "") + '" ' + (isPast ? "disabled" : "") + '>' +
-          '<div id="phol-date-err" class="field-error"></div>' +
+          '<div class="kn-form-row-2">' +
+            '<div>' +
+              '<label class="field-label" for="phol-start" style="margin-top:0;">Từ ngày <span style="color:var(--danger)">*</span></label>' +
+              '<input id="phol-start" class="input" type="date" value="' + esc(exStart) + '" ' + (isPast ? "disabled" : 'onchange="clsSyncHolidayEndMin(\'phol-start\',\'phol-end\')"') + '>' +
+              '<div id="phol-start-err" class="field-error"></div>' +
+            '</div>' +
+            '<div>' +
+              '<label class="field-label" for="phol-end" style="margin-top:0;">Đến ngày <span style="color:var(--danger)">*</span></label>' +
+              '<input id="phol-end" class="input" type="date" value="' + esc(exEnd) + '" ' + (isPast ? "disabled" : (exStart ? ('min="' + esc(exStart) + '"') : "")) + '>' +
+              '<div id="phol-end-err" class="field-error"></div>' +
+            '</div>' +
+          '</div>' +
 
           '<label class="field-label" for="phol-reason">Lý do nghỉ</label>' +
           '<input id="phol-reason" class="input" placeholder="VD: Bảo trì phòng học hoặc điều chỉnh lịch giảng viên..." value="' + esc(existing ? (existing.reason || "") : "") + '">' +
@@ -2868,63 +2986,89 @@ function clsSavePrivateHoliday(e, classId, pholId) {
   if (!cls) return;
   cls.privateHolidays = cls.privateHolidays || [];
   var existing = pholId ? cls.privateHolidays.find(function (h) { return h.id === pholId; }) : null;
-  var isPast = existing ? clsIsPastOrStarted(existing.date) : false;
+  var exStart = existing ? clsHolidayStart(existing) : "";
+  var exEnd = existing ? clsHolidayEnd(existing) : "";
+  var isPast = existing ? clsIsPastOrStarted(exStart) : false;
 
-  var dateVal = isPast ? existing.date : (($("phol-date") ? $("phol-date").value : "").trim());
+  var startVal = isPast ? exStart : (($("phol-start") ? $("phol-start").value : "").trim());
+  var endVal = isPast ? exEnd : (($("phol-end") ? $("phol-end").value : "").trim() || startVal);
   var reasonVal = ($("phol-reason") ? $("phol-reason").value : "").trim();
   var noteVal = ($("phol-note") ? $("phol-note").value : "").trim();
 
-  if (!dateVal) {
-    setFieldError("phol-date", "Vui lòng chọn ngày nghỉ riêng");
-    return;
+  var hasErr = false;
+  if (!startVal) {
+    setFieldError("phol-start", "Vui lòng chọn ngày bắt đầu nghỉ");
+    hasErr = true;
+  } else if (!isPast && clsIsPastOrStarted(startVal)) {
+    setFieldError("phol-start", "Ngày bắt đầu nghỉ phải sau hôm nay");
+    hasErr = true;
+  } else {
+    clearFieldError("phol-start");
   }
-  if (!isPast && clsIsPastOrStarted(dateVal)) {
-    setFieldError("phol-date", "Ngày nghỉ phải sau ngày hiện tại");
-    return;
+
+  if (!endVal) {
+    setFieldError("phol-end", "Vui lòng chọn ngày kết thúc nghỉ");
+    hasErr = true;
+  } else if (startVal && endVal < startVal) {
+    setFieldError("phol-end", "Đến ngày phải lớn hơn hoặc bằng Từ ngày");
+    hasErr = true;
+  } else {
+    clearFieldError("phol-end");
   }
-  if (cls.privateHolidays.some(function (h) { return h.id !== pholId && h.date === dateVal; })) {
-    setFieldError("phol-date", "Ngày nghỉ này đã trùng với ngày nghỉ riêng đã khai báo của lớp");
-    return;
+
+  if (!hasErr && !isPast) {
+    var dupPriv = cls.privateHolidays.find(function (h) {
+      return h.id !== pholId && clsHolidayRangesOverlap(startVal, endVal, clsHolidayStart(h), clsHolidayEnd(h));
+    });
+    if (dupPriv) {
+      setFieldError("phol-start", "Khoảng thời gian nghỉ bị trùng với ngày nghỉ riêng đã khai báo (" + clsHolidayRangeLabel(dupPriv) + ")");
+      hasErr = true;
+    }
   }
-  clearFieldError("phol-date");
+  if (hasErr) return;
 
   var actor = currentUser();
-  var dateChanged = !existing || existing.date !== dateVal;
-  var oldDate = existing ? existing.date : "";
+  var dateChanged = !existing || exStart !== startVal || exEnd !== endVal;
+  var oldRange = existing ? clsHolidayRangeLabel(existing) : "";
   var oldReason = existing ? (existing.reason || "") : "";
   var oldNote = existing ? (existing.note || "") : "";
 
   if (existing) {
-    existing.date = dateVal;
+    existing.date = startVal;
+    existing.startDate = startVal;
+    existing.endDate = endVal;
     existing.reason = reasonVal;
     existing.note = noteVal;
   } else {
     cls.privateHolidays.push({
       id: "PHOL-" + String(Date.now()).slice(-5),
-      date: dateVal,
+      date: startVal,
+      startDate: startVal,
+      endDate: endVal,
       reason: reasonVal || "Ngày nghỉ riêng của lớp",
       note: noteVal,
       createdBy: actor.id,
       createdAt: Date.now()
     });
   }
+  var newRange = clsHolidayRangeLabel({ startDate: startVal, endDate: endVal });
 
   if (dateChanged) {
     var msg = existing
-      ? ("Điều chỉnh ngày nghỉ riêng lớp " + cls.name + " (" + clsFormatVN(oldDate) + " → " + clsFormatVN(dateVal) + ")")
-      : ("Thêm ngày nghỉ riêng: " + (reasonVal || "Nghỉ buổi học") + " (" + clsFormatVN(dateVal) + ")");
+      ? ("Điều chỉnh ngày nghỉ riêng lớp " + cls.name + " (" + oldRange + " → " + newRange + ")")
+      : ("Thêm ngày nghỉ riêng: " + (reasonVal || "Nghỉ buổi học") + " (" + newRange + ")");
     var affPriv = clsRecalculateAffectedClasses(msg, "private", cls.id, actor.id);
     if (!affPriv.length) {
       clsAddAuditLog(cls.id, msg, "Ghi nhận ngày nghỉ riêng của lớp (không rơi vào buổi học cần dời lịch).", actor.id, {
         category: "holiday",
         badgeLabel: "Lịch nghỉ riêng",
         changes: existing
-          ? [{ field: "Ngày nghỉ riêng", oldVal: clsFormatVN(oldDate), newVal: clsFormatVN(dateVal) }]
-          : [{ field: "Ngày nghỉ riêng", oldVal: "Chưa có", newVal: clsFormatVN(dateVal) + " (" + (reasonVal || "Ngày nghỉ riêng") + ")" }]
+          ? [{ field: "Thời gian nghỉ riêng", oldVal: oldRange, newVal: newRange }]
+          : [{ field: "Thời gian nghỉ riêng", oldVal: "Chưa có", newVal: newRange + " (" + (reasonVal || "Ngày nghỉ riêng") + ")" }]
       });
     }
   } else if (existing && (oldReason !== reasonVal || oldNote !== noteVal)) {
-    clsAddAuditLog(cls.id, "Cập nhật thông tin ngày nghỉ riêng (" + clsFormatVN(dateVal) + ")", "Cập nhật lý do / ghi chú ngày nghỉ riêng của lớp.", actor.id, {
+    clsAddAuditLog(cls.id, "Cập nhật thông tin ngày nghỉ riêng (" + newRange + ")", "Cập nhật lý do / ghi chú ngày nghỉ riêng của lớp.", actor.id, {
       category: "holiday",
       badgeLabel: "Lịch nghỉ riêng",
       changes: [
@@ -2936,7 +3080,7 @@ function clsSavePrivateHoliday(e, classId, pholId) {
   saveDB(DB);
   UI.modal = null;
   toast(dateChanged
-    ? "Đã lưu ngày nghỉ riêng, tự động dời lịch học, đồng bộ điểm danh và gửi thông báo tới Nhân sự lớp & Học viên."
+    ? "Đã lưu ngày nghỉ riêng (" + newRange + "), tự động dời lịch học, đồng bộ điểm danh và gửi thông báo tới Nhân sự lớp & Học viên."
     : "Đã cập nhật lý do ngày nghỉ riêng.");
   render();
 }
@@ -2944,7 +3088,7 @@ function clsSavePrivateHoliday(e, classId, pholId) {
 function clsConfirmDeletePrivateHoliday(classId, pholId) {
   var cls = getClass(classId);
   var h = cls ? (cls.privateHolidays || []).find(function (x) { return x.id === pholId; }) : null;
-  if (!h || clsIsPastOrStarted(h.date)) return;
+  if (!h || clsIsPastOrStarted(clsHolidayStart(h))) return;
 
   UI.modal =
     '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
@@ -2952,7 +3096,7 @@ function clsConfirmDeletePrivateHoliday(classId, pholId) {
         '<button type="button" class="popup-close-x" onclick="closeModal()">' + ic("x") + '</button>' +
         '<div class="popup-icon-circle">' + ic("trash", "ic-lg") + '</div>' +
         '<h3>Xác nhận xóa ngày nghỉ riêng</h3>' +
-        '<p>Xóa ngày nghỉ <b>' + clsFormatVN(h.date) + '</b> của lớp <b>' + esc(cls.name) + '</b>? Hệ thống sẽ tự động tính lại các buổi học chưa diễn ra và gửi thông báo tới Nhân sự lớp &amp; Học viên.</p>' +
+        '<p>Xóa lịch nghỉ <b>' + clsHolidayRangeLabel(h) + '</b> của lớp <b>' + esc(cls.name) + '</b>? Hệ thống sẽ tự động tính lại các buổi học chưa diễn ra và gửi thông báo tới Nhân sự lớp &amp; Học viên.</p>' +
         '<div class="popup-alert-actions">' +
           '<button type="button" class="btn btn-ghost" onclick="closeModal()">Hủy</button>' +
           '<button type="button" class="btn btn-danger" onclick="clsDoDeletePrivateHoliday(\'' + esc(classId) + '\',\'' + esc(pholId) + '\')">' + ic("trash", "ic-sm") + ' Xác nhận xóa</button>' +
@@ -2966,14 +3110,15 @@ function clsDoDeletePrivateHoliday(classId, pholId) {
   var cls = getClass(classId);
   if (!cls) return;
   var h = (cls.privateHolidays || []).find(function (x) { return x.id === pholId; });
-  if (!h || clsIsPastOrStarted(h.date)) return;
+  if (!h || clsIsPastOrStarted(clsHolidayStart(h))) return;
   cls.privateHolidays = (cls.privateHolidays || []).filter(function (x) { return x.id !== pholId; });
-  var affDelPriv = clsRecalculateAffectedClasses("Xóa ngày nghỉ riêng ngày " + clsFormatVN(h.date) + " của lớp " + cls.name, "private", cls.id, currentUser().id);
+  var rangeLbl = clsHolidayRangeLabel(h);
+  var affDelPriv = clsRecalculateAffectedClasses("Xóa ngày nghỉ riêng " + rangeLbl + " của lớp " + cls.name, "private", cls.id, currentUser().id);
   if (!affDelPriv.length) {
-    clsAddAuditLog(cls.id, "Xóa ngày nghỉ riêng ngày " + clsFormatVN(h.date), "Đã gỡ ngày nghỉ riêng khỏi lịch của lớp.", currentUser().id, {
+    clsAddAuditLog(cls.id, "Xóa ngày nghỉ riêng " + rangeLbl, "Đã gỡ ngày nghỉ riêng khỏi lịch của lớp.", currentUser().id, {
       category: "holiday",
       badgeLabel: "Lịch nghỉ riêng",
-      changes: [{ field: "Ngày nghỉ riêng", oldVal: clsFormatVN(h.date) + " (" + (h.reason || "Nghỉ riêng") + ")", newVal: "Đã xóa" }]
+      changes: [{ field: "Thời gian nghỉ riêng", oldVal: rangeLbl + " (" + (h.reason || "Nghỉ riêng") + ")", newVal: "Đã xóa" }]
     });
   }
   saveDB(DB);
@@ -2985,10 +3130,12 @@ function clsDoDeletePrivateHoliday(classId, pholId) {
 function renderPrivateHolidaysTab(cls, u) {
   var canEdit = u.role === "gvu" && cls.gvuId === u.id;
   var list = (cls.privateHolidays || []).slice().sort(function (a, b) {
-    var ap = clsIsPastOrStarted(a.date) ? 1 : 0;
-    var bp = clsIsPastOrStarted(b.date) ? 1 : 0;
+    var sa = clsHolidayStart(a);
+    var sb = clsHolidayStart(b);
+    var ap = clsIsPastOrStarted(sa) ? 1 : 0;
+    var bp = clsIsPastOrStarted(sb) ? 1 : 0;
     if (ap !== bp) return ap - bp;
-    return a.date.localeCompare(b.date);
+    return sa.localeCompare(sb);
   });
 
   return (
@@ -3002,13 +3149,13 @@ function renderPrivateHolidaysTab(cls, u) {
           : '<span class="chip chip-muted">Chế độ xem</span>') +
       '</div>' +
       (list.length
-        ? '<div class="table-wrap"><table class="data-table compact"><thead><tr><th>Ngày nghỉ</th><th>Lý do nghỉ</th><th>Trạng thái</th>' + (canEdit ? '<th style="text-align:right;">Thao tác</th>' : '') + '</tr></thead><tbody>' +
+        ? '<div class="table-wrap"><table class="data-table compact"><thead><tr><th>Thời gian nghỉ</th><th>Lý do nghỉ</th><th>Trạng thái</th>' + (canEdit ? '<th style="text-align:right;">Thao tác</th>' : '') + '</tr></thead><tbody>' +
             list.map(function (h) {
-              var isPast = clsIsPastOrStarted(h.date);
+              var isPast = clsIsPastOrStarted(clsHolidayStart(h));
               return (
                 '<tr>' +
-                  '<td><b>' + clsFormatVN(h.date) + '</b><div class="text-muted" style="font-size:11.5px;">' + clsWeekdayVN(h.date) + '</div></td>' +
-                  '<td class="text-sm">' + esc(h.reason || "—") + '</td>' +
+                  '<td><b>' + clsHolidayRangeLabel(h) + '</b><div class="text-muted" style="font-size:11.5px;">' + clsHolidaySubLabel(h) + '</div></td>' +
+                  '<td class="text-sm"><div>' + esc(h.reason || "—") + '</div>' + (h.note ? '<div class="text-muted" style="font-size:11.5px;margin-top:2px;">' + esc(h.note) + '</div>' : '') + '</td>' +
                   '<td>' + (isPast ? '<span class="chip chip-muted">Đã qua (khóa ngày)</span>' : '<span class="chip chip-ok">Chưa bắt đầu</span>') + '</td>' +
                   (canEdit
                     ? '<td style="text-align:right;white-space:nowrap;">' +
@@ -4498,10 +4645,24 @@ function handleClassesScreenRoute(sc) {
     clsOpenCommonHolidayModal("CHOL-001");
     return true;
   }
+  if (sc === "cls_holiday_common_add") {
+    loginAs(getUser("GVT001"));
+    navigateTo("classes");
+    clsOpenList("holidays");
+    clsOpenCommonHolidayModal();
+    return true;
+  }
   if (sc === "cls_holidays_private") {
     loginAs(getUser("GVU001"));
     navigateTo("classes");
     clsOpenDetail("IELTS-65-K12", "private_holidays");
+    return true;
+  }
+  if (sc === "cls_holiday_private_add") {
+    loginAs(getUser("GVU001"));
+    navigateTo("classes");
+    clsOpenDetail("IELTS-65-K12", "private_holidays");
+    clsOpenPrivateHolidayModal("IELTS-65-K12");
     return true;
   }
   if (sc === "cls_schedule_logs") {
