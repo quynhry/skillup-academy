@@ -509,6 +509,20 @@ function crsRenderUploadMaterialModal() {
   render();
 }
 
+function crsInferMaterialCategory(m) {
+  if (m && m.categoryLabel) return m.categoryLabel;
+  var n = String((m && m.name) || "").toLowerCase();
+  if (n.indexOf("giáo trình") !== -1 || n.indexOf("cambridge") !== -1 || n.indexOf("mindset") !== -1) return "Giáo trình / Sách giáo khoa";
+  if (n.indexOf("bộ đề") !== -1 || n.indexOf("bài tập") !== -1 || n.indexOf("workbook") !== -1 || n.indexOf("bank") !== -1 || n.indexOf("mock") !== -1) return "Bộ đề luyện tập / Đáp án";
+  return "Tài liệu học tập / Bài giảng";
+}
+
+function crsToggleEditMatIdx(idx) {
+  var d = crsEnsureState().draft;
+  if (!d) return;
+  d.editingMatIdx = (d.editingMatIdx === idx) ? null : idx;
+  render();
+}
 function crsDraftUploadMaterial(inputEl) {
   var d = crsEnsureState().draft;
   if (!d) return;
@@ -1152,22 +1166,39 @@ function crsRenderFormView(u) {
 
   var matRowsHtml = (d.materials || []).length
     ? d.materials.map(function (m, idx) {
+        var isEditingMat = d.editingMatIdx === idx;
+        var catLbl = crsInferMaterialCategory(m);
+        if (isEditingMat) {
+          return (
+            '<div class="crs-mat-item editing">' +
+              '<input class="input crs-mat-name-input" value="' + esc(m.name) + '" placeholder="Tên tài liệu..." oninput="crsDraftUpdateMaterial(' + idx + ',\'name\',this.value)">' +
+              '<div class="crs-mat-edit-meta">' +
+                '<select class="input" style="width:92px;height:30px;padding:3px 8px;font-size:12px;" onchange="crsDraftUpdateMaterial(' + idx + ',\'type\',this.value)">' +
+                  CRS_MATERIAL_TYPES.map(function (tp) {
+                    return '<option value="' + tp + '"' + (m.type === tp ? " selected" : "") + '>' + tp + '</option>';
+                  }).join("") +
+                '</select>' +
+                '<span class="text-muted" style="font-size:11.5px;">' + esc(m.size || "2.0 MB") + '</span>' +
+                '<button type="button" class="btn btn-primary btn-xs" style="margin-left:auto;" onclick="crsToggleEditMatIdx(' + idx + ')">Xong</button>' +
+              '</div>' +
+            '</div>'
+          );
+        }
         return (
-          '<div class="crs-mat-edit-row">' +
-            '<input class="input crs-mat-name-input" value="' + esc(m.name) + '" placeholder="Tên tài liệu..." oninput="crsDraftUpdateMaterial(' + idx + ',\'name\',this.value)">' +
-            '<div class="crs-mat-edit-meta">' +
-              '<select class="input" style="width:92px;height:32px;padding:4px 8px;font-size:12.5px;" onchange="crsDraftUpdateMaterial(' + idx + ',\'type\',this.value)">' +
-                CRS_MATERIAL_TYPES.map(function (tp) {
-                  return '<option value="' + tp + '"' + (m.type === tp ? " selected" : "") + '>' + tp + '</option>';
-                }).join("") +
-              '</select>' +
-              '<span class="text-muted" style="font-size:12px;">' + esc(m.size || "2.0 MB") + '</span>' +
-              '<button type="button" class="btn btn-danger-soft btn-xs" style="margin-left:auto;" onclick="crsDraftRemoveMaterial(' + idx + ')" title="Gỡ tài liệu">' + ic("trash", "ic-sm") + ' Gỡ</button>' +
+          '<div class="crs-mat-item">' +
+            '<span class="crs-mat-type-badge type-' + esc(String(m.type || "PDF").toLowerCase()) + '">' + esc(m.type || "PDF") + '</span>' +
+            '<div class="crs-mat-item-main">' +
+              '<div class="crs-mat-item-name" title="' + esc(m.name) + '">' + esc(m.name) + '</div>' +
+              '<div class="crs-mat-item-sub">' + esc(catLbl) + ' · ' + esc(m.size || "2.0 MB") + '</div>' +
+            '</div>' +
+            '<div class="tbl-icon-actions">' +
+              '<button type="button" class="tbl-icon-btn" onclick="crsToggleEditMatIdx(' + idx + ')" title="Đổi tên / loại tệp">' + ic("edit") + '</button>' +
+              '<button type="button" class="tbl-icon-btn danger" onclick="crsDraftRemoveMaterial(' + idx + ')" title="Gỡ học liệu">' + ic("trash") + '</button>' +
             '</div>' +
           '</div>'
         );
       }).join("")
-    : '<div class="empty-state" style="padding:20px 12px;">Chưa có tài liệu nào được chọn. Bạn có thể tải tệp lên hoặc chọn nhanh từ thư viện bên dưới.</div>';
+    : '<div class="empty-state" style="padding:28px 12px;">Chưa có học liệu nào được đính kèm cho khóa học này.</div>';
 
   return (
     '<div class="mb-12"><button type="button" class="btn btn-ghost btn-sm" onclick="crsBackToList()">' + ic("arrowLeft", "ic-sm") + ' Quay lại danh sách khóa học</button></div>' +
@@ -1256,22 +1287,11 @@ function crsRenderFormView(u) {
             '<button type="button" class="btn btn-soft btn-sm" onclick="crsOpenUploadMaterialModal({target:\'course\',courseId:\'' + esc(st.editingId || "") + '\',fromCourseForm:true})">' + ic("upload", "ic-sm") + ' Thêm học liệu</button>' +
           '</div>' +
           '<div class="crs-mat-list mb-12">' + matRowsHtml + '</div>' +
-          '<div class="crs-add-mat-bar">' +
-            '<select class="input" style="width:88px;height:36px;padding:6px 8px;" onchange="crsDraftSet(\'newMatType\',this.value)">' +
-              CRS_MATERIAL_TYPES.map(function (tp) { return '<option value="' + tp + '"' + (d.newMatType === tp ? " selected" : "") + '>' + tp + '</option>'; }).join("") +
-            '</select>' +
-            '<input class="input" style="flex:1;min-width:120px;height:36px;" placeholder="Nhập tên tài liệu mới..." value="' + esc(d.newMatName || "") + '" oninput="crsDraftSet(\'newMatName\',this.value)">' +
-            '<button type="button" class="btn btn-white btn-sm" onclick="crsDraftAddCustomMaterial()">Thêm</button>' +
-          '</div>' +
-          '<div class="mt-12">' +
-            '<div class="text-muted mb-8"><b>Chọn nhanh từ kho tài liệu trung tâm:</b></div>' +
-            '<div class="flex gap-6 wrap">' +
-              CRS_LIBRARY_MATERIALS.map(function (lib, idx) {
-                return '<button type="button" class="quick-chip" onclick="crsDraftAddQuickMaterial(' + idx + ')">+ ' + esc(lib.name) + '</button>';
-              }).join("") +
-            '</div>' +
-          '</div>' +
-          '<div class="flex justify-end gap-8 mt-auto pt-16" style="padding-top:16px;margin-top:auto;border-top:1px solid var(--border);">' +
+          '<button type="button" class="crs-mat-drop-cta" onclick="crsOpenUploadMaterialModal({courseId:\'' + esc(st.editingId || "") + '\',fromCourseForm:true})">' +
+            '<span class="crs-mat-drop-ic">' + ic("upload", "ic-sm") + '</span>' +
+            '<span><b>Tải lên học liệu mới</b><span class="text-muted" style="display:block;font-size:11.5px;font-weight:400;">Giáo trình, bài giảng, bộ đề luyện tập (PDF, Word, Slide, Audio, Ảnh...)</span></span>' +
+          '</button>' +
+          '<div class="flex justify-end gap-8" style="padding-top:16px;margin-top:auto;border-top:1px solid var(--border);">' +
             '<button type="button" class="btn btn-ghost" onclick="crsBackToList()">Hủy</button>' +
             '<button type="submit" class="btn btn-primary">' + ic("check", "ic-sm") + ' Lưu thay đổi</button>' +
           '</div>' +
