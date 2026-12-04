@@ -3,7 +3,7 @@
    Tuân thủ đầy đủ BR01 – BR15 (Quy trình Điểm danh AS-IS & TO-BE)
    ========================================================================== */
 
-var STORAGE_KEY = "skillup_attendance_db_v27";
+var STORAGE_KEY = "skillup_attendance_db_v28";
 var DAY_MS = 86400000;
 var HOUR_MS = 3600000;
 
@@ -637,18 +637,185 @@ function createInitialDB() {
   }));
 
   var notifications = [
+    /* --- Học viên (HV001) --- */
+    {
+      id: "NT-HV-1",
+      to: "HV001",
+      category: "retake",
+      type: "ok",
+      title: "Mở đợt Đăng ký học lại (DOT-DK-001)",
+      body: "Trung tâm đã mở đợt Đăng ký học lại từ 03/12/2026 đến 06/12/2026. Vui lòng truy cập mục Đăng ký học lại để chọn lớp phù hợp cùng trình độ.",
+      at: now - 3 * HOUR_MS,
+      read: false
+    },
+    {
+      id: "NT-HV-2",
+      to: "HV001",
+      category: "schedule",
+      type: "warn",
+      title: "Điều chỉnh lịch học (Ngày nghỉ riêng) – IELTS Intensive 6.5 – K12",
+      body: "Lớp nghỉ ngày 18/12/2026 (Giảng viên tham dự hội thảo chuyên môn IELTS). Buổi học được tự động dời sang lịch kế tiếp và đã đồng bộ điểm danh.",
+      at: now - 1 * DAY_MS + 4 * HOUR_MS,
+      read: false
+    },
+    {
+      id: "NT-HV-3",
+      to: "HV001",
+      category: "schedule",
+      type: "warn",
+      title: "Điều chỉnh lịch học (Ngày nghỉ chung) – Nghỉ Tết Nguyên đán 2027",
+      body: "Toàn trung tâm nghỉ Tết từ 15/02/2027 đến 21/02/2027 (7 ngày). Lịch học các buổi chưa diễn ra và ngày kết thúc dự kiến của lớp IELTS Intensive 6.5 – K12 đã được cập nhật.",
+      at: now - 2 * DAY_MS + 5 * HOUR_MS,
+      read: false
+    },
+    {
+      id: "NT-HV-4",
+      to: "HV001",
+      category: "retake",
+      type: "ok",
+      title: "Xác nhận đăng ký lớp học lại – Pre-IELTS 5.0 – K15",
+      body: "Bạn đã đăng ký thành công vào lớp học lại Pre-IELTS 5.0 – K15 (Thứ 7–CN · 14:00 – 16:00, khai giảng 20/12/2026).",
+      at: now - 2 * DAY_MS + 3 * HOUR_MS,
+      read: true
+    },
     {
       id: "NT-1",
       to: "HV001",
+      category: "attendance",
       type: "info",
       title: "Kết quả điểm danh – IELTS Intensive 6.5 – K12 (Buổi 4)",
       body: "Bạn được ghi nhận trạng thái Vắng tại Buổi 4 (Speaking Part 2 – Cue Card Structuring).",
       at: now - 2 * DAY_MS + 2 * HOUR_MS,
+      read: true
+    },
+    /* --- Giáo vụ thường (GVU001) --- */
+    {
+      id: "NT-GVU-1",
+      to: "GVU001",
+      category: "class",
+      type: "ok",
+      title: "Phân công phụ trách lớp mới – IELTS Intensive 6.5 – K15",
+      body: "Giáo vụ trưởng Lê Minh Trang đã phân công bạn làm Giáo vụ phụ trách lớp IELTS Intensive 6.5 – K15 (B2-SK007-221226-230227 · Khai giảng 22/12/2026 · 12/17 HV).",
+      at: now - 2 * HOUR_MS,
       read: false
     },
     {
+      id: "NT-GVU-2",
+      to: "GVU001",
+      category: "schedule",
+      type: "warn",
+      title: "Điều chỉnh lịch học (Ngày nghỉ chung) – Nghỉ Tết Nguyên đán 2027",
+      body: "Ngày nghỉ chung 15/02/2027 → 21/02/2027 đã tự động dời lịch các buổi chưa diễn ra và đồng bộ điểm danh cho lớp IELTS Intensive 6.5 – K12 và Pre-IELTS 5.0 – K08.",
+      at: now - 1 * DAY_MS + 3 * HOUR_MS,
+      read: false
+    },
+    {
+      id: "NT-GVU-3",
+      to: "GVU001",
+      category: "class",
+      type: "info",
+      title: "Học viên ngừng học – IELTS Intensive 6.5 – K12",
+      body: "Học viên Phạm Khánh Linh (HV004) đã được cập nhật trạng thái Ngừng học (sĩ số còn 12/17 HV). Email xác nhận đã được gửi tới học viên.",
+      at: now - 3 * DAY_MS,
+      read: true
+    },
+    {
+      id: "NT-GVU-4",
+      to: "GVU001",
+      category: "class",
+      type: "info",
+      title: "Thay đổi phân công Nhân sự lớp – IELTS Intensive 6.5 – K12",
+      body: "Giáo vụ trưởng đã cập nhật Nhân sự lớp phụ trách và cấp quyền truy cập danh sách lớp, điểm danh, BTVN cho nhân sự mới.",
+      at: now - 5 * DAY_MS,
+      read: true
+    },
+    /* --- Nhân sự lớp (GV001) --- */
+    {
+      id: "NT-NSL-1",
+      to: "GV001",
+      category: "class",
+      type: "ok",
+      title: "Phân công giảng dạy lớp mới – IELTS Intensive 6.5 – K17",
+      body: "Bạn vừa được phân công làm Nhân sự lớp phụ trách lớp IELTS Intensive 6.5 – K17 (B2-SK009-261226-270227 · Thứ 7–CN · 08:30 – 10:30 · 17/17 HV).",
+      at: now - 4 * HOUR_MS,
+      read: false
+    },
+    {
+      id: "NT-NSL-2",
+      to: "GV001",
+      category: "schedule",
+      type: "warn",
+      title: "Điều chỉnh lịch học (Ngày nghỉ riêng) – IELTS Intensive 6.5 – K12",
+      body: "Giáo vụ Đặng Phương Nam đã thêm ngày nghỉ riêng 18/12/2026 (Giảng viên tham dự hội thảo chuyên môn IELTS). Lịch học và danh sách buổi điểm danh đã tự động cập nhật.",
+      at: now - 1 * DAY_MS + 4 * HOUR_MS,
+      read: false
+    },
+    {
+      id: "NT-NSL-3",
+      to: "GV001",
+      category: "schedule",
+      type: "warn",
+      title: "Điều chỉnh lịch học (Ngày nghỉ chung) – Nghỉ Tết Nguyên đán 2027",
+      body: "Lịch nghỉ chung 15/02/2027 → 21/02/2027 đã tự động đẩy lịch các buổi học của lớp IELTS Intensive 6.5 – K12 và Pre-IELTS 5.0 – K08.",
+      at: now - 2 * DAY_MS + 5 * HOUR_MS,
+      read: false
+    },
+    {
+      id: "NT-NSL-4",
+      to: "GV001",
+      category: "class",
+      type: "info",
+      title: "Cập nhật sĩ số lớp – IELTS Intensive 6.5 – K12",
+      body: "Học viên Phạm Khánh Linh (HV004) chuyển trạng thái Ngừng học (bảo toàn lịch sử điểm danh các buổi trước đó). Sĩ số hiện tại: 12/17 HV.",
+      at: now - 3 * DAY_MS,
+      read: true
+    },
+    /* --- Giáo vụ trưởng (GVT001) --- */
+    {
+      id: "NT-GVT-1",
+      to: "GVT001",
+      category: "class",
+      type: "warn",
+      title: "Cảnh báo gửi email kích hoạt thất bại – IELTS Intensive 6.5 – K15",
+      body: "Có 1 trường hợp gửi email kích hoạt tài khoản thất bại (HV018) và 3 tài khoản chưa kích hoạt. Vui lòng kiểm tra tab Kích hoạt tài khoản để gửi lại hoặc tải DS chuyển CSKH.",
+      at: now - 1 * HOUR_MS,
+      read: false
+    },
+    {
+      id: "NT-GVT-2",
+      to: "GVT001",
+      category: "class",
+      type: "ok",
+      title: "Lớp mới sẵn sàng khai giảng – IELTS Intensive 6.5 – K15",
+      body: "Lớp B2-SK007-221226-230227 đã hoàn tất nhập 12/17 học viên, chuyển sang trạng thái Chờ khai giảng và đồng bộ sang Điểm danh & BTVN.",
+      at: now - 6 * HOUR_MS,
+      read: false
+    },
+    {
+      id: "NT-GVT-3",
+      to: "GVT001",
+      category: "schedule",
+      type: "info",
+      title: "Đồng bộ lịch nghỉ chung toàn trung tâm – Nghỉ Tết Nguyên đán 2027",
+      body: "Đã tự động điều chỉnh lịch học chưa diễn ra và gửi thông báo tới Giáo vụ phụ trách, Nhân sự lớp và toàn bộ học viên của các lớp bị ảnh hưởng.",
+      at: now - 2 * DAY_MS,
+      read: false
+    },
+    {
+      id: "NT-GVT-4",
+      to: "GVT001",
+      category: "retake",
+      type: "ok",
+      title: "Đã mở đợt Đăng ký học lại (DOT-DK-001)",
+      body: "Đợt đăng ký học lại từ 03/12/2026 đến 06/12/2026 đã mở và gửi thông báo tới danh sách học viên không đạt đầu ra đủ điều kiện.",
+      at: now - 3 * DAY_MS,
+      read: true
+    },
+    /* --- Các HV khác --- */
+    {
       id: "NT-2",
       to: "HV002",
+      category: "attendance",
       type: "warn",
       title: "Cảnh báo số buổi vắng – IELTS Intensive 6.5 – K12",
       body: "Bạn đã đạt 2 buổi Vắng tại lớp IELTS Intensive 6.5 – K12 (Buổi 1 và Buổi 4). Vui lòng chú ý chuyên cần để bảo đảm điều kiện cam kết đầu ra tại SkillUp Academy.",
@@ -658,6 +825,7 @@ function createInitialDB() {
     {
       id: "NT-3",
       to: "HV003",
+      category: "attendance",
       type: "info",
       title: "Điều chỉnh điểm danh – IELTS Intensive 6.5 – K12 (Buổi 2)",
       body: "Kết quả điểm danh Buổi 2 của bạn đã được Nhân sự lớp Phạm Gia Huy điều chỉnh từ Vắng sang Có mặt.",

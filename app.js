@@ -1880,12 +1880,51 @@ function studentBackToClasses() {
   render();
 }
 
+function notifResolveCategory(n) {
+  if (n && n.category) return n.category;
+  var txt = ((n && n.title) ? n.title : "") + " " + ((n && n.body) ? n.body : "");
+  var low = txt.toLowerCase();
+  if (low.indexOf("học lại") !== -1 || low.indexOf("chuyển lớp") !== -1 || low.indexOf("hủy lớp") !== -1) return "retake";
+  if (low.indexOf("lịch học") !== -1 || low.indexOf("ngày nghỉ") !== -1 || low.indexOf("dời lịch") !== -1) return "schedule";
+  if (low.indexOf("lớp mới") !== -1 || low.indexOf("phân công") !== -1 || low.indexOf("ngừng học") !== -1 || low.indexOf("kích hoạt") !== -1 || low.indexOf("sĩ số") !== -1 || low.indexOf("bàn giao") !== -1) return "class";
+  return "attendance";
+}
+
+function notifCategoryMeta(cat) {
+  if (cat === "class") return { label: "Lớp & Phân công", chip: "chip-pr" };
+  if (cat === "schedule") return { label: "Lịch học & Ngày nghỉ", chip: "chip-warn" };
+  if (cat === "retake") return { label: "Học lại", chip: "chip-ok" };
+  return { label: "Điểm danh & Khác", chip: "chip-info" };
+}
+
 function openNotifDrawer() {
   UI.drawer = "notif";
+  if (!UI.notifFilter) UI.notifFilter = "all";
+  render();
+}
+
+function openNotificationsPage() {
+  UI.drawer = null;
+  if (!UI.notifFilter) UI.notifFilter = "all";
+  navigateTo("notifications");
+}
+
+function markAllNotifsRead() {
   var u = currentUser();
+  if (!u) return;
   DB.notifications.forEach(function (n) { if (n.to === u.id) n.read = true; });
   saveDB(DB);
+  toast("Đã đánh dấu tất cả thông báo là đã đọc.");
   render();
+}
+
+function markOneNotifRead(notifId) {
+  var n = (DB.notifications || []).find(function (x) { return x.id === notifId; });
+  if (n && !n.read) {
+    n.read = true;
+    saveDB(DB);
+    render();
+  }
 }
 
 function closeDrawer() { UI.drawer = null; render(); }
@@ -4128,18 +4167,100 @@ function renderChangePasswordView() {
   );
 }
 
+function renderNotifCardItem(n) {
+  var cat = notifResolveCategory(n);
+  var meta = notifCategoryMeta(cat);
+  var cardCls = "notif-card" + (n.type === "warn" ? " warn-card" : "") + (!n.read ? " is-unread" : "");
+  return (
+    '<div class="' + cardCls + '" onclick="markOneNotifRead(\'' + esc(n.id) + '\')" style="cursor:pointer;' + (!n.read ? 'border-left:3.5px solid var(--primary);' : '') + '">' +
+      '<div class="flex items-center justify-between gap-8 wrap" style="margin-bottom:6px;">' +
+        '<div class="flex items-center gap-6">' +
+          '<span class="chip ' + meta.chip + '" style="font-size:11px;padding:2px 8px;">' + meta.label + '</span>' +
+          (!n.read ? '<span class="chip chip-dot chip-ok" style="font-size:10.5px;padding:1px 7px;">Mới</span>' : '') +
+        '</div>' +
+        '<span class="text-muted" style="font-size:11.5px;">' + esc(formatDateTime(n.at)) + '</span>' +
+      '</div>' +
+      '<div style="font-weight:700;font-size:13.5px;margin-bottom:4px;color:var(--text);">' + esc(n.title) + '</div>' +
+      '<div style="font-size:13px;line-height:1.5;color:var(--text-secondary);">' + esc(n.body) + '</div>' +
+    '</div>'
+  );
+}
+
 function renderNotifDrawer() {
   var u = currentUser();
-  var list = DB.notifications.filter(function (n) { return n.to === u.id; });
+  var all = DB.notifications.filter(function (n) { return n.to === u.id; });
+  var f = UI.notifFilter || "all";
+  var unread = all.filter(function (n) { return !n.read; }).length;
+  var list = all.filter(function (n) {
+    if (f === "all") return true;
+    if (f === "unread") return !n.read;
+    return notifResolveCategory(n) === f;
+  });
   return (
     '<div class="drawer-backdrop noprint" onclick="if(event.target===this)closeDrawer()">' +
-      '<div class="drawer-panel">' +
-        '<div class="flex justify-between items-center mb-12"><h3 style="margin:0;display:flex;align-items:center;gap:8px;">' + ic("bell") + ' Thông báo (' + list.length + ')</h3><button class="icon-btn" onclick="closeDrawer()">' + ic("x") + '</button></div>' +
+      '<div class="drawer-panel" style="width:460px;max-width:94vw;">' +
+        '<div class="flex justify-between items-center mb-12">' +
+          '<h3 style="margin:0;display:flex;align-items:center;gap:8px;">' + ic("bell") + ' Thông báo (' + all.length + ')</h3>' +
+          '<div class="flex items-center gap-6">' +
+            '<button type="button" class="btn btn-ghost btn-sm" onclick="openNotificationsPage()">Toàn màn hình</button>' +
+            '<button class="icon-btn" onclick="closeDrawer()">' + ic("x") + '</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="flex items-center justify-between gap-8 wrap mb-12">' +
+          '<div class="kn-pill-tabs" style="flex-wrap:wrap;">' +
+            '<button type="button" class="kn-pill-tab ' + (f === "all" ? "active" : "") + '" onclick="UI.notifFilter=\'all\';render()">Tất cả</button>' +
+            '<button type="button" class="kn-pill-tab ' + (f === "class" ? "active" : "") + '" onclick="UI.notifFilter=\'class\';render()">Lớp học</button>' +
+            '<button type="button" class="kn-pill-tab ' + (f === "schedule" ? "active" : "") + '" onclick="UI.notifFilter=\'schedule\';render()">Lịch học</button>' +
+            '<button type="button" class="kn-pill-tab ' + (f === "retake" ? "active" : "") + '" onclick="UI.notifFilter=\'retake\';render()">Học lại</button>' +
+          '</div>' +
+          (unread > 0 ? '<button type="button" class="btn-link" style="font-size:12px;" onclick="markAllNotifsRead()">Đọc tất cả (' + unread + ')</button>' : '') +
+        '</div>' +
         (list.length
-          ? list.map(function (n) {
-              return '<div class="notif-card ' + (n.type === "warn" ? "warn-card" : "") + '"><div style="font-weight:700;margin-bottom:4px;">' + esc(n.title) + '</div><div>' + esc(n.body) + '</div><div class="text-muted mt-8" style="font-size:11px;">' + esc(formatDateTime(n.at)) + '</div></div>';
-            }).join("")
-          : '<div class="empty-state">Chưa có thông báo nào.</div>') +
+          ? '<div style="display:flex;flex-direction:column;gap:10px;">' + list.map(renderNotifCardItem).join("") + '</div>'
+          : '<div class="empty-state">Không có thông báo nào thuộc mục này.</div>') +
+      '</div>' +
+    '</div>'
+  );
+}
+
+function renderNotificationsPage(u) {
+  var all = DB.notifications.filter(function (n) { return n.to === u.id; });
+  var f = UI.notifFilter || "all";
+  var unread = all.filter(function (n) { return !n.read; }).length;
+  var cClass = all.filter(function (n) { return notifResolveCategory(n) === "class"; }).length;
+  var cSched = all.filter(function (n) { return notifResolveCategory(n) === "schedule"; }).length;
+  var cRetake = all.filter(function (n) { return notifResolveCategory(n) === "retake"; }).length;
+  var cAtt = all.filter(function (n) { return notifResolveCategory(n) === "attendance"; }).length;
+
+  var list = all.filter(function (n) {
+    if (f === "all") return true;
+    if (f === "unread") return !n.read;
+    return notifResolveCategory(n) === f;
+  });
+
+  return (
+    '<div class="kicker">TRUNG TÂM THÔNG BÁO</div>' +
+    '<div class="page-header">' +
+      '<div><h1>Thông báo của bạn</h1><p>Theo dõi thông báo phân công lớp, điều chỉnh lịch học do ngày nghỉ chung/riêng, đợt đăng ký học lại và điểm danh.</p></div>' +
+      (unread > 0
+        ? '<button type="button" class="btn btn-white" onclick="markAllNotifsRead()">' + ic("check", "ic-sm") + ' Đánh dấu tất cả đã đọc (' + unread + ')</button>'
+        : '') +
+    '</div>' +
+    '<div class="card-table-shell">' +
+      '<div class="card-table-head" style="gap:10px;flex-wrap:wrap;">' +
+        '<div class="kn-pill-tabs">' +
+          '<button type="button" class="kn-pill-tab ' + (f === "all" ? "active" : "") + '" onclick="UI.notifFilter=\'all\';render()">Tất cả (' + all.length + ')</button>' +
+          '<button type="button" class="kn-pill-tab ' + (f === "unread" ? "active" : "") + '" onclick="UI.notifFilter=\'unread\';render()">Chưa đọc (' + unread + ')</button>' +
+          '<button type="button" class="kn-pill-tab ' + (f === "class" ? "active" : "") + '" onclick="UI.notifFilter=\'class\';render()">Lớp &amp; Phân công (' + cClass + ')</button>' +
+          '<button type="button" class="kn-pill-tab ' + (f === "schedule" ? "active" : "") + '" onclick="UI.notifFilter=\'schedule\';render()">Lịch học &amp; Ngày nghỉ (' + cSched + ')</button>' +
+          '<button type="button" class="kn-pill-tab ' + (f === "retake" ? "active" : "") + '" onclick="UI.notifFilter=\'retake\';render()">Học lại (' + cRetake + ')</button>' +
+          '<button type="button" class="kn-pill-tab ' + (f === "attendance" ? "active" : "") + '" onclick="UI.notifFilter=\'attendance\';render()">Điểm danh &amp; Khác (' + cAtt + ')</button>' +
+        '</div>' +
+      '</div>' +
+      '<div style="padding:18px 20px;">' +
+        (list.length
+          ? '<div style="display:flex;flex-direction:column;gap:12px;">' + list.map(renderNotifCardItem).join("") + '</div>'
+          : '<div class="empty-state">Không có thông báo nào trong nhóm đã chọn.</div>') +
       '</div>' +
     '</div>'
   );
@@ -5733,7 +5854,8 @@ function renderAppView() {
     retake: u.role === "hv" ? "Đăng ký học lại" : "Quản lý đăng ký học lại",
     reports: u.role === "coo" ? "Báo cáo toàn trung tâm" : "Báo cáo cơ sở",
     profile: "Thông tin tài khoản",
-    password: "Đổi mật khẩu"
+    password: "Đổi mật khẩu",
+    notifications: "Trung tâm thông báo"
   };
   var topTitle = titleMap[UI.nav] || "Điểm danh";
   var subCrumb = "";
@@ -5782,6 +5904,8 @@ function renderAppView() {
   var mainContent = "";
   if (UI.nav === "password") {
     mainContent = renderChangePasswordView();
+  } else if (UI.nav === "notifications") {
+    mainContent = renderNotificationsPage(u);
   } else if (UI.nav === "profile") {
     mainContent = typeof renderAccountProfileHub === "function" ? renderAccountProfileHub() : renderProfileView();
   } else if (UI.nav === "users" && usrCanManageUsers(u)) {
@@ -5977,6 +6101,20 @@ function applyInitialStateParam() {
         return;
       }
       if ((sc.indexOf("cls_") === 0 || sc.indexOf("retake_") === 0) && typeof handleClassesScreenRoute === "function" && handleClassesScreenRoute(sc)) {
+        return;
+      }
+      if (sc === "notif_gvt" || sc === "notif_gvu" || sc === "notif_nsl" || sc === "notif_hv") {
+        var uidMap = { notif_gvt: "GVT001", notif_gvu: "GVU001", notif_nsl: "GV001", notif_hv: "HV001" };
+        loginAs(getUser(uidMap[sc]));
+        UI.notifFilter = "all";
+        navigateTo("notifications");
+        return;
+      }
+      if (sc === "notif_drawer") {
+        loginAs(getUser("GVU001"));
+        navigateTo("classes");
+        UI.notifFilter = "all";
+        openNotifDrawer();
         return;
       }
       if (sc === "logout_confirm" || sc === "logout_unsaved") {
