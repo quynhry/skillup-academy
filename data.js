@@ -3,7 +3,7 @@
    Tuân thủ đầy đủ BR01 – BR15 (Quy trình Điểm danh AS-IS & TO-BE)
    ========================================================================== */
 
-var STORAGE_KEY = "skillup_attendance_db_v24";
+var STORAGE_KEY = "skillup_attendance_db_v25";
 var DAY_MS = 86400000;
 var HOUR_MS = 3600000;
 
@@ -1417,6 +1417,7 @@ function createInitialDB() {
             { name: "Test3_4_Transcripts_Full.pdf", relativePath: "Audio/Test3_4_Transcripts_Full.pdf", type: "PDF", size: "8.5 MB" }
           ]
         },
+        { id: "MAT-405", name: "Giáo trình Mindset for IELTS Level 3 (Band 6.5+).pdf", type: "PDF", category: "textbook", categoryLabel: "Giáo trình / Sách giáo khoa", size: "11.4 MB" },
         {
           id: "MAT-402",
           name: "Bộ đề Writing & Reading Band 6.5–7.0+",
@@ -1432,8 +1433,26 @@ function createInitialDB() {
             { name: "Answer_Key_va_Sample_Chua_bai.docx", relativePath: "Answer_Key_va_Sample_Chua_bai.docx", type: "DOCX", size: "2.4 MB" }
           ]
         },
+        { id: "MAT-406", name: "Bộ đề Kiểm tra Giữa khóa & Cuối khóa (Kèm đáp án).pdf", type: "PDF", category: "practice", categoryLabel: "Bộ đề luyện tập / Đáp án", size: "4.1 MB" },
         { id: "MAT-403", name: "Audio Listening Intensive Section 3 & 4.mp3", type: "Audio", category: "lecture", categoryLabel: "Tài liệu học tập / Bài giảng", size: "19.2 MB" },
-        { id: "MAT-404", name: "Slide Phân tích Tiêu chí Chấm điểm Writing Task 2.pptx", type: "Slide", category: "lecture", categoryLabel: "Tài liệu học tập / Bài giảng", size: "4.5 MB" }
+        { id: "MAT-404", name: "Slide Phân tích Tiêu chí Chấm điểm Writing Task 2.pptx", type: "Slide", category: "lecture", categoryLabel: "Tài liệu học tập / Bài giảng", size: "4.5 MB" },
+        {
+          id: "MAT-407",
+          name: "Thư mục Handout Reading & Paraphrasing (Tuần 1–6)",
+          type: "Folder",
+          isFolder: true,
+          category: "lecture",
+          categoryLabel: "Tài liệu học tập / Bài giảng",
+          size: "12.8 MB",
+          fileCount: 4,
+          files: [
+            { name: "Week01_Matching_Headings.pdf", relativePath: "Week01_Matching_Headings.pdf", type: "PDF", size: "3.1 MB" },
+            { name: "Week02_Paraphrasing_Techniques.pptx", relativePath: "Week02_Paraphrasing_Techniques.pptx", type: "Slide", size: "3.6 MB" },
+            { name: "Week03_Summary_Completion.pdf", relativePath: "Week03_Summary_Completion.pdf", type: "PDF", size: "2.9 MB" },
+            { name: "Week04_Academic_Vocab_List.xlsx", relativePath: "Week04_Academic_Vocab_List.xlsx", type: "XLSX", size: "3.2 MB" }
+          ]
+        },
+        { id: "MAT-408", name: "Tài liệu Ngữ pháp Phức & Mệnh đề Quan hệ Band 6.5+.pdf", type: "PDF", category: "lecture", categoryLabel: "Tài liệu học tập / Bài giảng", size: "2.6 MB" }
       ]
     },
     {

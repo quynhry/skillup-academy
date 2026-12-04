@@ -4091,7 +4091,29 @@ table.data-table tbody tr.row-dropped { opacity: 0.62; }
 .crs-mat-groups {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
+}
+
+.crs-mat-groups-scroll {
+  max-height: 510px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.crs-detail-mat-scroll {
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.crs-mat-search-box {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.crs-mat-search-box .input {
+  height: 35px;
+  font-size: 12.5px;
 }
 
 .crs-mat-group {
@@ -4101,12 +4123,48 @@ table.data-table tbody tr.row-dropped { opacity: 0.62; }
   background: #fcfefd;
 }
 
+.crs-mat-group.collapsed .crs-mat-group-head {
+  margin-bottom: 0;
+}
+
 .crs-mat-group-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   margin-bottom: 8px;
+}
+
+.crs-mat-group-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  padding: 2px 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+  cursor: pointer;
+  min-width: 0;
+  text-align: left;
+}
+
+.crs-mat-group-chev {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-muted);
+  transition: transform 0.16s ease;
+}
+
+.crs-mat-group-chev.rot {
+  transform: rotate(-90deg);
+}
+
+.crs-mat-group-scroll {
+  max-height: 250px;
+  overflow-y: auto;
+  padding-right: 2px;
 }
 
 .crs-mat-group-title {
