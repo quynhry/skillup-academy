@@ -3234,9 +3234,7 @@ function renderScheduleLogsView(u) {
               return '<option value="' + esc(co.id) + '"' + (classFilter === co.id ? " selected" : "") + '>' + esc(co.name) + ' (' + esc(co.id) + ')</option>';
             }).join("") +
           '</select>' +
-          '<div class="search-box" style="width:240px;">' + ic("search", "ic-sm") +
-            '<input id="slog-search" type="text" placeholder="Tìm lớp, nguyên nhân, người sửa..." value="' + esc(UI.cls.schedLogQuery || "") + '" oninput="UI.cls.schedLogQuery=this.value;render()">' +
-          '</div>' +
+          '<div class="search-box" style="width:250px;"><span class="search-ic">' + ic("search", "ic-sm") + '</span><input id="slog-search" class="input" type="text" placeholder="Tìm lớp, nguyên nhân, người sửa..." value="' + esc(UI.cls.schedLogQuery || "") + '" oninput="UI.cls.schedLogQuery=this.value;render()"></div>' +
         '</div>' +
       '</div>' +
       '<div style="padding:18px 20px;">' +
