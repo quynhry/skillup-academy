@@ -24,12 +24,12 @@ function crsCalcHomeworkSpecs(totalSessions, customHomeworks, pctVal) {
 }
 
 var CRS_MATERIAL_CATEGORIES = [
-  { key: "lecture", icon: "file", title: "Tài liệu học tập / Bài giảng", desc: "PDF, Word, Excel, Slide, Hình ảnh (PNG/JPG), Audio..." },
-  { key: "textbook", icon: "book", title: "Giáo trình / Sách giáo khoa", desc: "Sách giáo trình chính khóa (có thể đính kèm các file nghe)" },
-  { key: "practice", icon: "clipboard", title: "Bộ đề luyện tập / Đáp án", desc: "Đề luyện tập PDF/Word kèm file nghe hoặc đáp án" }
+  { key: "lecture", icon: "file", shortTitle: "Bài giảng", title: "Tài liệu học tập / Bài giảng", desc: "PDF, Word, Excel, Slide, Hình ảnh (PNG/JPG), Audio..." },
+  { key: "textbook", icon: "book", shortTitle: "Giáo trình", title: "Giáo trình / Sách giáo khoa", desc: "Sách giáo trình chính khóa (có thể đính kèm các file nghe)" },
+  { key: "practice", icon: "clipboard", shortTitle: "Bộ đề", title: "Bộ đề luyện tập / Đáp án", desc: "Đề luyện tập PDF/Word kèm file nghe hoặc đáp án" }
 ];
 
-var CRS_MATERIAL_TYPES = ["PDF", "Slide", "DOCX", "Audio", "Video", "XLSX", "IMG"];
+var CRS_MATERIAL_TYPES = ["PDF", "Slide", "DOCX", "Audio", "Video", "XLSX", "IMG", "ZIP", "Folder"];
 
 var CRS_LIBRARY_MATERIALS = [
   { name: "Giáo trình IELTS Academic Reading & Listening.pdf", type: "PDF", size: "5.4 MB" },
@@ -165,6 +165,8 @@ function crsOpenCreate() {
     maxMakeups: "3",
     description: "",
     materials: [],
+    matCategoryFilter: "all",
+    expandedFolders: {},
     newMatName: "",
     newMatType: "PDF",
     errors: [],
@@ -197,6 +199,8 @@ function crsOpenEdit(courseId) {
     maxMakeups: String(c.maxMakeups != null ? c.maxMakeups : 3),
     description: c.description || "",
     materials: JSON.parse(JSON.stringify(c.materials || [])),
+    matCategoryFilter: "all",
+    expandedFolders: {},
     newMatName: "",
     newMatType: "PDF",
     errors: [],
@@ -263,15 +267,35 @@ function crsDraftSet(field, val, shouldRender) {
   if (shouldRender) render();
 }
 
+function crsDetectFileType(filename) {
+  var ext = (String(filename || "").split(".").pop() || "PDF").toUpperCase();
+  if (ext === "PPTX" || ext === "PPT") return "Slide";
+  if (ext === "MP3" || ext === "WAV" || ext === "M4A") return "Audio";
+  if (ext === "MP4" || ext === "MOV" || ext === "MKV") return "Video";
+  if (ext === "DOCX" || ext === "DOC") return "DOCX";
+  if (ext === "XLSX" || ext === "XLS" || ext === "CSV") return "XLSX";
+  if (ext === "PNG" || ext === "JPG" || ext === "JPEG" || ext === "WEBP") return "IMG";
+  if (ext === "ZIP" || ext === "RAR" || ext === "7Z") return "ZIP";
+  return "PDF";
+}
+
+function crsFormatBytes(bytes) {
+  var b = Number(bytes) || 0;
+  if (!b) return "2.1 MB";
+  if (b < 1024 * 1024) return Math.max(1, Math.round(b / 1024)) + " KB";
+  return (b / (1024 * 1024)).toFixed(1) + " MB";
+}
+
 function crsOpenUploadMaterialModal(opts) {
   opts = opts || {};
   var st = crsEnsureState();
   var selCourses = {};
   if (opts.courseId) selCourses[opts.courseId] = true;
   st.matModal = {
-    category: "lecture",
+    category: opts.category || "lecture",
     title: "",
     files: [],
+    folders: [],
     targetCourseId: opts.courseId || "",
     selectedCourses: selCourses,
     fromCourseForm: !!opts.fromCourseForm,
@@ -293,26 +317,72 @@ function crsMatHandleFiles(inputEl) {
   if (!st.matModal || !inputEl || !inputEl.files || !inputEl.files.length) return;
   for (var i = 0; i < inputEl.files.length; i++) {
     var f = inputEl.files[i];
-    var ext = (f.name.split(".").pop() || "PDF").toUpperCase();
-    var mType = ext === "PPTX" || ext === "PPT" ? "Slide"
-      : ext === "MP3" || ext === "WAV" ? "Audio"
-      : ext === "MP4" ? "Video"
-      : ext === "DOCX" || ext === "DOC" ? "DOCX"
-      : ext === "XLSX" || ext === "XLS" ? "XLSX"
-      : ext === "PNG" || ext === "JPG" || ext === "JPEG" ? "IMG"
-      : "PDF";
-    var sizeMb = f.size ? ((f.size / (1024 * 1024)).toFixed(1) + " MB") : "2.1 MB";
     st.matModal.files.push({
       id: "MAT-" + Date.now() + "-" + i,
       name: f.name,
-      type: mType,
-      size: sizeMb
+      type: crsDetectFileType(f.name),
+      size: crsFormatBytes(f.size),
+      bytes: f.size || 0
     });
   }
-  if (!st.matModal.title && st.matModal.files.length === 1) {
+  if (!st.matModal.title && st.matModal.files.length === 1 && !st.matModal.folders.length) {
     st.matModal.title = st.matModal.files[0].name.replace(/\.[^.]+$/, "");
   }
+  try { inputEl.value = ""; } catch (ex) {}
   delete st.matModal.errors.files;
+  crsRenderUploadMaterialModal();
+}
+
+function crsMatHandleFolder(inputEl) {
+  var st = crsEnsureState();
+  if (!st.matModal || !inputEl || !inputEl.files || !inputEl.files.length) return;
+  var groups = {};
+  var order = [];
+  for (var i = 0; i < inputEl.files.length; i++) {
+    var f = inputEl.files[i];
+    var rel = f.webkitRelativePath || f.name;
+    // Bỏ qua các file hệ thống ẩn (.DS_Store, Thumbs.db)
+    if (/(^|\/)(\.DS_Store|Thumbs\.db|desktop\.ini)$/i.test(rel)) continue;
+    var rootName = rel.indexOf("/") !== -1 ? rel.split("/")[0] : "Thư mục học liệu";
+    if (!groups[rootName]) {
+      groups[rootName] = { name: rootName, files: [], totalBytes: 0 };
+      order.push(rootName);
+    }
+    var subPath = rel.indexOf("/") !== -1 ? rel.slice(rootName.length + 1) : f.name;
+    groups[rootName].files.push({
+      name: f.name,
+      relativePath: subPath || f.name,
+      type: crsDetectFileType(f.name),
+      size: crsFormatBytes(f.size),
+      bytes: f.size || 0
+    });
+    groups[rootName].totalBytes += (f.size || 0);
+  }
+  st.matModal.folders = st.matModal.folders || [];
+  order.forEach(function (rootName, gi) {
+    var g = groups[rootName];
+    if (!g.files.length) return;
+    st.matModal.folders.push({
+      id: "FLD-" + Date.now() + "-" + gi,
+      name: g.name,
+      fileCount: g.files.length,
+      totalBytes: g.totalBytes,
+      size: crsFormatBytes(g.totalBytes),
+      files: g.files
+    });
+  });
+  if (!st.matModal.title && order.length === 1) {
+    st.matModal.title = order[0];
+  }
+  try { inputEl.value = ""; } catch (ex) {}
+  delete st.matModal.errors.files;
+  crsRenderUploadMaterialModal();
+}
+
+function crsMatRemoveFolder(idx) {
+  var st = crsEnsureState();
+  if (!st.matModal || !st.matModal.folders) return;
+  st.matModal.folders.splice(idx, 1);
   crsRenderUploadMaterialModal();
 }
 
@@ -396,8 +466,10 @@ function crsMatSubmit(e) {
   if (!m) return;
   var errs = {};
   var title = String(m.title || "").trim();
+  var hasFiles = m.files && m.files.length > 0;
+  var hasFolders = m.folders && m.folders.length > 0;
   if (!title) errs.title = "Vui lòng nhập tên tài liệu hoặc thư mục lưu trữ";
-  if (!m.files || !m.files.length) errs.files = "Vui lòng chọn ít nhất 1 tệp tải lên";
+  if (!hasFiles && !hasFolders) errs.files = "Vui lòng chọn ít nhất 1 tệp hoặc 1 thư mục tải lên";
   var selCourseIds = Object.keys(m.selectedCourses || {}).filter(function (k) { return m.selectedCourses[k]; });
   if (!m.fromCourseForm && !selCourseIds.length) {
     errs.target = "Vui lòng chọn ít nhất 1 khóa học áp dụng";
@@ -409,23 +481,46 @@ function crsMatSubmit(e) {
   }
 
   var catObj = CRS_MATERIAL_CATEGORIES.find(function (c) { return c.key === m.category; });
-  var catLabel = catObj ? catObj.title : "Học liệu";
-  var createdItems = m.files.map(function (f, i) {
-    return {
+  var catLabel = catObj ? catObj.title : "Tài liệu học tập / Bài giảng";
+  var createdItems = [];
+
+  (m.folders || []).forEach(function (fld, fi) {
+    createdItems.push({
+      id: "MAT-FLD-" + Date.now() + "-" + fi,
+      name: (m.folders.length === 1 && !hasFiles) ? title : (title + " – " + fld.name),
+      type: "Folder",
+      isFolder: true,
+      category: m.category,
+      categoryLabel: catLabel,
+      size: fld.size,
+      fileCount: fld.files.length,
+      files: fld.files.map(function (cf) {
+        return { name: cf.name, relativePath: cf.relativePath || cf.name, type: cf.type, size: cf.size };
+      })
+    });
+  });
+
+  (m.files || []).forEach(function (f, i) {
+    createdItems.push({
       id: "MAT-" + Date.now() + "-" + i,
-      name: m.files.length === 1 ? (title + (/\.[a-z0-9]{2,5}$/i.test(title) ? "" : ("." + f.name.split(".").pop()))) : (title + " – " + f.name),
+      name: (m.files.length === 1 && !hasFolders)
+        ? (title + (/\.[a-z0-9]{2,5}$/i.test(title) ? "" : ("." + f.name.split(".").pop())))
+        : (title + " – " + f.name),
       type: f.type,
       category: m.category,
       categoryLabel: catLabel,
       size: f.size
-    };
+    });
   });
 
   if (m.fromCourseForm && st.draft) {
     createdItems.forEach(function (it) { st.draft.materials.push(it); });
+    if (st.draft.matCategoryFilter && st.draft.matCategoryFilter !== "all" && st.draft.matCategoryFilter !== m.category) {
+      st.draft.matCategoryFilter = "all";
+    }
     UI.modal = null;
     st.matModal = null;
-    toast("Đã thêm " + createdItems.length + " học liệu vào khóa học.");
+    toast("Đã thêm " + createdItems.length + " học liệu vào nhóm \"" + catLabel + "\".");
     render();
     return;
   }
@@ -470,6 +565,9 @@ function crsRenderUploadMaterialModal() {
   var activeCourseName = m.fromCourseForm
     ? ((st.draft && st.draft.name) || (m.targetCourseId && crsGet(m.targetCourseId) ? crsGet(m.targetCourseId).name : "Khóa học đang thao tác"))
     : "";
+  var folders = m.folders || [];
+  var files = m.files || [];
+  var hasUploads = folders.length > 0 || files.length > 0;
 
   UI.modal =
     '<div class="modal-backdrop" onclick="if(event.target===this){UI.courses.matModal=null;closeModal();}">' +
@@ -500,16 +598,40 @@ function crsRenderUploadMaterialModal() {
           '<input id="crs-mat-title" class="input ' + (errs.title ? "is-error" : "") + '" placeholder="VD: Bài giảng Unit 1 - Reading / Giáo trình Mindset for IELTS..." value="' + esc(m.title) + '" oninput="crsMatSet(\'title\',this.value,false)">' +
           (errs.title ? '<div class="field-error show">' + ic("alert", "ic-sm") + '<span>' + esc(errs.title) + '</span></div>' : '') +
 
-          '<div class="crs-up-sec-label mt-14">3. Chọn tệp tải lên (PDF, Word, Excel, Slide, Audio, Ảnh PNG/JPG...) <span style="color:var(--danger)">*</span></div>' +
+          '<div class="crs-up-sec-label mt-14">3. Chọn tệp hoặc thư mục tải lên (PDF, Word, Excel, Slide, Audio, Ảnh...) <span style="color:var(--danger)">*</span></div>' +
           '<div class="crs-up-file-row">' +
             '<label class="crs-up-dashed-btn">' +
-              ic("upload", "ic-sm") + ' <span>Chọn tệp từ máy tính (có thể chọn nhiều tệp)</span>' +
-              '<input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.mp3,.wav,.png,.jpg,.jpeg,.zip" style="display:none;" onchange="crsMatHandleFiles(this)">' +
+              ic("upload", "ic-sm") + ' <span>Chọn tệp (có thể chọn nhiều)</span>' +
+              '<input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.mp3,.wav,.m4a,.mp4,.png,.jpg,.jpeg,.zip" style="display:none;" onchange="crsMatHandleFiles(this)">' +
+            '</label>' +
+            '<label class="crs-up-dashed-btn folder-btn">' +
+              ic("folder", "ic-sm") + ' <span>Chọn cả thư mục (Folder)</span>' +
+              '<input type="file" webkitdirectory directory multiple style="display:none;" onchange="crsMatHandleFolder(this)">' +
             '</label>' +
           '</div>' +
-          (m.files.length
+          (hasUploads
             ? '<div class="crs-up-file-list">' +
-                m.files.map(function (f, idx) {
+                folders.map(function (fld, fidx) {
+                  return (
+                    '<div class="crs-up-folder-card">' +
+                      '<div class="crs-up-folder-head">' +
+                        '<span class="crs-mat-type-badge type-folder" style="min-width:34px;height:28px;">' + ic("folder", "ic-sm") + '</span>' +
+                        '<div style="flex:1;min-width:0;">' +
+                          '<div style="font-weight:700;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + esc(fld.name) + '</div>' +
+                          '<div class="text-muted" style="font-size:11px;">Thư mục · ' + fld.files.length + ' tệp · ' + esc(fld.size) + '</div>' +
+                        '</div>' +
+                        '<button type="button" class="tbl-icon-btn danger" onclick="crsMatRemoveFolder(' + fidx + ')" title="Gỡ thư mục">' + ic("x") + '</button>' +
+                      '</div>' +
+                      '<div class="crs-up-folder-files">' +
+                        fld.files.slice(0, 8).map(function (cf) {
+                          return '<div class="crs-mat-folder-file-row"><span class="chip chip-muted" style="padding:1px 6px;font-size:10.5px;">' + esc(cf.type) + '</span><span class="crs-folder-file-path" title="' + esc(cf.relativePath) + '">' + esc(cf.relativePath) + '</span><span class="text-muted" style="font-size:11px;">' + esc(cf.size) + '</span></div>';
+                        }).join("") +
+                        (fld.files.length > 8 ? '<div class="text-muted" style="font-size:11px;padding:3px 2px;">… và ' + (fld.files.length - 8) + ' tệp khác trong thư mục</div>' : '') +
+                      '</div>' +
+                    '</div>'
+                  );
+                }).join("") +
+                files.map(function (f, idx) {
                   return (
                     '<div class="crs-up-file-item">' +
                       '<span class="chip chip-ok">' + esc(f.type) + '</span>' +
@@ -520,7 +642,7 @@ function crsRenderUploadMaterialModal() {
                   );
                 }).join("") +
               '</div>'
-            : '<div class="text-muted" style="font-size:12px;margin-top:6px;">Chưa chọn tệp nào. Hỗ trợ đầy đủ PDF, DOCX, XLSX, PPTX, MP3, WAV, PNG, JPG...</div>') +
+            : '<div class="text-muted" style="font-size:12px;margin-top:6px;">Chưa chọn tệp hoặc thư mục nào. Hỗ trợ tải lẻ nhiều tệp hoặc chọn nguyên thư mục (tự giữ danh sách tệp bên trong).</div>') +
           (errs.files ? '<div class="field-error show">' + ic("alert", "ic-sm") + '<span>' + esc(errs.files) + '</span></div>' : '') +
 
           (!m.fromCourseForm
@@ -566,12 +688,40 @@ function crsRenderUploadMaterialModal() {
   render();
 }
 
-function crsInferMaterialCategory(m) {
-  if (m && m.categoryLabel) return m.categoryLabel;
+function crsGetMaterialCategoryKey(m) {
+  if (m && (m.category === "lecture" || m.category === "textbook" || m.category === "practice")) {
+    return m.category;
+  }
+  var lbl = String((m && m.categoryLabel) || "").toLowerCase();
+  if (lbl.indexOf("giáo trình") !== -1) return "textbook";
+  if (lbl.indexOf("bộ đề") !== -1) return "practice";
+  if (lbl.indexOf("bài giảng") !== -1) return "lecture";
   var n = String((m && m.name) || "").toLowerCase();
-  if (n.indexOf("giáo trình") !== -1 || n.indexOf("cambridge") !== -1 || n.indexOf("mindset") !== -1) return "Giáo trình / Sách giáo khoa";
-  if (n.indexOf("bộ đề") !== -1 || n.indexOf("bài tập") !== -1 || n.indexOf("workbook") !== -1 || n.indexOf("bank") !== -1 || n.indexOf("mock") !== -1) return "Bộ đề luyện tập / Đáp án";
-  return "Tài liệu học tập / Bài giảng";
+  if (n.indexOf("giáo trình") !== -1 || n.indexOf("cambridge") !== -1 || n.indexOf("mindset") !== -1) return "textbook";
+  if (n.indexOf("bộ đề") !== -1 || n.indexOf("bài tập") !== -1 || n.indexOf("workbook") !== -1 || n.indexOf("bank") !== -1 || n.indexOf("mock") !== -1 || n.indexOf("đáp án") !== -1) return "practice";
+  return "lecture";
+}
+
+function crsInferMaterialCategory(m) {
+  var key = crsGetMaterialCategoryKey(m);
+  var found = CRS_MATERIAL_CATEGORIES.find(function (c) { return c.key === key; });
+  return found ? found.title : "Tài liệu học tập / Bài giảng";
+}
+
+function crsToggleFolderExpand(matId) {
+  var d = crsEnsureState().draft;
+  if (!d) return;
+  d.expandedFolders = d.expandedFolders || {};
+  if (d.expandedFolders[matId]) delete d.expandedFolders[matId];
+  else d.expandedFolders[matId] = true;
+  render();
+}
+
+function crsSetMatCategoryFilter(catKey) {
+  var d = crsEnsureState().draft;
+  if (!d) return;
+  d.matCategoryFilter = catKey || "all";
+  render();
 }
 
 function crsToggleEditMatIdx(idx) {
@@ -635,10 +785,15 @@ function crsDraftAddCustomMaterial() {
   render();
 }
 
-function crsDraftUpdateMaterial(idx, field, val) {
+function crsDraftUpdateMaterial(idx, field, val, shouldRender) {
   var d = crsEnsureState().draft;
   if (!d || !d.materials[idx]) return;
   d.materials[idx][field] = val;
+  if (field === "category") {
+    var catObj = CRS_MATERIAL_CATEGORIES.find(function (c) { return c.key === val; });
+    if (catObj) d.materials[idx].categoryLabel = catObj.title;
+  }
+  if (shouldRender) render();
 }
 
 function crsDraftRemoveMaterial(idx) {
@@ -742,12 +897,22 @@ function crsSaveCourse(e) {
   }
 
   var cleanMats = (d.materials || []).map(function (m, i) {
-    return {
+    var catKey = crsGetMaterialCategoryKey(m);
+    var catObj = CRS_MATERIAL_CATEGORIES.find(function (c) { return c.key === catKey; });
+    var out = {
       id: m.id || ("MAT-" + Date.now() + "-" + i),
       name: String(m.name).trim(),
-      type: m.type || "PDF",
+      type: m.isFolder ? "Folder" : (m.type || "PDF"),
+      category: catKey,
+      categoryLabel: catObj ? catObj.title : crsInferMaterialCategory(m),
       size: m.size || "2.0 MB"
     };
+    if (m.isFolder || m.type === "Folder") {
+      out.isFolder = true;
+      out.files = Array.isArray(m.files) ? m.files : [];
+      out.fileCount = out.files.length || m.fileCount || 0;
+    }
+    return out;
   });
 
   if (st.mode === "edit" && st.editingId) {
@@ -859,12 +1024,43 @@ function crsOpenDetailModal(courseId) {
   var clsInfo = crsCountClasses(c.name);
   var updater = c.updatedBy ? getUser(c.updatedBy) : null;
 
-  var matHtml = (c.materials && c.materials.length)
-    ? c.materials.map(function (m) {
+  var allCourseMats = c.materials || [];
+  var matHtml = allCourseMats.length
+    ? CRS_MATERIAL_CATEGORIES.map(function (cat) {
+        var grp = allCourseMats.filter(function (m) { return crsGetMaterialCategoryKey(m) === cat.key; });
+        if (!grp.length) return "";
         return (
-          '<div class="crs-mat-row">' +
-            '<div class="flex items-center gap-8"><span class="chip chip-ok">' + esc(m.type) + '</span><b>' + esc(m.name) + '</b></div>' +
-            '<span class="text-muted">' + esc(m.size) + '</span>' +
+          '<div class="crs-mat-group">' +
+            '<div class="crs-mat-group-head">' +
+              '<div class="crs-mat-group-title">' + ic(cat.icon, "ic-sm") + '<span>' + esc(cat.title) + '</span><span class="crs-mat-group-cnt">' + grp.length + '</span></div>' +
+            '</div>' +
+            '<div class="crs-mat-list">' +
+              grp.map(function (m) {
+                var isFld = !!(m.isFolder || m.type === "Folder");
+                var childFiles = Array.isArray(m.files) ? m.files : [];
+                return (
+                  '<div class="crs-mat-row" style="flex-direction:column;align-items:stretch;gap:6px;">' +
+                    '<div class="flex items-center justify-between gap-8">' +
+                      '<div class="flex items-center gap-8">' +
+                        (isFld
+                          ? '<span class="crs-mat-type-badge type-folder" style="min-width:30px;height:26px;">' + ic("folder", "ic-sm") + '</span>'
+                          : '<span class="chip chip-ok">' + esc(m.type) + '</span>') +
+                        '<b>' + esc(m.name) + '</b>' +
+                        (isFld ? '<span class="chip chip-muted" style="font-size:11px;padding:1px 7px;">Thư mục · ' + (childFiles.length || m.fileCount || 0) + ' tệp</span>' : '') +
+                      '</div>' +
+                      '<span class="text-muted">' + esc(m.size) + '</span>' +
+                    '</div>' +
+                    (isFld && childFiles.length
+                      ? '<div class="crs-mat-folder-files" style="margin-top:2px;">' +
+                          childFiles.map(function (cf) {
+                            return '<div class="crs-mat-folder-file-row"><span class="chip chip-muted" style="padding:1px 6px;font-size:10.5px;">' + esc(cf.type) + '</span><span class="crs-folder-file-path">' + esc(cf.relativePath || cf.name) + '</span><span class="text-muted" style="font-size:11px;">' + esc(cf.size) + '</span></div>';
+                          }).join("") +
+                        '</div>'
+                      : '') +
+                  '</div>'
+                );
+              }).join("") +
+            '</div>' +
           '</div>'
         );
       }).join("")
@@ -1109,7 +1305,11 @@ function crsRenderListView(u) {
       var inLevel = (c.level || "").toLowerCase().indexOf(kw) !== -1;
       var inDesc = (c.description || "").toLowerCase().indexOf(kw) !== -1;
       var inMat = (c.materials || []).some(function (m) {
-        return (m.name || "").toLowerCase().indexOf(kw) !== -1;
+        if ((m.name || "").toLowerCase().indexOf(kw) !== -1) return true;
+        if (Array.isArray(m.files)) {
+          return m.files.some(function (cf) { return (cf.name || "").toLowerCase().indexOf(kw) !== -1; });
+        }
+        return false;
       });
       if (!inName && !inLevel && !inDesc && !inMat) return false;
     }
@@ -1150,8 +1350,9 @@ function crsRenderListView(u) {
               '<div class="crs-mat-chips">' +
                 (mats.length
                   ? mats.map(function (m) {
-                      var hi = kw && m.name.toLowerCase().indexOf(kw) !== -1;
-                      return '<span class="crs-mat-chip ' + (hi ? "match" : "") + '" onclick="crsOpenDetailModal(\'' + c.id + '\')"><b>' + esc(m.type) + '</b> ' + esc(m.name) + '</span>';
+                      var isFld = !!(m.isFolder || m.type === "Folder");
+                      var hi = kw && ((m.name || "").toLowerCase().indexOf(kw) !== -1 || (Array.isArray(m.files) && m.files.some(function (cf) { return (cf.name || "").toLowerCase().indexOf(kw) !== -1; })));
+                      return '<span class="crs-mat-chip ' + (hi ? "match" : "") + '" onclick="crsOpenDetailModal(\'' + c.id + '\')"><b>' + (isFld ? 'Thư mục' : esc(m.type)) + '</b> ' + esc(m.name) + (isFld ? (' (' + ((m.files && m.files.length) || m.fileCount || 0) + ' tệp)') : '') + '</span>';
                     }).join("")
                   : '<span class="text-muted">Chưa có tài liệu đính kèm</span>') +
               '</div>' +
@@ -1221,41 +1422,98 @@ function crsRenderFormView(u) {
       '</ul></div></div>'
     : '';
 
-  var matRowsHtml = (d.materials || []).length
-    ? d.materials.map(function (m, idx) {
-        var isEditingMat = d.editingMatIdx === idx;
-        var catLbl = crsInferMaterialCategory(m);
-        if (isEditingMat) {
-          return (
-            '<div class="crs-mat-item editing">' +
-              '<input class="input crs-mat-name-input" value="' + esc(m.name) + '" placeholder="Tên tài liệu..." oninput="crsDraftUpdateMaterial(' + idx + ',\'name\',this.value)">' +
-              '<div class="crs-mat-edit-meta">' +
-                '<select class="input" style="width:92px;height:30px;padding:3px 8px;font-size:12px;" onchange="crsDraftUpdateMaterial(' + idx + ',\'type\',this.value)">' +
-                  CRS_MATERIAL_TYPES.map(function (tp) {
+  var allDraftMats = d.materials || [];
+  var activeCatFilter = d.matCategoryFilter || "all";
+  var catCounts = { lecture: 0, textbook: 0, practice: 0 };
+  allDraftMats.forEach(function (m) {
+    var ck = crsGetMaterialCategoryKey(m);
+    if (catCounts[ck] != null) catCounts[ck]++;
+  });
+
+  function renderOneMatItem(m, idx) {
+    var isEditingMat = d.editingMatIdx === idx;
+    var isFld = !!(m.isFolder || m.type === "Folder");
+    var catKey = crsGetMaterialCategoryKey(m);
+    var childFiles = Array.isArray(m.files) ? m.files : [];
+    var isExpanded = !!(d.expandedFolders && d.expandedFolders[m.id]);
+
+    if (isEditingMat) {
+      return (
+        '<div class="crs-mat-item editing">' +
+          '<input class="input crs-mat-name-input" value="' + esc(m.name) + '" placeholder="Tên tài liệu / thư mục..." oninput="crsDraftUpdateMaterial(' + idx + ',\'name\',this.value)">' +
+          '<div class="crs-mat-edit-meta">' +
+            '<select class="input" style="flex:1;min-width:140px;height:30px;padding:3px 8px;font-size:12px;" onchange="crsDraftUpdateMaterial(' + idx + ',\'category\',this.value,true)">' +
+              CRS_MATERIAL_CATEGORIES.map(function (cat) {
+                return '<option value="' + cat.key + '"' + (catKey === cat.key ? " selected" : "") + '>' + esc(cat.title) + '</option>';
+              }).join("") +
+            '</select>' +
+            (!isFld
+              ? '<select class="input" style="width:86px;height:30px;padding:3px 8px;font-size:12px;" onchange="crsDraftUpdateMaterial(' + idx + ',\'type\',this.value)">' +
+                  CRS_MATERIAL_TYPES.filter(function (tp) { return tp !== "Folder"; }).map(function (tp) {
                     return '<option value="' + tp + '"' + (m.type === tp ? " selected" : "") + '>' + tp + '</option>';
                   }).join("") +
-                '</select>' +
-                '<span class="text-muted" style="font-size:11.5px;">' + esc(m.size || "2.0 MB") + '</span>' +
-                '<button type="button" class="btn btn-primary btn-xs" style="margin-left:auto;" onclick="crsToggleEditMatIdx(' + idx + ')">Xong</button>' +
-              '</div>' +
+                '</select>'
+              : '<span class="chip chip-muted" style="font-size:11px;">Thư mục · ' + (childFiles.length || m.fileCount || 0) + ' tệp</span>') +
+            '<button type="button" class="btn btn-primary btn-xs" style="margin-left:auto;" onclick="crsToggleEditMatIdx(' + idx + ')">Xong</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }
+
+    return (
+      '<div class="crs-mat-item-wrap">' +
+        '<div class="crs-mat-item">' +
+          (isFld
+            ? '<span class="crs-mat-type-badge type-folder" title="Thư mục học liệu">' + ic("folder", "ic-sm") + '</span>'
+            : '<span class="crs-mat-type-badge type-' + esc(String(m.type || "PDF").toLowerCase()) + '">' + esc(m.type || "PDF") + '</span>') +
+          '<div class="crs-mat-item-main">' +
+            '<div class="crs-mat-item-name" title="' + esc(m.name) + '">' + esc(m.name) + '</div>' +
+            '<div class="crs-mat-item-sub">' +
+              (isFld
+                ? ('Thư mục · ' + (childFiles.length || m.fileCount || 0) + ' tệp · ' + esc(m.size || "—") +
+                    (childFiles.length ? ' · <button type="button" class="crs-mat-folder-toggle" onclick="crsToggleFolderExpand(\'' + esc(m.id) + '\')">' + (isExpanded ? 'Thu gọn' : 'Xem danh sách tệp') + '</button>' : ''))
+                : esc(m.size || "2.0 MB")) +
+            '</div>' +
+          '</div>' +
+          '<div class="tbl-icon-actions">' +
+            '<button type="button" class="tbl-icon-btn" onclick="crsToggleEditMatIdx(' + idx + ')" title="Đổi tên / phân loại">' + ic("edit") + '</button>' +
+            '<button type="button" class="tbl-icon-btn danger" onclick="crsDraftRemoveMaterial(' + idx + ')" title="Gỡ học liệu">' + ic("trash") + '</button>' +
+          '</div>' +
+        '</div>' +
+        (isFld && isExpanded && childFiles.length
+          ? '<div class="crs-mat-folder-files">' +
+              childFiles.map(function (cf) {
+                return '<div class="crs-mat-folder-file-row"><span class="chip chip-muted" style="padding:1px 6px;font-size:10.5px;">' + esc(cf.type) + '</span><span class="crs-folder-file-path" title="' + esc(cf.relativePath || cf.name) + '">' + esc(cf.relativePath || cf.name) + '</span><span class="text-muted" style="font-size:11px;">' + esc(cf.size) + '</span></div>';
+              }).join("") +
             '</div>'
-          );
-        }
-        return (
-          '<div class="crs-mat-item">' +
-            '<span class="crs-mat-type-badge type-' + esc(String(m.type || "PDF").toLowerCase()) + '">' + esc(m.type || "PDF") + '</span>' +
-            '<div class="crs-mat-item-main">' +
-              '<div class="crs-mat-item-name" title="' + esc(m.name) + '">' + esc(m.name) + '</div>' +
-              '<div class="crs-mat-item-sub">' + esc(catLbl) + ' · ' + esc(m.size || "2.0 MB") + '</div>' +
-            '</div>' +
-            '<div class="tbl-icon-actions">' +
-              '<button type="button" class="tbl-icon-btn" onclick="crsToggleEditMatIdx(' + idx + ')" title="Đổi tên / loại tệp">' + ic("edit") + '</button>' +
-              '<button type="button" class="tbl-icon-btn danger" onclick="crsDraftRemoveMaterial(' + idx + ')" title="Gỡ học liệu">' + ic("trash") + '</button>' +
-            '</div>' +
-          '</div>'
-        );
-      }).join("")
-    : '<div class="empty-state" style="padding:28px 12px;">Chưa có học liệu nào được đính kèm cho khóa học này.</div>';
+          : '') +
+      '</div>'
+    );
+  }
+
+  var visibleCats = activeCatFilter === "all"
+    ? CRS_MATERIAL_CATEGORIES
+    : CRS_MATERIAL_CATEGORIES.filter(function (c) { return c.key === activeCatFilter; });
+
+  var matGroupsHtml = visibleCats.map(function (cat) {
+    var items = [];
+    allDraftMats.forEach(function (m, origIdx) {
+      if (crsGetMaterialCategoryKey(m) === cat.key) {
+        items.push({ m: m, idx: origIdx });
+      }
+    });
+    return (
+      '<div class="crs-mat-group">' +
+        '<div class="crs-mat-group-head">' +
+          '<div class="crs-mat-group-title">' + ic(cat.icon, "ic-sm") + '<span>' + esc(cat.title) + '</span><span class="crs-mat-group-cnt">' + items.length + '</span></div>' +
+          '<button type="button" class="crs-mat-group-add" onclick="crsOpenUploadMaterialModal({courseId:\'' + esc(st.editingId || "") + '\',fromCourseForm:true,category:\'' + cat.key + '\'})">' + ic("plus", "ic-sm") + ' Thêm</button>' +
+        '</div>' +
+        (items.length
+          ? '<div class="crs-mat-list">' + items.map(function (pair) { return renderOneMatItem(pair.m, pair.idx); }).join("") + '</div>'
+          : '<div class="crs-mat-group-empty">Chưa có học liệu trong nhóm này.</div>') +
+      '</div>'
+    );
+  }).join("");
 
   return (
     '<div class="mb-12"><button type="button" class="btn btn-ghost btn-sm" onclick="crsBackToList()">' + ic("arrowLeft", "ic-sm") + ' Quay lại danh sách khóa học</button></div>' +
@@ -1340,12 +1598,18 @@ function crsRenderFormView(u) {
         '</div>' +
         '<div class="card crs-mat-card" style="margin-bottom:0;">' +
           '<div class="card-header">' +
-            '<h3 class="card-title">2. Tài liệu khóa học (' + (d.materials || []).length + ')</h3>' +
+            '<h3 class="card-title">2. Tài liệu khóa học (' + allDraftMats.length + ')</h3>' +
           '</div>' +
-          '<div class="crs-mat-list mb-12">' + matRowsHtml + '</div>' +
-          '<button type="button" class="crs-mat-drop-cta" onclick="crsOpenUploadMaterialModal({courseId:\'' + esc(st.editingId || "") + '\',fromCourseForm:true})">' +
+          '<div class="crs-mat-cat-tabs">' +
+            '<button type="button" class="crs-mat-cat-pill ' + (activeCatFilter === "all" ? "active" : "") + '" onclick="crsSetMatCategoryFilter(\'all\')">Tất cả (' + allDraftMats.length + ')</button>' +
+            CRS_MATERIAL_CATEGORIES.map(function (cat) {
+              return '<button type="button" class="crs-mat-cat-pill ' + (activeCatFilter === cat.key ? "active" : "") + '" onclick="crsSetMatCategoryFilter(\'' + cat.key + '\')">' + esc(cat.shortTitle) + ' (' + (catCounts[cat.key] || 0) + ')</button>';
+            }).join("") +
+          '</div>' +
+          '<div class="crs-mat-groups mb-12">' + matGroupsHtml + '</div>' +
+          '<button type="button" class="crs-mat-drop-cta" onclick="crsOpenUploadMaterialModal({courseId:\'' + esc(st.editingId || "") + '\',fromCourseForm:true,category:\'' + (activeCatFilter === "all" ? "lecture" : activeCatFilter) + '\'})">' +
             '<span class="crs-mat-drop-ic">' + ic("upload", "ic-sm") + '</span>' +
-            '<span><b>Tải lên học liệu mới</b><span class="text-muted" style="display:block;font-size:11.5px;font-weight:400;">Giáo trình, bài giảng, bộ đề luyện tập (PDF, Word, Slide, Audio, Ảnh...)</span></span>' +
+            '<span><b>Tải lên học liệu hoặc cả thư mục</b><span class="text-muted" style="display:block;font-size:11.5px;font-weight:400;">Chọn nhiều tệp hoặc nguyên thư mục (PDF, Word, Slide, Audio, Ảnh...)</span></span>' +
           '</button>' +
           '<div class="flex justify-end gap-8" style="padding-top:16px;margin-top:auto;border-top:1px solid var(--border);">' +
             '<button type="button" class="btn btn-ghost" onclick="crsBackToList()">Hủy</button>' +
