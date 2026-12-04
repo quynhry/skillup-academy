@@ -4278,9 +4278,13 @@ function handleClassesScreenRoute(sc) {
     loginAs(getUser("GVU001"));
     navigateTo("classes");
     clsOpenAddStudentPage("B2-SK007-221226-230227", "single");
+    UI.cls.singleDraft.name = "";
     UI.cls.singleDraft.dob = "2012-06-15";
     UI.cls.singleDraft.phone = "12345";
     UI.cls.singleDraft.email = "sai-email";
+    UI.cls.singleDraft.parentName = "";
+    UI.cls.singleDraft.parentEmail = "phuhuynh-sai";
+    render();
     clsSubmitSingleStudent();
     return true;
   }
@@ -4291,6 +4295,7 @@ function handleClassesScreenRoute(sc) {
     UI.retake.windowDraft.type = "register";
     UI.retake.windowDraft.startDate = "2026-12-04";
     UI.retake.windowDraft.endDate = "2026-12-07";
+    render();
     rtGvtValidateAndPreview();
     return true;
   }
@@ -4457,6 +4462,7 @@ function handleClassesScreenRoute(sc) {
     UI.cls.singleDraft.dob = "2007-11-02";
     UI.cls.singleDraft.phone = "0357334466";
     UI.cls.singleDraft.email = "dung.ld@student.skillup.edu.vn";
+    render();
     clsSubmitSingleStudent();
     return true;
   }
