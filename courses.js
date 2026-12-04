@@ -1304,11 +1304,15 @@ function crsSaveCourse(e) {
   (d.materials || []).forEach(function (m, idx) {
     var mName = String(m.name || "").trim();
     if (!mName) {
-      errs.push("Tài liệu mục " + (idx + 1) + " chưa có tên.");
+      var msgEmpty = "Tài liệu mục " + (idx + 1) + " chưa có tên.";
+      errs.push(msgEmpty);
+      if (!fErrs.materials) fErrs.materials = msgEmpty;
     } else {
       var dupKey = crsGetMaterialCategoryKey(m) + "::" + mName.toLowerCase();
       if (seenMatKeys[dupKey]) {
-        errs.push("Tài liệu \"" + mName + "\" bị trùng lặp trong nhóm " + crsInferMaterialCategory(m) + ".");
+        var msgDup = "Tài liệu \"" + mName + "\" bị trùng lặp trong nhóm " + crsInferMaterialCategory(m) + ".";
+        errs.push(msgDup);
+        if (!fErrs.materials) fErrs.materials = msgDup;
       }
       seenMatKeys[dupKey] = true;
     }
@@ -1871,12 +1875,6 @@ function crsRenderFormView(u) {
   var editingCourse = isEdit ? crsGet(st.editingId) : null;
   var clsInfo = editingCourse ? crsCountClasses(editingCourse.name) : { active: 0 };
 
-  var errBox = d.errors && d.errors.length
-    ? '<div class="alert alert-er mb-16">' + ic("alert") + '<div><b>Dữ liệu chưa hợp lệ, vui lòng kiểm tra lại:</b><ul style="margin:6px 0 0 18px;padding:0;">' +
-        d.errors.map(function (er) { return '<li>' + esc(er) + '</li>'; }).join("") +
-      '</ul></div></div>'
-    : '';
-
   var allDraftMats = d.materials || [];
   var activeCatFilter = d.matCategoryFilter || "all";
   var matKw = String(d.matSearch || "").trim().toLowerCase();
@@ -2015,7 +2013,6 @@ function crsRenderFormView(u) {
         ? '<div class="alert alert-warn mb-16">' + ic("info") + '<div><b>Phạm vi áp dụng thay đổi:</b> Những thay đổi về thông tin khóa học và tài liệu chỉ áp dụng cho <b>các lớp học được mở mới sau thời điểm chỉnh sửa</b>. ' + (clsInfo.active > 0 ? ('Hiện có <b>' + clsInfo.active + ' lớp học đang diễn ra</b> sẽ giữ nguyên cấu hình ban đầu.') : 'Các lớp học đã mở trước đó sẽ không bị thay đổi.') + '</div></div>'
         : '') +
       noticeBox +
-      errBox +
       '<div class="crs-form-grid">' +
         '<div class="card usr-edit-form" style="margin-bottom:0;">' +
           '<div class="card-header"><h3 class="card-title">1. Thông tin khóa học</h3></div>' +
@@ -2088,6 +2085,7 @@ function crsRenderFormView(u) {
           '<div class="card-header">' +
             '<h3 class="card-title">2. Tài liệu khóa học (' + allDraftMats.length + ')</h3>' +
           '</div>' +
+          (fErr.materials ? '<div class="field-error show mb-10">' + ic("alert", "ic-sm") + '<span>' + esc(fErr.materials) + '</span></div>' : '') +
           '<div class="crs-mat-cat-tabs">' +
             '<button type="button" class="crs-mat-cat-pill ' + (activeCatFilter === "all" ? "active" : "") + '" onclick="crsSetMatCategoryFilter(\'all\')">Tất cả (' + allDraftMats.length + ')</button>' +
             CRS_MATERIAL_CATEGORIES.map(function (cat) {
