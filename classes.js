@@ -3627,13 +3627,13 @@ function renderClassEditPage(u) {
       '</form>' +
 
       '<aside class="kn-side-card" style="padding:18px 20px;">' +
-        '<div class="kn-side-head">' + ic("shield") + '<span>Tác động sau khi lưu</span></div>' +
+        '<div class="kn-side-head">' + ic("info") + '<span>Tóm tắt lớp học</span></div>' +
         '<div class="kn-summary-row"><span>Mã lớp</span><b class="kn-code-id">' + esc(cls.id) + '</b></div>' +
         '<div class="kn-summary-row"><span>Trạng thái</span>' + clsStatusChip(cls) + '</div>' +
+        '<div class="kn-summary-row"><span>Khóa học</span><b>' + esc(cls.level) + '</b></div>' +
+        '<div class="kn-summary-row"><span>Sĩ số hiện tại</span><b>' + clsCountActiveStudents(cls) + '/17 học viên</b></div>' +
         '<div class="kn-summary-row"><span>Kết thúc dự kiến</span><b>' + clsFormatVN(isRunning ? cls.endDate : previewSched.expectedEndDate) + '</b></div>' +
-        '<div class="kn-summary-row"><span>Phân quyền truy cập</span><b>Tự động đồng bộ</b></div>' +
-        '<div class="kn-summary-row"><span>Thông báo bàn giao</span><b>Gửi GVụ / NSL cũ &amp; mới</b></div>' +
-        '<div class="kn-summary-row"><span>Nhật ký thay đổi</span><b>Lưu trước → sau</b></div>' +
+        '<div class="text-muted mt-12" style="font-size:12px;line-height:1.5;padding-top:10px;border-top:1px dashed var(--border);">Mọi chỉnh sửa sau khi lưu sẽ được tự động ghi nhận vào <b>Lịch sử thay đổi</b> của lớp và gửi thông báo bàn giao tới Giáo vụ / Nhân sự lớp liên quan.</div>' +
       '</aside>' +
     '</div>'
   );
