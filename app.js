@@ -4784,7 +4784,6 @@ function renderUserEditPage(actor) {
             '<div class="kn-kv-row"><span>Email xác nhận</span><b>' + (isHv ? "Email HV &amp; PH (nếu &lt;16t)" : "Email tài khoản") + '</b></div>' +
           '</div>' +
         '</div>' +
-        '<div class="alert alert-ok">' + ic("info") + '<div>Nếu thay đổi địa chỉ Email, hệ thống sẽ gửi thông báo tới <b>cả email cũ và email mới</b> để bảo vệ tài khoản.</div></div>' +
       '</aside>' +
     '</div>'
   );
