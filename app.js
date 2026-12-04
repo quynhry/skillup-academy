@@ -4289,11 +4289,11 @@ function usrOpenEditModal(userId) {
         '</div>' +
         '<form onsubmit="usrSaveEditModal(event,\'' + esc(target.id) + '\')" novalidate>' +
           '<div class="kn-form-row-2">' +
-            '<div><label class="field-label" style="margin-top:0;">Họ và tên *</label><input id="uedit-name" class="input" value="' + esc(target.name || "") + '"></div>' +
-            '<div><label class="field-label" style="margin-top:0;">Địa chỉ Email *</label><input id="uedit-email" class="input" type="email" value="' + esc(target.email || "") + '"></div>' +
+            '<div><label class="field-label" style="margin-top:0;">Họ và tên *</label><input id="uedit-name" class="input" value="' + esc(target.name || "") + '" oninput="clearFieldError(\'uedit-name\')"><div id="uedit-name-err" class="field-error"></div></div>' +
+            '<div><label class="field-label" style="margin-top:0;">Địa chỉ Email *</label><input id="uedit-email" class="input" type="email" value="' + esc(target.email || "") + '" oninput="clearFieldError(\'uedit-email\')"><div id="uedit-email-err" class="field-error"></div></div>' +
           '</div>' +
           '<div class="kn-form-row-2 mt-12">' +
-            '<div><label class="field-label" style="margin-top:0;">Số điện thoại *</label><input id="uedit-phone" class="input" value="' + esc(target.phone || "") + '"></div>' +
+            '<div><label class="field-label" style="margin-top:0;">Số điện thoại *</label><input id="uedit-phone" class="input" value="' + esc(target.phone || "") + '" oninput="clearFieldError(\'uedit-phone\')"><div id="uedit-phone-err" class="field-error"></div></div>' +
             '<div><label class="field-label" style="margin-top:0;">Ngày sinh</label><input id="uedit-dob" class="input" type="date" value="' + esc(target.dob || "") + '"></div>' +
           '</div>' +
           '<div class="mt-12"><label class="field-label" style="margin-top:0;">Địa chỉ thường trú</label><input id="uedit-address" class="input" value="' + esc(target.address || "") + '"></div>' +
@@ -4301,8 +4301,8 @@ function usrOpenEditModal(userId) {
             ? '<div class="prof-parent-box mt-12">' +
                 '<div class="prof-parent-title">' + ic("users", "ic-sm") + ' <b>Thông tin phụ huynh (bắt buộc với học viên dưới 16 tuổi)</b></div>' +
                 '<div class="kn-form-row-2 mt-8">' +
-                  '<div><label class="field-label" style="margin-top:0;">Họ tên phụ huynh</label><input id="uedit-pname" class="input" placeholder="VD: Trần Quốc Tuấn" value="' + esc(target.parentName || "") + '"></div>' +
-                  '<div><label class="field-label" style="margin-top:0;">Email phụ huynh</label><input id="uedit-pemail" class="input" type="email" placeholder="VD: tuan.tq@gmail.com" value="' + esc(target.parentEmail || "") + '"></div>' +
+                  '<div><label class="field-label" style="margin-top:0;">Họ tên phụ huynh</label><input id="uedit-pname" class="input" placeholder="VD: Trần Quốc Tuấn" value="' + esc(target.parentName || "") + '" oninput="clearFieldError(\'uedit-pname\')"><div id="uedit-pname-err" class="field-error"></div></div>' +
+                  '<div><label class="field-label" style="margin-top:0;">Email phụ huynh</label><input id="uedit-pemail" class="input" type="email" placeholder="VD: tuan.tq@gmail.com" value="' + esc(target.parentEmail || "") + '" oninput="clearFieldError(\'uedit-pemail\')"><div id="uedit-pemail-err" class="field-error"></div></div>' +
                 '</div>' +
               '</div>'
             : '') +
@@ -4327,6 +4327,7 @@ function usrOpenEditModal(userId) {
 
 function usrSaveEditModal(e, userId) {
   if (e) e.preventDefault();
+  clearFormMsg();
   var target = getUser(userId);
   if (!target) return;
   var name = ($("uedit-name").value || "").trim();
@@ -4334,23 +4335,69 @@ function usrSaveEditModal(e, userId) {
   var phone = ($("uedit-phone").value || "").trim();
   var dob = ($("uedit-dob") && $("uedit-dob").value || "").trim();
   var address = ($("uedit-address").value || "").trim();
-  if (!name || !email || !phone) return setFormMsg("Vui lòng nhập đầy đủ Họ tên, Email và Số điện thoại.", "er");
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setFormMsg("Địa chỉ email không đúng định dạng.", "er");
-  var dup = (DB.users || []).find(function (u) {
-    return u.id !== target.id && u.role !== "system" && u.status !== "inactive" && (u.email || "").toLowerCase() === email;
-  });
-  if (dup) return setFormMsg("Email này đã tồn tại trên một tài khoản đang hoạt động khác.", "er");
+  var hasErr = false;
+
+  if (!name) {
+    setFieldError("uedit-name", "Trường này là bắt buộc");
+    hasErr = true;
+  } else {
+    clearFieldError("uedit-name");
+  }
+
+  if (!email) {
+    setFieldError("uedit-email", "Trường này là bắt buộc");
+    hasErr = true;
+  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    setFieldError("uedit-email", "Định dạng email không hợp lệ");
+    hasErr = true;
+  } else {
+    var dup = (DB.users || []).find(function (u) {
+      return u.id !== target.id && u.role !== "system" && u.status !== "inactive" && (u.email || "").toLowerCase() === email;
+    });
+    if (dup) {
+      setFieldError("uedit-email", "Email này đã tồn tại trên một tài khoản đang hoạt động khác");
+      hasErr = true;
+    } else {
+      clearFieldError("uedit-email");
+    }
+  }
+
+  if (!phone) {
+    setFieldError("uedit-phone", "Trường này là bắt buộc");
+    hasErr = true;
+  } else if (!/^(0|\+84)[0-9]{8,10}$/.test(phone.replace(/\s+/g, ""))) {
+    setFieldError("uedit-phone", "Số điện thoại không đúng định dạng (VD: 0912345678)");
+    hasErr = true;
+  } else {
+    clearFieldError("uedit-phone");
+  }
+
+  var pName = "";
+  var pEmail = "";
+  if (target.role === "hv") {
+    pName = ($("uedit-pname") && $("uedit-pname").value || "").trim();
+    pEmail = ($("uedit-pemail") && $("uedit-pemail").value || "").trim().toLowerCase();
+    var age = typeof profCalcAge === "function" ? profCalcAge(dob || target.dob) : 18;
+    if (age < 16 && !pName) {
+      setFieldError("uedit-pname", "Trường này là bắt buộc (học viên dưới 16 tuổi)");
+      hasErr = true;
+    } else {
+      clearFieldError("uedit-pname");
+    }
+    if (age < 16 && !pEmail) {
+      setFieldError("uedit-pemail", "Trường này là bắt buộc (học viên dưới 16 tuổi)");
+      hasErr = true;
+    } else if (pEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(pEmail)) {
+      setFieldError("uedit-pemail", "Email phụ huynh không đúng định dạng");
+      hasErr = true;
+    } else {
+      clearFieldError("uedit-pemail");
+    }
+  }
+
+  if (hasErr) return;
 
   if (target.role === "hv") {
-    var pName = ($("uedit-pname") && $("uedit-pname").value || "").trim();
-    var pEmail = ($("uedit-pemail") && $("uedit-pemail").value || "").trim().toLowerCase();
-    var age = typeof profCalcAge === "function" ? profCalcAge(dob || target.dob) : 18;
-    if (age < 16 && (!pName || !pEmail)) {
-      return setFormMsg("Học viên dưới 16 tuổi bắt buộc có Họ tên và Email phụ huynh.", "er");
-    }
-    if (pEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(pEmail)) {
-      return setFormMsg("Email phụ huynh không đúng định dạng.", "er");
-    }
     target.parentName = pName;
     target.parentEmail = pEmail;
   }
@@ -5719,6 +5766,14 @@ function applyInitialStateParam() {
         loginAs(getUser("GVT001"));
         navigateTo("users");
         usrOpenEditModal("HV002");
+      } else if (sc === "usr_edit_err") {
+        loginAs(getUser("GVT001"));
+        navigateTo("users");
+        usrOpenEditModal("GV001");
+        if ($("uedit-name")) $("uedit-name").value = "";
+        if ($("uedit-email")) $("uedit-email").value = "chau.tb@student.skillup.edu.vn";
+        if ($("uedit-phone")) $("uedit-phone").value = "12345";
+        usrSaveEditModal(null, "GV001");
       } else if (sc === "usr_search") {
         loginAs(getUser("GVT001"));
         navigateTo("users");
