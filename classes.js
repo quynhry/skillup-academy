@@ -306,6 +306,72 @@ function clsNotifyClassStakeholders(cls, title, body, opts) {
 }
 
 /* ==================== Sync Sessions & Attendance on Schedule Change ==================== */
+function clsGetLevelCode(courseName) {
+  if (CLS_LEVEL_MAP[courseName]) return CLS_LEVEL_MAP[courseName];
+  var co = (DB.courses || []).find(function (x) { return x.name === courseName; });
+  var ts = co ? parseFloat(co.targetScore) : NaN;
+  if (!isNaN(ts)) {
+    if (ts <= 3.5) return "A1";
+    if (ts <= 4.5) return "A2";
+    if (ts <= 5.5) return "B1";
+    if (ts <= 6.5) return "B2";
+    if (ts <= 7.5) return "C1";
+    return "C2";
+  }
+  return "B1";
+}
+
+function clsParseSlotStart(timeSlot) {
+  var m = String(timeSlot || "18:30").match(/(\d{1,2}):(\d{2})/);
+  return m ? { h: parseInt(m[1], 10), m: parseInt(m[2], 10) } : { h: 18, m: 30 };
+}
+
+function clsGenSessionCode() {
+  var chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  var s = "";
+  for (var i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+}
+
+function clsEnsureClassSessions(cls) {
+  if (!cls || clsGetStatus(cls) === "draft" || !cls.startDate || !cls.totalSessions) return;
+  DB.sessions = DB.sessions || [];
+  var existing = DB.sessions.filter(function (s) { return s.classId === cls.id; });
+  var sched = clsGenerateSchedule(cls.startDate, cls.schedule, cls.totalSessions, cls.privateHolidays || []);
+  var slot = clsParseSlotStart(cls.timeSlot);
+  if (existing.length > 0) {
+    existing.forEach(function (s) {
+      if (s.status === "saved" || s.status === "cancelled") return;
+      s.room = cls.room;
+      var d = new Date(s.startTime);
+      d.setHours(slot.h, slot.m, 0, 0);
+      s.startTime = d.getTime();
+    });
+    clsSyncUpcomingSessions(cls, sched.dates);
+    return;
+  }
+  var maxSeed = Math.min(6, sched.dates.length);
+  for (var i = 0; i < maxSeed; i++) {
+    var dt = clsParseDate(sched.dates[i]);
+    if (!dt) continue;
+    dt.setHours(slot.h, slot.m, 0, 0);
+    DB.sessions.push({
+      id: "S-" + cls.id.replace(/[^A-Z0-9]/gi, "").slice(0, 10) + "-" + String(i + 1).padStart(2, "0"),
+      classId: cls.id,
+      no: i + 1,
+      topic: "Buổi " + (i + 1) + " – " + cls.level,
+      startTime: dt.getTime(),
+      room: cls.room,
+      status: "upcoming",
+      code: clsGenSessionCode(),
+      savedAt: null,
+      savedBy: null,
+      results: {},
+      auditLogs: []
+    });
+  }
+}
+
 function clsSyncUpcomingSessions(cls, newDates) {
   // Bảo toàn buổi đã hoàn thành (saved), cập nhật ngày học mới và giữ nguyên mã điểm danh cho buổi chưa diễn ra
   var clsSessions = (DB.sessions || []).filter(function (s) { return s.classId === cls.id; });
@@ -509,8 +575,8 @@ function renderClassListView(u) {
         '<div class="flex items-center gap-8 wrap">' +
           '<select class="input" style="width:190px;height:36px;padding:6px 10px;" onchange="UI.cls.filterCourse=this.value;render()">' +
             '<option value="all"' + (cf === "all" ? " selected" : "") + '>Tất cả khóa học</option>' +
-            SKILLUP_COURSES.map(function (cn) {
-              return '<option value="' + esc(cn) + '"' + (cf === cn ? " selected" : "") + '>' + esc(cn) + '</option>';
+            (DB.courses || []).map(function (co) {
+              return '<option value="' + esc(co.name) + '"' + (cf === co.name ? " selected" : "") + '>' + esc(co.name) + '</option>';
             }).join("") +
           '</select>' +
           '<div class="search-box" style="width:220px;"><span class="search-ic">' + ic("search", "ic-sm") + '</span><input class="input" placeholder="Tìm mã lớp, tên lớp..." value="' + esc(UI.cls.search) + '" oninput="UI.cls.search=this.value;render()"></div>' +
@@ -668,7 +734,7 @@ function clsSubmitCreate(e) {
   }
 
   var sched = clsGenerateSchedule(d.startDate, d.schedule, sessNum, []);
-  var lvlCode = CLS_LEVEL_MAP[d.course] || "B1";
+  var lvlCode = clsGetLevelCode(d.course);
   var seq = DB.nextClassSeq || 12;
   DB.nextClassSeq = seq + 1;
   var classId = lvlCode + "-SK" + String(seq).padStart(3, "0") + "-" + clsFormatCodeDate(d.startDate) + "-" + clsFormatCodeDate(sched.expectedEndDate);
@@ -761,8 +827,8 @@ function renderClassCreatePage(u) {
             '<label class="field-label" for="cc-course" style="margin-top:0;">Khóa học &amp; Level <span style="color:var(--danger)">*</span></label>' +
             '<select id="cc-course" class="input' + (errs.course ? ' is-error' : '') + '" onchange="clsCreateFieldChange(true)">' +
               '<option value=""' + (!d.course ? " selected" : "") + '>-- Chọn khóa học --</option>' +
-              SKILLUP_COURSES.map(function (cn) {
-                return '<option value="' + esc(cn) + '"' + (d.course === cn ? " selected" : "") + '>' + esc(cn) + ' (' + (CLS_LEVEL_MAP[cn] || "") + ')</option>';
+              (DB.courses || []).map(function (co) {
+                return '<option value="' + esc(co.name) + '"' + (d.course === co.name ? " selected" : "") + '>' + esc(co.name) + ' (' + clsGetLevelCode(co.name) + ')</option>';
               }).join("") +
             '</select>' +
             clsRenderFieldErr(errs.course) +
@@ -1206,6 +1272,7 @@ function clsCommitStudentsToClass(cls, validRows, isSupplement) {
   if (!isSupplement && clsGetStatus(cls) === "draft") {
     cls.status = "waiting";
   }
+  clsEnsureClassSessions(cls);
 
   DB.activationBatches = DB.activationBatches || [];
   var existingBatch = DB.activationBatches.find(function (b) { return b.classId === cls.id; });
@@ -3465,9 +3532,16 @@ function clsSubmitEdit(e) {
       cls.totalSessions = d.totalSessions;
       var newSched = clsGenerateSchedule(cls.startDate, cls.schedule, cls.totalSessions, cls.privateHolidays || []);
       cls.endDate = newSched.expectedEndDate;
-      clsSyncUpcomingSessions(cls, newSched.dates);
+      clsEnsureClassSessions(cls);
       changes.push({ field: "Lịch học lớp", oldVal: prevSched, newVal: cls.schedule + " (" + cls.timeSlot + "), KG " + clsFormatVN(cls.startDate) });
     }
+  }
+  if (changes.some(function (ch) { return ch.field === "Cơ sở & Phòng học"; })) {
+    (DB.sessions || []).forEach(function (s) {
+      if (s.classId === cls.id && s.status !== "saved" && s.status !== "cancelled") {
+        s.room = cls.room;
+      }
+    });
   }
 
   if (!changes.length) {
@@ -3627,7 +3701,7 @@ function renderClassEditPage(u) {
         '<div class="kn-summary-row"><span>Mã lớp</span><b class="kn-code-id">' + esc(cls.id) + '</b></div>' +
         '<div class="kn-summary-row"><span>Trạng thái</span>' + clsStatusChip(cls) + '</div>' +
         '<div class="kn-summary-row"><span>Khóa học</span><b>' + esc(cls.level) + '</b></div>' +
-        '<div class="kn-summary-row"><span>Sĩ số hiện tại</span><b>' + clsCountActiveStudents(cls) + '/17 học viên</b></div>' +
+        '<div class="kn-summary-row"><span>Sĩ số hiện tại</span><b>' + clsActiveStudentCount(cls) + '/17 học viên</b></div>' +
         '<div class="kn-summary-row"><span>Kết thúc dự kiến</span><b>' + clsFormatVN(isRunning ? cls.endDate : previewSched.expectedEndDate) + '</b></div>' +
         '<div class="text-muted mt-12" style="font-size:12px;line-height:1.5;padding-top:10px;border-top:1px dashed var(--border);">Mọi chỉnh sửa sau khi lưu sẽ được tự động ghi nhận vào <b>Lịch sử thay đổi</b> của lớp và gửi thông báo bàn giao tới Giáo vụ / Nhân sự lớp liên quan.</div>' +
       '</aside>' +

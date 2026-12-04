@@ -130,14 +130,14 @@ function hwStaffHasClass(staffId, classId) {
 function hwCountPendingForUser(u) {
   if (!u || !DB.homeworks) return 0;
   if (isStaffRole(u.role)) {
-    var myClsIds = DB.classes.filter(function (c) { return c.staff.indexOf(u.id) !== -1; }).map(function (c) { return c.id; });
+    var myClsIds = DB.classes.filter(function (c) { return c.status !== "draft" && c.staff.indexOf(u.id) !== -1; }).map(function (c) { return c.id; });
     return (DB.hwSubmissions || []).filter(function (s) {
       return myClsIds.indexOf(s.classId) !== -1 && s.status === "Chờ chấm";
     }).length;
   }
   if (u.role === "hv") {
     var hvClsIds = DB.classes.filter(function (c) {
-      return c.students.some(function (st) { return st.id === u.id && !st.droppedAt; }) && !c.ended;
+      return c.status !== "draft" && c.students.some(function (st) { return st.id === u.id && !st.droppedAt; }) && !c.ended;
     }).map(function (c) { return c.id; });
     var now = Date.now();
     return (DB.homeworks || []).filter(function (h) {
@@ -1279,8 +1279,10 @@ function hwRenderClassPicker(u) {
   var isStaff = isStaffRole(u.role);
   var isHv = u.role === "hv";
   var classes = DB.classes.filter(function (c) {
+    if (c.status === "draft") return false;
     if (isStaff) return c.staff.indexOf(u.id) !== -1;
     if (isHv) return !c.ended && c.students.some(function (st) { return st.id === u.id && !st.droppedAt; });
+    if (u.role === "gvu") return c.gvuId === u.id;
     return true;
   });
 
@@ -1724,7 +1726,7 @@ function hwRenderAiExtractor(u) {
         '</div>' +
       '</div>';
   } else {
-    var myClasses = DB.classes.filter(function (c) { return !c.ended && c.staff.indexOf(u.id) !== -1; });
+    var myClasses = DB.classes.filter(function (c) { return c.status !== "draft" && !c.ended && c.staff.indexOf(u.id) !== -1; });
     stepBody =
       '<div class="card" style="max-width:780px;">' +
         '<div class="card-header"><h3 class="card-title">Bước 4 · Chọn lớp nhận bài &amp; Cấu hình phát hành</h3></div>' +

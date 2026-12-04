@@ -185,8 +185,10 @@ function crsSyncGlobalCourseNames() {
   }
 }
 
-function crsCountClasses(courseName) {
-  var all = (DB.classes || []).filter(function (cl) { return cl.level === courseName; });
+function crsCountClasses(courseName, courseId) {
+  var all = (DB.classes || []).filter(function (cl) {
+    return (courseId && cl.courseId === courseId) || cl.level === courseName;
+  });
   var active = all.filter(function (cl) { return !cl.ended; });
   return { total: all.length, active: active.length, list: all };
 }
@@ -1477,6 +1479,7 @@ function crsSaveCourse(e) {
       return;
     }
 
+    var oldName = existing.name;
     var oldVer = existing.version || 1;
     var newVer = oldVer + 1;
     existing.name = name;
@@ -1495,7 +1498,24 @@ function crsSaveCourse(e) {
     existing.version = newVer;
     existing.updatedAt = Date.now();
     existing.updatedBy = u.id;
-    // Lưu ý: KHÔNG ghi đè cấu hình của các lớp học đã mở trước đó!
+    // Nếu đổi tên khóa học, đồng bộ tên hiển thị sang lớp học, năng lực giảng dạy NSL và quyền học lại (không ghi đè cấu hình buổi/BTVN của lớp đã mở)
+    if (oldName !== name) {
+      (DB.classes || []).forEach(function (cl) {
+        if (cl.courseId === existing.id || cl.level === oldName) {
+          cl.level = name;
+          cl.courseId = existing.id;
+        }
+      });
+      (DB.users || []).forEach(function (usr) {
+        if (usr.maxCourse === oldName) usr.maxCourse = name;
+        if (Array.isArray(usr.courses)) {
+          usr.courses = usr.courses.map(function (cn) { return cn === oldName ? name : cn; });
+        }
+      });
+      (DB.retakeEntitlements || []).forEach(function (ent) {
+        if (ent.course === oldName) ent.course = name;
+      });
+    }
     crsAddAuditLog({
       courseId: existing.id,
       courseName: existing.name,
@@ -1602,7 +1622,7 @@ function crsRenderDetailView(u) {
   }
   var canEdit = crsCanManage(u);
   var canAudit = crsCanViewAudit(u);
-  var clsInfo = crsCountClasses(c.name);
+  var clsInfo = crsCountClasses(c.name, c.id);
   var updater = c.updatedBy ? getUser(c.updatedBy) : null;
   var allMats = c.materials || [];
   var activeCat = st.detailCatFilter || "all";
@@ -1814,7 +1834,7 @@ function crsConfirmDeleteModal(courseId) {
   }
   var c = crsGet(courseId);
   if (!c) return;
-  var clsInfo = crsCountClasses(c.name);
+  var clsInfo = crsCountClasses(c.name, c.id);
 
   if (clsInfo.active > 0) {
     UI.modal =
@@ -1854,7 +1874,7 @@ function crsExecuteDelete(courseId) {
   if (!crsCanManage(u)) return;
   var c = crsGet(courseId);
   if (!c) return;
-  var clsInfo = crsCountClasses(c.name);
+  var clsInfo = crsCountClasses(c.name, c.id);
   if (clsInfo.active > 0) return crsConfirmDeleteModal(courseId);
 
   DB.courses = (DB.courses || []).filter(function (x) { return x.id !== courseId; });
@@ -2017,7 +2037,7 @@ function crsRenderListView(u) {
 
   var cardsHtml = filtered.length
     ? filtered.map(function (c) {
-        var clsInfo = crsCountClasses(c.name);
+        var clsInfo = crsCountClasses(c.name, c.id);
         var mats = c.materials || [];
         return (
           '<div class="crs-card crs-card-clickable" onclick="crsOpenDetail(\'' + c.id + '\')">' +
@@ -2119,7 +2139,7 @@ function crsRenderFormView(u) {
   var isEdit = st.mode === "edit";
   var fErr = d.fieldErrors || {};
   var editingCourse = isEdit ? crsGet(st.editingId) : null;
-  var clsInfo = editingCourse ? crsCountClasses(editingCourse.name) : { active: 0 };
+  var clsInfo = editingCourse ? crsCountClasses(editingCourse.name, editingCourse.id) : { active: 0 };
 
   var allDraftMats = d.materials || [];
   var activeCatFilter = d.matCategoryFilter || "all";

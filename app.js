@@ -3,6 +3,7 @@
    ========================================================================== */
 
 var DB = loadDB();
+if (typeof crsSyncGlobalCourseNames === "function") crsSyncGlobalCourseNames();
 
 var REMEMBER_KEY = "skillup_remembered_user";
 
@@ -2083,7 +2084,7 @@ function renderForgotView() {
 
 /* ==================== Overview Views (Matching SkillUp Dashboard Mockup) ==================== */
 function renderStaffOverview(u) {
-  var assigned = DB.classes.filter(function (c) { return c.staff.indexOf(u.id) !== -1; });
+  var assigned = DB.classes.filter(function (c) { return c.status !== "draft" && c.staff.indexOf(u.id) !== -1; });
   var mySessions = DB.sessions.filter(function (s) {
     return assigned.some(function (c) { return c.id === s.classId; });
   });
@@ -2165,7 +2166,7 @@ function renderStaffOverview(u) {
 
 function renderStudentOverview(u) {
   var myClasses = DB.classes.filter(function (c) {
-    return c.students.some(function (st) { return st.id === u.id; });
+    return c.status !== "draft" && c.students.some(function (st) { return st.id === u.id; });
   });
   var activeClass = myClasses.find(function (c) {
     var st = getStudentEntry(c, u.id);
@@ -2244,7 +2245,7 @@ function renderStudentOverview(u) {
 /* ==================== Staff Attendance Views ==================== */
 function renderStaffView() {
   var u = currentUser();
-  var assigned = DB.classes.filter(function (c) { return c.staff.indexOf(u.id) !== -1; });
+  var assigned = DB.classes.filter(function (c) { return c.status !== "draft" && c.staff.indexOf(u.id) !== -1; });
   if (!assigned.length) {
     return '<div class="card"><div class="empty-state">Bạn chưa được phân công phụ trách lớp học nào.</div></div>';
   }
@@ -2692,7 +2693,7 @@ function renderStaffStudentHistoryDetail(cls, studentId) {
 }
 
 function renderStaffAllAuditView(u) {
-  var assignedIds = DB.classes.filter(function (c) { return c.staff.indexOf(u.id) !== -1; }).map(function (c) { return c.id; });
+  var assignedIds = DB.classes.filter(function (c) { return c.status !== "draft" && c.staff.indexOf(u.id) !== -1; }).map(function (c) { return c.id; });
   var logs = [];
   DB.sessions.forEach(function (s) {
     if (assignedIds.indexOf(s.classId) !== -1 && s.auditLogs && s.auditLogs.length) {
@@ -2721,7 +2722,7 @@ function renderStaffAllAuditView(u) {
 function renderStudentAttendanceView() {
   var u = currentUser();
   var myClasses = DB.classes.filter(function (c) {
-    return c.students.some(function (st) { return st.id === u.id; });
+    return c.status !== "draft" && c.students.some(function (st) { return st.id === u.id; });
   });
   if (!myClasses.length) {
     return '<div class="card"><div class="empty-state">Bạn chưa tham gia lớp học nào tại trung tâm.</div></div>';
@@ -2960,7 +2961,7 @@ function knGetVisibleComplaints(u) {
     return (DB.complaints || []).filter(function (c) { return c.studentId === u.id; });
   }
   if (isStaffRole(u.role)) {
-    var assignedIds = DB.classes.filter(function (cl) { return cl.staff.indexOf(u.id) !== -1; }).map(function (cl) { return cl.id; });
+    var assignedIds = DB.classes.filter(function (cl) { return cl.status !== "draft" && cl.staff.indexOf(u.id) !== -1; }).map(function (cl) { return cl.id; });
     return (DB.complaints || []).filter(function (c) {
       return c.type === "exam" && assignedIds.indexOf(c.classId) !== -1;
     });
@@ -2978,7 +2979,7 @@ function knFindByCode(code) {
 function knOpenCreateForm(presetType) {
   var u = currentUser();
   var myClasses = DB.classes.filter(function (c) {
-    return c.students.some(function (st) { return st.id === u.id; });
+    return c.status !== "draft" && c.students.some(function (st) { return st.id === u.id; });
   });
   var defaultClsId = myClasses.length ? myClasses[0].id : "";
   var elSess = defaultClsId ? knGetEligibleSessions(u.id, defaultClsId) : [];
@@ -3589,7 +3590,7 @@ function renderStudentComplaintList(u) {
 
 function renderStudentComplaintForm(u) {
   var myClasses = DB.classes.filter(function (c) {
-    return c.students.some(function (st) { return st.id === u.id; });
+    return c.status !== "draft" && c.students.some(function (st) { return st.id === u.id; });
   });
   var d = UI.complaint.draft;
   if (!d.classId && myClasses.length) d.classId = myClasses[0].id;
@@ -5196,13 +5197,19 @@ function renderUserCreateForm(u) {
 
 function clsGetEligibleStaff(courseName) {
   var targetIdx = SKILLUP_COURSES.indexOf(courseName);
+  var targetCourse = (DB.courses || []).find(function (c) { return c.name === courseName; });
+  var targetScore = targetCourse ? parseFloat(targetCourse.targetScore) : NaN;
   return (DB.users || []).filter(function (u) {
     if (!isStaffRole(u.role) || u.status === "inactive" || u.status === "deleted") return false;
+    if (u.courses && u.courses.indexOf(courseName) !== -1) return true;
     if (u.maxCourse) {
+      var maxCourseObj = (DB.courses || []).find(function (c) { return c.name === u.maxCourse; });
+      var maxScore = maxCourseObj ? parseFloat(maxCourseObj.targetScore) : NaN;
+      if (!isNaN(maxScore) && !isNaN(targetScore)) return maxScore >= targetScore;
       var mIdx = SKILLUP_COURSES.indexOf(u.maxCourse);
       if (mIdx !== -1 && targetIdx !== -1) return mIdx >= targetIdx;
     }
-    return u.courses && u.courses.indexOf(courseName) !== -1;
+    return false;
   });
 }
 
@@ -5355,9 +5362,9 @@ function saveOwnProfile(e) {
 function renderProfileView() {
   var u = currentUser();
   var relatedClasses = isStaffRole(u.role)
-    ? DB.classes.filter(function (c) { return c.staff.indexOf(u.id) !== -1; })
+    ? DB.classes.filter(function (c) { return c.status !== "draft" && c.staff.indexOf(u.id) !== -1; })
     : u.role === "hv"
-      ? DB.classes.filter(function (c) { return c.students.some(function (st) { return st.id === u.id; }); })
+      ? DB.classes.filter(function (c) { return c.status !== "draft" && c.students.some(function (st) { return st.id === u.id; }); })
       : [];
 
   return (
