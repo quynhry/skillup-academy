@@ -3975,7 +3975,8 @@ table.data-table tbody tr.row-dropped { opacity: 0.62; }
 .crs-mat-edit-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 7px;
 }
 
 .crs-mat-replace-btn {
@@ -3996,6 +3997,17 @@ table.data-table tbody tr.row-dropped { opacity: 0.62; }
 .crs-mat-replace-btn:hover {
   background: #f3faf6;
   border-color: var(--primary);
+}
+
+.crs-mat-replace-btn.folder-btn {
+  border-color: #d9a04e;
+  background: #fffaf0;
+  color: #92400e;
+}
+
+.crs-mat-replace-btn.folder-btn:hover {
+  background: #fef3dc;
+  border-color: #b45309;
 }
 
 .crs-mat-item {

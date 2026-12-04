@@ -500,18 +500,34 @@ function crsMatSubmit(e) {
     });
   });
 
-  (m.files || []).forEach(function (f, i) {
+  if (m.files && m.files.length === 1) {
+    var singleF = m.files[0];
     createdItems.push({
-      id: "MAT-" + Date.now() + "-" + i,
-      name: (m.files.length === 1 && !hasFolders)
-        ? (title + (/\.[a-z0-9]{2,5}$/i.test(title) ? "" : ("." + f.name.split(".").pop())))
-        : (title + " – " + f.name),
-      type: f.type,
+      id: "MAT-" + Date.now() + "-0",
+      name: !hasFolders
+        ? (title + (/\.[a-z0-9]{2,5}$/i.test(title) ? "" : ("." + singleF.name.split(".").pop())))
+        : (title + " – " + singleF.name),
+      type: singleF.type,
       category: m.category,
       categoryLabel: catLabel,
-      size: f.size
+      size: singleF.size
     });
-  });
+  } else if (m.files && m.files.length > 1) {
+    var totalMultiBytes = m.files.reduce(function (acc, cf) { return acc + (cf.bytes || 0); }, 0);
+    createdItems.push({
+      id: "MAT-FLD-" + Date.now() + "-multi",
+      name: !hasFolders ? title : (title + " (Tệp đính kèm)"),
+      type: "Folder",
+      isFolder: true,
+      category: m.category,
+      categoryLabel: catLabel,
+      size: crsFormatBytes(totalMultiBytes),
+      fileCount: m.files.length,
+      files: m.files.map(function (cf) {
+        return { name: cf.name, relativePath: cf.name, type: cf.type, size: cf.size, bytes: cf.bytes || 0 };
+      })
+    });
+  }
 
   if (m.fromCourseForm && st.draft) {
     createdItems.forEach(function (it) { st.draft.materials.push(it); });
@@ -601,7 +617,7 @@ function crsRenderUploadMaterialModal() {
           '<div class="crs-up-sec-label mt-14">3. Chọn tệp hoặc thư mục tải lên (PDF, Word, Excel, Slide, Audio, Ảnh...) <span style="color:var(--danger)">*</span></div>' +
           '<div class="crs-up-file-row">' +
             '<label class="crs-up-dashed-btn">' +
-              ic("upload", "ic-sm") + ' <span>Chọn tệp (có thể chọn nhiều)</span>' +
+              ic("upload", "ic-sm") + ' <span>Chọn tệp từ máy tính (có thể chọn nhiều tệp)</span>' +
               '<input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.mp3,.wav,.m4a,.mp4,.png,.jpg,.jpeg,.zip" style="display:none;" onchange="crsMatHandleFiles(this)">' +
             '</label>' +
             '<label class="crs-up-dashed-btn folder-btn">' +
@@ -798,17 +814,60 @@ function crsDraftUpdateMaterial(idx, field, val, shouldRender) {
 
 function crsDraftReplaceMaterialFile(idx, inputEl) {
   var d = crsEnsureState().draft;
-  if (!d || !d.materials[idx] || !inputEl || !inputEl.files || !inputEl.files[0]) return;
-  var f = inputEl.files[0];
+  if (!d || !d.materials[idx] || !inputEl || !inputEl.files || !inputEl.files.length) return;
   var m = d.materials[idx];
-  m.name = f.name;
-  m.type = crsDetectFileType(f.name);
-  m.size = crsFormatBytes(f.size);
-  m.isFolder = false;
-  delete m.files;
-  delete m.fileCount;
+  var picked = [];
+  var pickedBytes = 0;
+  for (var i = 0; i < inputEl.files.length; i++) {
+    var f = inputEl.files[i];
+    picked.push({
+      name: f.name,
+      relativePath: f.name,
+      type: crsDetectFileType(f.name),
+      size: crsFormatBytes(f.size),
+      bytes: f.size || 0
+    });
+    pickedBytes += (f.size || 0);
+  }
+  if (m.isFolder || m.type === "Folder") {
+    m.files = (Array.isArray(m.files) ? m.files : []).concat(picked);
+    m.fileCount = m.files.length;
+    var totalB = m.files.reduce(function (acc, cf) { return acc + (cf.bytes || 0); }, 0);
+    if (totalB > 0) m.size = crsFormatBytes(totalB);
+    toast("Đã thêm " + picked.length + " tệp vào thư mục \"" + m.name + "\".");
+  } else if (picked.length === 1) {
+    var single = picked[0];
+    m.name = single.name;
+    m.type = single.type;
+    m.size = single.size;
+    m.isFolder = false;
+    delete m.files;
+    delete m.fileCount;
+    toast("Đã thay thế tệp \"" + single.name + "\".");
+  } else {
+    // Chọn nhiều tệp -> chuyển thành bộ tệp / thư mục
+    m.isFolder = true;
+    m.type = "Folder";
+    m.files = picked;
+    m.fileCount = picked.length;
+    m.size = crsFormatBytes(pickedBytes);
+    if (/\.[a-z0-9]{2,5}$/i.test(m.name || "")) {
+      m.name = m.name.replace(/\.[^.]+$/, "");
+    }
+    toast("Đã cập nhật " + picked.length + " tệp cho học liệu \"" + m.name + "\".");
+  }
   try { inputEl.value = ""; } catch (ex) {}
-  toast("Đã thay thế tệp \"" + f.name + "\".");
+  render();
+}
+
+function crsDraftRemoveFolderChild(idx, childIdx) {
+  var d = crsEnsureState().draft;
+  if (!d || !d.materials[idx] || !Array.isArray(d.materials[idx].files)) return;
+  var m = d.materials[idx];
+  m.files.splice(childIdx, 1);
+  m.fileCount = m.files.length;
+  var totalB = m.files.reduce(function (acc, cf) { return acc + (cf.bytes || 0); }, 0);
+  if (totalB > 0) m.size = crsFormatBytes(totalB);
   render();
 }
 
@@ -1498,10 +1557,16 @@ function crsRenderFormView(u) {
             '</select>' +
             '<span class="chip chip-muted" style="font-size:11px;padding:2px 8px;">' + (isFld ? ('Thư mục · ' + (childFiles.length || m.fileCount || 0) + ' tệp') : (esc(m.type || "PDF") + ' · ' + esc(m.size || "2.0 MB"))) + '</span>' +
           '</div>' +
+          (isFld && childFiles.length
+            ? '<div class="crs-mat-folder-files">' +
+                childFiles.map(function (cf, cIdx) {
+                  return '<div class="crs-mat-folder-file-row"><span class="chip chip-muted" style="padding:1px 6px;font-size:10.5px;">' + esc(cf.type) + '</span><span class="crs-folder-file-path" title="' + esc(cf.relativePath || cf.name) + '">' + esc(cf.relativePath || cf.name) + '</span><span class="text-muted" style="font-size:11px;">' + esc(cf.size) + '</span><button type="button" class="tbl-icon-btn danger" style="width:22px;height:22px;" onclick="crsDraftRemoveFolderChild(' + idx + ',' + cIdx + ')" title="Gỡ tệp này">' + ic("x") + '</button></div>';
+                }).join("") +
+              '</div>'
+            : '') +
           '<div class="crs-mat-edit-actions">' +
-            (isFld
-              ? '<label class="crs-mat-replace-btn">' + ic("folder", "ic-sm") + ' <span>Đổi thư mục khác</span><input type="file" webkitdirectory directory multiple style="display:none;" onchange="crsDraftReplaceMaterialFolder(' + idx + ',this)"></label>'
-              : '<label class="crs-mat-replace-btn">' + ic("upload", "ic-sm") + ' <span>Đổi tệp khác</span><input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.mp3,.wav,.m4a,.mp4,.png,.jpg,.jpeg,.zip" style="display:none;" onchange="crsDraftReplaceMaterialFile(' + idx + ',this)"></label>') +
+            '<label class="crs-mat-replace-btn">' + ic("upload", "ic-sm") + ' <span>Chọn tệp từ máy tính (có thể chọn nhiều tệp)</span><input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.mp3,.wav,.m4a,.mp4,.png,.jpg,.jpeg,.zip" style="display:none;" onchange="crsDraftReplaceMaterialFile(' + idx + ',this)"></label>' +
+            '<label class="crs-mat-replace-btn folder-btn">' + ic("folder", "ic-sm") + ' <span>Chọn thư mục</span><input type="file" webkitdirectory directory multiple style="display:none;" onchange="crsDraftReplaceMaterialFolder(' + idx + ',this)"></label>' +
             '<button type="button" class="btn btn-primary btn-xs" style="margin-left:auto;" onclick="crsToggleEditMatIdx(' + idx + ')">Xong</button>' +
           '</div>' +
         '</div>'
