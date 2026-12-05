@@ -3313,6 +3313,24 @@ function rtGetEligibleClassesForLevel(levelCode, excludeClassId) {
   });
 }
 
+function rtGetLevelCancelStats(studentId, levelCode) {
+  var ents = (DB.retakeEntitlements || []).filter(function (e) {
+    return e.studentId === studentId && e.levelCode === levelCode;
+  });
+  var maxCancels = ents.length ? (ents[0].maxCancels || 3) : 3;
+  var key = studentId + "_" + levelCode;
+  var storedUsed = (DB.retakeLevelCancels && typeof DB.retakeLevelCancels[key] === "number")
+    ? DB.retakeLevelCancels[key]
+    : null;
+  var entUsed = ents.reduce(function (m, e) { return Math.max(m, e.cancelUsed || 0); }, 0);
+  var used = storedUsed !== null ? storedUsed : entUsed;
+  return {
+    used: used,
+    max: maxCancels,
+    remain: Math.max(0, maxCancels - used)
+  };
+}
+
 function rtGetEligibleStudentsForWindowType(type) {
   var ents = DB.retakeEntitlements || [];
   var today = clsTodayStr();
@@ -3329,7 +3347,8 @@ function rtGetEligibleStudentsForWindowType(type) {
       ok = ent.status === "registered" && c && clsGetStatus(c) === "waiting";
     } else if (type === "cancel") {
       var cc = ent.registeredClassId ? getClass(ent.registeredClassId) : null;
-      ok = ent.status === "registered" && cc && clsGetStatus(cc) === "waiting" && (ent.cancelUsed < ent.maxCancels);
+      var lvlStats = rtGetLevelCancelStats(ent.studentId, ent.levelCode);
+      ok = ent.status === "registered" && cc && clsGetStatus(cc) === "waiting" && (lvlStats.remain > 0);
     }
     if (ok) {
       var u = getUser(ent.studentId);
@@ -3400,7 +3419,7 @@ function rtHvRegisterClass(entId, classId) {
         '<button type="button" class="popup-close-x" onclick="closeModal()">' + ic("x") + '</button>' +
         '<div class="popup-icon-circle ok">' + ic("calendar", "ic-lg") + '</div>' +
         '<h3>Xác nhận đăng ký lớp học lại</h3>' +
-        '<p>Vui lòng kiểm tra kỹ thông tin lớp học trước khi xác nhận đăng ký học lại cho khóa <b>' + esc(ent.courseName) + '</b>.</p>' +
+        '<p>Vui lòng kiểm tra kỹ thông tin lớp học trước khi xác nhận đăng ký học lại cho khóa <b>' + esc(ent.courseName) + ' (' + esc(ent.levelCode) + ')</b>.</p>' +
         '<div class="kn-summary-box mt-12" style="text-align:left;">' +
           '<div class="kn-summary-row"><span>Lớp đăng ký</span><b>' + esc(cls.name) + ' (' + esc(cls.id) + ')</b></div>' +
           '<div class="kn-summary-row"><span>Lịch học</span><b>Thứ ' + esc(cls.schedule) + ' · ' + esc(cls.timeSlot) + '</b></div>' +
@@ -3508,7 +3527,7 @@ function rtHvTransferClass(entId, newClassId) {
         '<button type="button" class="popup-close-x" onclick="closeModal()">' + ic("x") + '</button>' +
         '<div class="popup-icon-circle warn">' + ic("alert", "ic-lg") + '</div>' +
         '<h3>Xác nhận chuyển lớp học lại</h3>' +
-        '<p>Sau khi xác nhận, bạn sẽ rời khỏi lớp hiện tại và được đồng bộ sang lớp mới cho khóa <b>' + esc(ent.courseName) + '</b>.</p>' +
+        '<p>Sau khi xác nhận, bạn sẽ rời khỏi lớp hiện tại và được đồng bộ sang lớp mới cho khóa <b>' + esc(ent.courseName) + ' (' + esc(ent.levelCode) + ')</b>.</p>' +
         '<div class="kn-summary-box mt-12" style="text-align:left;">' +
           '<div class="kn-summary-row"><span>Lớp hiện tại</span><span>' + esc(oldCls.name) + ' (' + esc(oldCls.schedule) + ' · ' + esc(oldCls.timeSlot) + ')</span></div>' +
           '<div class="kn-summary-row"><span>Chuyển sang lớp mới</span><b style="color:var(--primary);">' + esc(newCls.name) + ' (' + esc(newCls.id) + ')</b></div>' +
@@ -3585,7 +3604,9 @@ function rtHvOpenCancelModal(entId) {
 
   var cancelWin = rtGetActiveWindow("cancel");
   var daysLeft = clsDaysBetween(clsTodayStr(), cls.startDate);
-  var remainCancels = ent.maxCancels - ent.cancelUsed;
+  var lvlStats = rtGetLevelCancelStats(u.id, ent.levelCode);
+  var remainCancels = lvlStats.remain;
+  var maxCancels = lvlStats.max;
 
   if (!cancelWin || clsGetStatus(cls) !== "waiting" || daysLeft < 5 || remainCancels <= 0) {
     var reason = !cancelWin
@@ -3594,7 +3615,7 @@ function rtHvOpenCancelModal(entId) {
         ? "Lớp học đã bắt đầu hoặc đã kết thúc, không thể hủy đăng ký."
         : daysLeft < 5
           ? "Đã quá hạn hủy (chỉ cho phép hủy tối thiểu trước ngày khai giảng 5 ngày)."
-          : "Bạn đã sử dụng hết số lần hủy lớp cho phép (tối đa 3 lần/khóa học).";
+          : "Bạn đã sử dụng hết số lần hủy lớp cho phép của khóa " + ent.courseName + " (" + ent.levelCode + ") (tối đa " + maxCancels + " lần/khóa level).";
     UI.modal =
       '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
         '<div class="popup-alert-box">' +
@@ -3614,16 +3635,17 @@ function rtHvOpenCancelModal(entId) {
 
   UI.modal =
     '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
-      '<div class="popup-alert-box" style="max-width:480px;">' +
+      '<div class="popup-alert-box" style="max-width:500px;">' +
         '<button type="button" class="popup-close-x" onclick="closeModal()">' + ic("x") + '</button>' +
         '<div class="popup-icon-circle warn">' + ic("alert", "ic-lg") + '</div>' +
         '<h3>Xác nhận hủy đăng ký lớp học lại</h3>' +
-        '<p>Bạn đang yêu cầu hủy lớp <b>' + esc(cls.name) + '</b> (' + esc(cls.id) + '). Quyền học lại miễn phí của bạn vẫn được giữ nguyên trong thời hạn bảo lưu đến <b>' + clsFormatVN(ent.reserveUntil) + '</b>.</p>' +
+        '<p>Bạn đang yêu cầu hủy lớp <b>' + esc(cls.name) + '</b> (' + esc(cls.id) + ') thuộc khóa <b>' + esc(ent.courseName) + ' (' + esc(ent.levelCode) + ')</b>. Quyền học lại miễn phí vẫn được giữ nguyên trong thời hạn bảo lưu đến <b>' + clsFormatVN(ent.reserveUntil) + '</b>.</p>' +
         '<div class="kn-summary-box mt-12" style="text-align:left;">' +
+          '<div class="kn-summary-row"><span>Khóa học (Level)</span><b>' + esc(ent.courseName) + ' (' + esc(ent.levelCode) + ')</b></div>' +
           '<div class="kn-summary-row"><span>Lớp học</span><b>' + esc(cls.name) + '</b></div>' +
           '<div class="kn-summary-row"><span>Khai giảng</span><b>' + clsFormatVN(cls.startDate) + ' (còn ' + daysLeft + ' ngày)</b></div>' +
           '<div class="kn-summary-row"><span>Sĩ số trước → sau khi hủy</span><b>' + curN + '/17 → ' + afterN + '/17 học viên</b></div>' +
-          '<div class="kn-summary-row"><span>Số lần hủy còn lại sau thao tác</span><b>' + (remainCancels - 1) + ' / ' + ent.maxCancels + ' lần</b></div>' +
+          '<div class="kn-summary-row"><span>Lượt hủy còn lại của khóa ' + esc(ent.levelCode) + '</span><b>' + Math.max(0, remainCancels - 1) + ' / ' + maxCancels + ' lần</b></div>' +
         '</div>' +
         '<div class="popup-alert-actions">' +
           '<button type="button" class="btn btn-ghost" onclick="closeModal();toast(\'Đã giữ nguyên lớp học lại hiện tại của bạn.\')">Giữ lớp cũ</button>' +
@@ -3644,7 +3666,16 @@ function rtHvDoCancel(entId) {
   var newN = clsActiveStudentCount(cls);
   ent.status = "waiting_register";
   ent.registeredClassId = null;
-  ent.cancelUsed = (ent.cancelUsed || 0) + 1;
+
+  var lvlStats = rtGetLevelCancelStats(u.id, ent.levelCode);
+  var newUsed = lvlStats.used + 1;
+  if (!DB.retakeLevelCancels) DB.retakeLevelCancels = {};
+  DB.retakeLevelCancels[u.id + "_" + ent.levelCode] = newUsed;
+  (DB.retakeEntitlements || []).forEach(function (e) {
+    if (e.studentId === u.id && e.levelCode === ent.levelCode) {
+      e.cancelUsed = newUsed;
+    }
+  });
 
   clsAddAuditLog(cls.id, "Học viên hủy lớp học lại", u.name + " (" + u.id + ") hủy đăng ký lớp · Đồng bộ Điểm danh & BTVN", u.id, {
     category: "student",
@@ -3839,7 +3870,7 @@ function renderStudentRetakeHub(u) {
       '<div class="card-table-shell">' +
         '<div class="card-table-head"><h3 class="card-title" style="margin:0;">Lịch sử đăng ký lớp học lại &amp; Hủy lớp</h3></div>' +
         (regHistory.length
-          ? '<div class="table-wrap"><table class="data-table compact"><thead><tr><th>Khóa học &amp; Lớp</th><th>Lịch học &amp; Khai giảng</th><th>Nhóm trạng thái</th><th>Số lần hủy còn lại</th><th style="text-align:right;">Thao tác</th></tr></thead><tbody>' +
+          ? '<div class="table-wrap"><table class="data-table compact"><thead><tr><th>Khóa học &amp; Lớp</th><th>Lịch học &amp; Khai giảng</th><th>Nhóm trạng thái</th><th>Lượt hủy còn lại (theo khóa level)</th><th style="text-align:right;">Thao tác</th></tr></thead><tbody>' +
               regHistory.map(function (e) {
                 var c = getClass(e.registeredClassId);
                 var st = c ? clsGetStatus(c) : "ended";
@@ -3848,13 +3879,13 @@ function renderStudentRetakeHub(u) {
                   : st === "active"
                     ? '<span class="chip chip-ok">Đang học</span>'
                     : '<span class="chip chip-muted">Đã học</span>';
-                var remain = Math.max(0, e.maxCancels - e.cancelUsed);
+                var lvlStats = rtGetLevelCancelStats(u.id, e.levelCode);
                 return (
                   '<tr>' +
-                    '<td><b>' + esc(c ? c.name : e.registeredClassId) + '</b><div class="text-muted" style="font-size:11.5px;">' + esc(e.courseName) + ' · Hạn bảo lưu: ' + clsFormatVN(e.reserveUntil) + '</div></td>' +
+                    '<td><b>' + esc(c ? c.name : e.registeredClassId) + '</b><div class="text-muted" style="font-size:11.5px;">' + esc(e.courseName) + ' (' + esc(e.levelCode) + ') · Hạn bảo lưu: ' + clsFormatVN(e.reserveUntil) + '</div></td>' +
                     '<td class="text-sm">' + (c ? ('Thứ ' + esc(c.schedule) + ' · ' + esc(c.timeSlot) + '<div class="text-muted" style="font-size:11.5px;">Khai giảng: ' + clsFormatVN(c.startDate) + '</div>') : '—') + '</td>' +
                     '<td>' + grpChip + '</td>' +
-                    '<td><b>' + remain + ' / ' + e.maxCancels + ' lần</b></td>' +
+                    '<td><b>' + lvlStats.remain + ' / ' + lvlStats.max + ' lần</b><div class="text-muted" style="font-size:11.5px;">Khóa ' + esc(e.levelCode) + '</div></td>' +
                     '<td style="text-align:right;">' +
                       (st === "waiting"
                         ? '<button type="button" class="btn btn-danger btn-sm" onclick="rtHvOpenCancelModal(\'' + esc(e.id) + '\')">Hủy đăng ký lớp</button>'
