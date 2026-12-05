@@ -3583,6 +3583,61 @@ function rtHvDoCancel(entId) {
   render();
 }
 
+function rtCapacityShortChip(c) {
+  var n = clsActiveStudentCount(c);
+  if (n >= 17) return '<span class="chip chip-er">' + n + '/17 · Đã đầy</span>';
+  if (n >= 15) return '<span class="chip chip-warn">' + n + '/17 · Sắp đầy</span>';
+  if (n >= 10) return '<span class="chip chip-ok">' + n + '/17 · Ưu tiên</span>';
+  return '<span class="chip chip-muted">' + n + '/17 HV</span>';
+}
+
+function rtRenderClassOptionCard(u, c, opts) {
+  var n = clsActiveStudentCount(c);
+  var isFull = n >= 17;
+  var conflict = clsCheckStudentScheduleConflict(u.id, c);
+  var isBlocked = isFull || !!conflict;
+  var pct = Math.min(100, Math.round((n / 17) * 100));
+  var barCls = isFull ? "full" : n >= 15 ? "warn" : "";
+  var capText = isFull ? "Đã đủ tối đa 17/17 học viên" : "Còn " + (17 - n) + " chỗ trống (" + n + "/17 HV)";
+
+  var btnHtml = isFull
+    ? '<button type="button" class="btn btn-ghost btn-sm" disabled>Lớp đã đủ 17 HV</button>'
+    : conflict
+      ? '<button type="button" class="btn btn-white btn-sm" onclick="' + opts.onSelect(c.id) + '" style="color:var(--danger);border-color:var(--danger-border);">Trùng lịch · Xem chi tiết</button>'
+      : '<button type="button" class="btn btn-primary btn-sm" onclick="' + opts.onSelect(c.id) + '">' + esc(opts.ctaLabel) + '</button>';
+
+  return (
+    '<div class="rt-cls-card' + (isBlocked ? ' is-blocked' : '') + '">' +
+      '<div>' +
+        '<div class="rt-cls-top">' +
+          '<span class="kn-code-id" title="' + esc(c.id) + '">' + esc(c.id) + '</span>' +
+          rtCapacityShortChip(c) +
+        '</div>' +
+        '<h3 class="rt-cls-name">' + esc(c.name) + '</h3>' +
+        '<div class="rt-cls-meta">' +
+          '<div class="rt-cls-meta-row">' + ic("clock", "ic-sm") + '<span>Thứ <b>' + esc(c.schedule) + '</b> · <b>' + esc(c.timeSlot) + '</b></span></div>' +
+          '<div class="rt-cls-meta-row">' + ic("calendar", "ic-sm") + '<span>Khai giảng <b>' + clsFormatVN(c.startDate) + '</b> · ' + esc(c.room) + '</span></div>' +
+        '</div>' +
+        '<div class="rt-cap-bar-wrap">' +
+          '<div class="rt-cap-bar-head"><span>Sĩ số lớp</span><span>' + capText + '</span></div>' +
+          '<div class="rt-cap-bar-track"><div class="rt-cap-bar-fill ' + barCls + '" style="width:' + pct + '%;"></div></div>' +
+        '</div>' +
+        (conflict ? '<div class="rt-cls-warn">' + ic("alert", "ic-sm") + '<span>Trùng lịch với lớp <b>' + esc(conflict.name) + '</b></span></div>' : '') +
+      '</div>' +
+      '<div class="rt-cls-footer">' + btnHtml + '</div>' +
+    '</div>'
+  );
+}
+
+function rtSortClassesForStudent(u, list) {
+  return (list || []).slice().sort(function (a, b) {
+    var aFull = clsActiveStudentCount(a) >= 17 ? 2 : (clsCheckStudentScheduleConflict(u.id, a) ? 1 : 0);
+    var bFull = clsActiveStudentCount(b) >= 17 ? 2 : (clsCheckStudentScheduleConflict(u.id, b) ? 1 : 0);
+    if (aFull !== bFull) return aFull - bFull;
+    return String(a.startDate || "").localeCompare(String(b.startDate || ""));
+  });
+}
+
 function renderStudentRetakeHub(u) {
   var tab = UI.retake.hvTab || "register";
   var myEnts = (DB.retakeEntitlements || []).filter(function (e) { return e.studentId === u.id; });
@@ -3592,46 +3647,31 @@ function renderStudentRetakeHub(u) {
 
   var activeWin = tab === "register" ? regWin : tab === "transfer" ? trfWin : canWin;
   var winBanner = activeWin
-    ? '<div class="alert alert-ok mb-16">' + ic("calendar") + '<div><b>' + esc(CLS_WINDOW_TYPE_LABEL[activeWin.type]) + ' đang mở:</b> Từ <b>' + clsFormatVN(activeWin.startDate) + '</b> đến <b>' + clsFormatVN(activeWin.endDate) + '</b> (' + esc(activeWin.id) + '). ' + esc(activeWin.note || "") + '</div></div>'
-    : '<div class="alert alert-warn mb-16">' + ic("lock") + '<div>Hiện chưa có đợt <b>' + esc(CLS_WINDOW_TYPE_LABEL[tab]) + '</b> đang diễn ra. Bạn chỉ có thể xem thông tin cho đến khi Giáo vụ trưởng mở đợt mới.</div></div>';
+    ? '<div class="rt-win-strip ok">' + ic("calendar", "ic-sm") + '<div><b>' + esc(CLS_WINDOW_TYPE_LABEL[activeWin.type]) + ' đang mở:</b> ' + clsFormatVN(activeWin.startDate) + ' – ' + clsFormatVN(activeWin.endDate) + ' (' + esc(activeWin.id) + '). ' + esc(activeWin.note || "") + '</div></div>'
+    : '<div class="rt-win-strip warn">' + ic("lock", "ic-sm") + '<div>Hiện chưa có đợt <b>' + esc(CLS_WINDOW_TYPE_LABEL[tab]) + '</b> đang diễn ra. Bạn chỉ có thể xem thông tin cho đến khi Giáo vụ trưởng mở đợt mới.</div></div>';
 
   var bodyHtml = "";
 
   if (tab === "register") {
     var selectedEnt = UI.retake.selectedEntId ? myEnts.find(function (e) { return e.id === UI.retake.selectedEntId; }) : null;
     if (selectedEnt) {
-      var eligClasses = rtGetEligibleClassesForLevel(selectedEnt.levelCode);
+      var eligClasses = rtSortClassesForStudent(u, rtGetEligibleClassesForLevel(selectedEnt.levelCode));
       bodyHtml =
-        '<div class="mb-12"><button type="button" class="btn-link" onclick="UI.retake.selectedEntId=null;render()">' + ic("arrowLeft", "ic-sm") + ' Quay lại danh sách khóa học lại</button></div>' +
-        '<div class="card mb-16" style="padding:16px 20px;">' +
-          '<div class="flex items-center justify-between wrap gap-8">' +
-            '<div><h3 style="margin:0;">Chọn lớp học lại: ' + esc(selectedEnt.courseName) + ' (' + esc(selectedEnt.levelCode) + ')</h3><div class="text-muted" style="font-size:12.5px;margin-top:3px;">Hạn bảo lưu quyền học lại: <b>' + clsFormatVN(selectedEnt.reserveUntil) + '</b> · Chỉ hiển thị lớp cùng trình độ ở trạng thái Chờ khai giảng.</div></div>' +
-            '<button type="button" class="btn btn-white btn-sm" onclick="rtHvKeepWaiting(\'' + esc(selectedEnt.id) + '\')">Chưa chọn được ca · Chờ mở lớp</button>' +
+        '<div class="rt-context-bar">' +
+          '<div>' +
+            '<div class="mb-4"><button type="button" class="btn-link" onclick="UI.retake.selectedEntId=null;render()">' + ic("arrowLeft", "ic-sm") + ' Quay lại danh sách khóa học lại</button></div>' +
+            '<h3 class="rt-context-title">Chọn lớp học lại: ' + esc(selectedEnt.courseName) + ' (' + esc(selectedEnt.levelCode) + ')</h3>' +
+            '<div class="rt-context-sub">Hạn bảo lưu quyền học lại: <b>' + clsFormatVN(selectedEnt.reserveUntil) + '</b> · Hiển thị các lớp cùng trình độ ở trạng thái Chờ khai giảng (' + eligClasses.length + ' lớp).</div>' +
           '</div>' +
+          '<button type="button" class="btn btn-white btn-sm" onclick="rtHvKeepWaiting(\'' + esc(selectedEnt.id) + '\')">Chưa chọn được ca · Chờ mở lớp</button>' +
         '</div>' +
         (eligClasses.length
-          ? '<div class="cls-card-grid">' +
+          ? '<div class="rt-cls-grid">' +
               eligClasses.map(function (c) {
-                var n = clsActiveStudentCount(c);
-                var isFull = n >= 17;
-                var conflict = clsCheckStudentScheduleConflict(u.id, c);
-                return (
-                  '<div class="card" style="padding:18px 20px;margin-bottom:0;">' +
-                    '<div class="flex items-center justify-between gap-8 mb-8">' +
-                      '<span class="kn-code-id">' + esc(c.id) + '</span>' +
-                      clsCapacityChip(c) +
-                    '</div>' +
-                    '<h3 style="margin:0 0 6px;font-size:15px;">' + esc(c.name) + '</h3>' +
-                    '<div class="text-sm text-muted">Lịch: <b>Thứ ' + esc(c.schedule) + ' · ' + esc(c.timeSlot) + '</b></div>' +
-                    '<div class="text-sm text-muted">Khai giảng: <b>' + clsFormatVN(c.startDate) + '</b> · ' + esc(c.room) + '</div>' +
-                    (conflict ? '<div class="alert alert-er mt-12" style="padding:8px 10px;font-size:12px;">' + ic("alert", "ic-sm") + '<div>Trùng lịch với lớp <b>' + esc(conflict.name) + '</b></div></div>' : '') +
-                    '<div class="mt-16 flex justify-end">' +
-                      '<button type="button" class="btn ' + (isFull ? "btn-ghost" : "btn-primary") + ' btn-sm" onclick="rtHvRegisterClass(\'' + esc(selectedEnt.id) + '\',\'' + esc(c.id) + '\')">' +
-                        (isFull ? "Lớp đã đủ 17 HV" : "Xác nhận đăng ký lớp") +
-                      '</button>' +
-                    '</div>' +
-                  '</div>'
-                );
+                return rtRenderClassOptionCard(u, c, {
+                  ctaLabel: "Xác nhận đăng ký lớp",
+                  onSelect: function (cid) { return "rtHvRegisterClass('" + esc(selectedEnt.id) + "','" + esc(cid) + "')"; }
+                });
               }).join("") +
             '</div>'
           : '<div class="card"><div class="empty-state">Hiện chưa có lớp học cùng trình độ phù hợp. Bạn sẽ giữ trạng thái <b>Đang chờ đăng ký lịch</b> trong hạn bảo lưu.<div class="mt-12"><button type="button" class="btn btn-primary btn-sm" onclick="rtHvKeepWaiting(\'' + esc(selectedEnt.id) + '\')">Xác nhận chờ mở lớp mới</button></div></div></div>');
@@ -3668,32 +3708,22 @@ function renderStudentRetakeHub(u) {
     var trfEnt = UI.retake.selectedEntId ? myEnts.find(function (e) { return e.id === UI.retake.selectedEntId; }) : null;
     if (trfEnt) {
       var curCls = getClass(trfEnt.registeredClassId);
-      var altClasses = rtGetEligibleClassesForLevel(trfEnt.levelCode, trfEnt.registeredClassId);
+      var altClasses = rtSortClassesForStudent(u, rtGetEligibleClassesForLevel(trfEnt.levelCode, trfEnt.registeredClassId));
       bodyHtml =
-        '<div class="mb-12"><button type="button" class="btn-link" onclick="UI.retake.selectedEntId=null;render()">' + ic("arrowLeft", "ic-sm") + ' Quay lại danh sách khóa học lại</button></div>' +
-        '<div class="card mb-16" style="padding:16px 20px;">' +
-          '<h3 style="margin:0 0 6px;">Lớp học lại hiện tại của bạn</h3>' +
-          '<div class="text-sm"><b>' + esc(curCls ? curCls.name : "—") + '</b> (' + esc(curCls ? curCls.id : "") + ') · Thứ ' + esc(curCls ? curCls.schedule : "") + ' (' + esc(curCls ? curCls.timeSlot : "") + ') · Khai giảng ' + clsFormatVN(curCls ? curCls.startDate : "") + '</div>' +
+        '<div class="rt-context-bar">' +
+          '<div>' +
+            '<div class="mb-4"><button type="button" class="btn-link" onclick="UI.retake.selectedEntId=null;render()">' + ic("arrowLeft", "ic-sm") + ' Quay lại danh sách khóa học lại</button></div>' +
+            '<h3 class="rt-context-title">Chuyển lớp học lại · Hiện tại: ' + esc(curCls ? curCls.name : "—") + '</h3>' +
+            '<div class="rt-context-sub">Lớp hiện tại: <b>' + esc(curCls ? curCls.id : "") + '</b> · Thứ ' + esc(curCls ? curCls.schedule : "") + ' (' + esc(curCls ? curCls.timeSlot : "") + ') · Khai giảng ' + clsFormatVN(curCls ? curCls.startDate : "") + ' · Chọn lớp mới cùng trình độ <b>' + esc(trfEnt.levelCode) + '</b> (&lt; 17 HV).</div>' +
+          '</div>' +
         '</div>' +
-        '<h3 class="mb-12" style="font-size:14.5px;">Chọn lớp muốn chuyển sang (cùng trình độ ' + esc(trfEnt.levelCode) + ', sĩ số &lt; 17)</h3>' +
         (altClasses.length
-          ? '<div class="cls-card-grid">' +
+          ? '<div class="rt-cls-grid">' +
               altClasses.map(function (c) {
-                var n = clsActiveStudentCount(c);
-                var isFull = n >= 17;
-                var conflict = clsCheckStudentScheduleConflict(u.id, c);
-                return (
-                  '<div class="card" style="padding:18px 20px;margin-bottom:0;">' +
-                    '<div class="flex items-center justify-between gap-8 mb-8"><span class="kn-code-id">' + esc(c.id) + '</span>' + clsCapacityChip(c) + '</div>' +
-                    '<h3 style="margin:0 0 6px;font-size:15px;">' + esc(c.name) + '</h3>' +
-                    '<div class="text-sm text-muted">Lịch: <b>Thứ ' + esc(c.schedule) + ' · ' + esc(c.timeSlot) + '</b></div>' +
-                    '<div class="text-sm text-muted">Khai giảng: <b>' + clsFormatVN(c.startDate) + '</b> · ' + esc(c.room) + '</div>' +
-                    (conflict ? '<div class="alert alert-er mt-12" style="padding:8px 10px;font-size:12px;">' + ic("alert", "ic-sm") + '<div>Trùng lịch với lớp <b>' + esc(conflict.name) + '</b></div></div>' : '') +
-                    '<div class="mt-16 flex justify-end gap-8">' +
-                      '<button type="button" class="btn btn-primary btn-sm" ' + (isFull ? 'disabled' : '') + ' onclick="rtHvTransferClass(\'' + esc(trfEnt.id) + '\',\'' + esc(c.id) + '\')">Chuyển sang lớp này</button>' +
-                    '</div>' +
-                  '</div>'
-                );
+                return rtRenderClassOptionCard(u, c, {
+                  ctaLabel: "Chuyển sang lớp này",
+                  onSelect: function (cid) { return "rtHvTransferClass('" + esc(trfEnt.id) + "','" + esc(cid) + "')"; }
+                });
               }).join("") +
             '</div>'
           : '<div class="card"><div class="empty-state">Hiện không có lớp nào khác cùng trình độ để chuyển. Hệ thống giữ nguyên lớp học cũ của bạn.</div></div>');
