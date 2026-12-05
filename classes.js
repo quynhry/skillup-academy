@@ -4054,24 +4054,44 @@ function rtGvtConfirmCreateWindow() {
   UI.retake.gvtMode = "notify";
   UI.retake.selectedWindowId = winId;
   UI.retake.selectedFailedIds = {};
-  toast("Đã tạo đợt " + winId + " thành công và thông báo tới Giáo vụ & CSKH. Bạn có thể gửi Email và Thông báo hàng loạt tới học viên đủ điều kiện.");
+  deliveries.forEach(function (it) { UI.retake.selectedFailedIds[it.studentId] = true; });
+  toast("Đã tạo đợt " + winId + " thành công và thông báo tới Giáo vụ & CSKH. Bạn có thể gửi Email và Thông báo tới học viên đủ điều kiện.");
+  render();
+}
+
+function rtGvtSelectAll(winId, checked) {
+  var w = (DB.retakeWindows || []).find(function (x) { return x.id === winId; });
+  if (!w) return;
+  UI.retake.selectedFailedIds = {};
+  if (checked) {
+    (w.deliveries || []).forEach(function (it) { UI.retake.selectedFailedIds[it.studentId] = true; });
+  }
+  render();
+}
+
+function rtGvtSelectPendingOrFailed(winId) {
+  var w = (DB.retakeWindows || []).find(function (x) { return x.id === winId; });
+  if (!w) return;
+  UI.retake.selectedFailedIds = {};
+  var n = 0;
+  (w.deliveries || []).forEach(function (it) {
+    if (it.status !== "sent") {
+      UI.retake.selectedFailedIds[it.studentId] = true;
+      n++;
+    }
+  });
+  if (!n) toast("Tất cả học viên trong đợt này đã gửi Email thành công.");
   render();
 }
 
 function rtGvtSendBulkEmails(winId, retryOnly) {
   var w = (DB.retakeWindows || []).find(function (x) { return x.id === winId; });
   if (!w) return;
+  var sel = UI.retake.selectedFailedIds || {};
   var count = 0;
   w.deliveries.forEach(function (item) {
-    if (retryOnly) {
-      if (item.status === "failed" && UI.retake.selectedFailedIds && UI.retake.selectedFailedIds[item.studentId]) {
-        item.status = "sent";
-        item.attempts = (item.attempts || 1) + 1;
-        item.error = "";
-        item.sentAt = Date.now();
-        count++;
-      }
-    } else if (item.status !== "sent") {
+    var picked = !!sel[item.studentId];
+    if (picked && (!retryOnly || item.status !== "sent")) {
       item.status = "sent";
       item.attempts = (item.attempts || 0) + 1;
       item.error = "";
@@ -4080,14 +4100,12 @@ function rtGvtSendBulkEmails(winId, retryOnly) {
     }
   });
   if (!count) {
-    toast(retryOnly ? "Vui lòng tích chọn ít nhất 1 dòng gửi thất bại để gửi lại." : "Tất cả email trong đợt này đã được gửi thành công.", "error");
+    toast("Vui lòng tích chọn ít nhất 1 học viên để gửi Email.", "error");
     return;
   }
   UI.retake.selectedFailedIds = {};
   saveDB(DB);
-  toast(retryOnly
-    ? ("Đã gửi lại email lần 2 thành công cho " + count + " học viên.")
-    : ("Đã gửi email thông báo đợt " + w.id + " tới " + count + " học viên (gửi kèm phụ huynh với học viên dưới 16 tuổi)."));
+  toast("Đã gửi Email thông báo đợt " + w.id + " tới " + count + " học viên đã chọn (gửi kèm phụ huynh với học viên dưới 16 tuổi).");
   render();
 }
 
@@ -4111,15 +4129,15 @@ function rtGvtSendInAppNotices(winId) {
 function rtGvtExportFailedSheet(winId) {
   var w = (DB.retakeWindows || []).find(function (x) { return x.id === winId; });
   if (!w) return;
-  var failed = w.deliveries.filter(function (x) {
-    return x.status === "failed" && (!Object.keys(UI.retake.selectedFailedIds || {}).length || UI.retake.selectedFailedIds[x.studentId]);
-  });
-  if (!failed.length) {
-    toast("Không có học viên gửi email thất bại nào được chọn.", "error");
+  var sel = UI.retake.selectedFailedIds || {};
+  var rows = (w.deliveries || []).filter(function (x) { return !!sel[x.studentId]; });
+  if (!rows.length) {
+    toast("Vui lòng tích chọn ít nhất 1 học viên để tải danh sách báo CSKH.", "error");
     return;
   }
-  var csv = "\uFEFFMaHV,HoTen,Email,EmailPhuHuynh,TrangThai,Loi\n" + failed.map(function (f) {
-    return [f.studentId, f.name, f.email, f.parentEmail || "", "Gui that bai", f.error || ""].map(function (v) {
+  var csv = "\uFEFFMaHV,HoTen,Email,EmailPhuHuynh,TrangThai,Loi\n" + rows.map(function (f) {
+    var stTxt = f.status === "sent" ? "Da gui" : f.status === "failed" ? "Gui that bai" : "Chua gui";
+    return [f.studentId, f.name, f.email, f.parentEmail || "", stTxt, f.error || ""].map(function (v) {
       return '"' + String(v).replace(/"/g, '""') + '"';
     }).join(",");
   }).join("\n");
@@ -4127,12 +4145,12 @@ function rtGvtExportFailedSheet(winId) {
     var blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     var a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "DS_GuiEmailThatBai_" + w.id + ".csv";
+    a.download = "DS_BaoCSKH_" + w.id + ".csv";
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
   } catch (err) {}
-  toast("Đã tải xuống danh sách " + failed.length + " học viên gửi email thất bại (định dạng Google Sheet / CSV) để chuyển CSKH/Giáo vụ liên hệ trực tiếp.");
+  toast("Đã tải xuống danh sách " + rows.length + " học viên (định dạng Google Sheet / CSV) để chuyển CSKH liên hệ trực tiếp.");
 }
 
 function renderStaffRetakeWindowsHub(u) {
@@ -4228,40 +4246,48 @@ function renderStaffRetakeWindowsHub(u) {
   if (mode === "notify" && UI.retake.selectedWindowId) {
     var w = (DB.retakeWindows || []).find(function (x) { return x.id === UI.retake.selectedWindowId; });
     if (!w) { UI.retake.gvtMode = "list"; return renderStaffRetakeWindowsHub(u); }
-    var failedItems = (w.deliveries || []).filter(function (x) { return x.status === "failed"; });
-    var sentCount = (w.deliveries || []).filter(function (x) { return x.status === "sent"; }).length;
+    var deliveries = w.deliveries || [];
+    var failedItems = deliveries.filter(function (x) { return x.status === "failed"; });
+    var pendingOrFailCount = deliveries.filter(function (x) { return x.status !== "sent"; }).length;
+    var sentCount = deliveries.filter(function (x) { return x.status === "sent"; }).length;
     var selF = UI.retake.selectedFailedIds || {};
+    var selectedCount = deliveries.filter(function (x) { return !!selF[x.studentId]; }).length;
+    var allChecked = deliveries.length > 0 && selectedCount === deliveries.length;
 
     return (
       '<div class="mb-12"><button type="button" class="btn-link" onclick="UI.retake.gvtMode=\'list\';render()">' + ic("arrowLeft", "ic-sm") + ' Quay lại danh sách đợt</button></div>' +
       '<div class="kicker">QUẢN LÝ ĐĂNG KÝ HỌC / GỬI THÔNG BÁO ĐỢT</div>' +
       '<div class="page-header">' +
-        '<div><div class="flex items-center gap-8 wrap"><h1>' + esc(CLS_WINDOW_TYPE_LABEL[w.type]) + ' · ' + esc(w.id) + '</h1>' + rtWindowStatusChip(w) + '</div><p>Thời gian mở – đóng: <b>' + clsFormatVN(w.startDate) + ' → ' + clsFormatVN(w.endDate) + '</b> · Thành công: <b>' + sentCount + '/' + w.deliveries.length + '</b> · Thất bại: <b style="color:var(--danger);">' + failedItems.length + '</b></p></div>' +
+        '<div><div class="flex items-center gap-8 wrap"><h1>' + esc(CLS_WINDOW_TYPE_LABEL[w.type]) + ' · ' + esc(w.id) + '</h1>' + rtWindowStatusChip(w) + '</div><p>Thời gian mở – đóng: <b>' + clsFormatVN(w.startDate) + ' → ' + clsFormatVN(w.endDate) + '</b> · Thành công: <b>' + sentCount + '/' + deliveries.length + '</b> · Thất bại: <b style="color:var(--danger);">' + failedItems.length + '</b></p></div>' +
         (isGvt
           ? '<div class="flex items-center gap-8 wrap">' +
               '<button type="button" class="btn btn-white" onclick="rtGvtSendInAppNotices(\'' + esc(w.id) + '\')">' + ic("bell", "ic-sm") + ' Gửi thông báo hệ thống</button>' +
-              '<button type="button" class="btn btn-primary" onclick="rtGvtSendBulkEmails(\'' + esc(w.id) + '\',false)">' + ic("send", "ic-sm") + ' Gửi Email hàng loạt</button>' +
             '</div>'
           : '') +
       '</div>' +
-      (failedItems.length > 0 && isGvt
-        ? '<div class="alert alert-warn mb-16">' + ic("alert") +
-            '<div style="flex:1;"><b>Phát hiện ' + failedItems.length + ' trường hợp gửi Email thất bại:</b> Bạn có thể tích chọn các dòng thất bại bên dưới để bấm <b>Gửi lại lần 2</b> hoặc <b>Tải xuống danh sách (Google Sheet)</b> gửi CSKH/Giáo vụ phụ trách liên hệ trực tiếp.' +
-              '<div class="flex items-center gap-8 mt-8 wrap">' +
-                '<button type="button" class="btn btn-primary btn-sm" onclick="rtGvtSendBulkEmails(\'' + esc(w.id) + '\',true)">' + ic("send", "ic-sm") + ' Gửi lại Email lần 2</button>' +
-                '<button type="button" class="btn btn-white btn-sm" onclick="rtGvtExportFailedSheet(\'' + esc(w.id) + '\')">' + ic("download", "ic-sm") + ' Tải xuống danh sách Google Sheet gửi CSKH</button>' +
-              '</div>' +
-            '</div></div>'
-        : '') +
       '<div class="card-table-shell">' +
-        '<div class="card-table-head"><h3 class="card-title" style="margin:0;">Kết quả gửi Email &amp; Thông báo (' + w.deliveries.length + ' học viên)</h3>' + (w.notifiedInApp ? '<span class="chip chip-ok">Đã gửi thông báo hệ thống</span>' : '<span class="chip chip-muted">Chưa gửi thông báo hệ thống</span>') + '</div>' +
-        (w.deliveries.length
-          ? '<div class="table-wrap"><table class="data-table compact"><thead><tr><th style="width:36px;"></th><th>Mã HV</th><th>Họ và tên</th><th>Email nhận (kèm PH nếu &lt;16t)</th><th>Trạng thái gửi Email</th><th>Lần gửi</th></tr></thead><tbody>' +
-              w.deliveries.map(function (it) {
+        '<div class="card-table-head" style="flex-wrap:wrap;gap:10px;">' +
+          '<div class="flex items-center gap-8 wrap">' +
+            '<h3 class="card-title" style="margin:0;">Kết quả gửi Email &amp; Thông báo (' + deliveries.length + ' học viên)</h3>' +
+            (w.notifiedInApp ? '<span class="chip chip-ok">Đã gửi thông báo hệ thống</span>' : '<span class="chip chip-muted">Chưa gửi thông báo hệ thống</span>') +
+          '</div>' +
+          (isGvt
+            ? '<div class="flex items-center gap-8 wrap">' +
+                '<button type="button" class="btn btn-primary btn-sm" ' + (selectedCount ? '' : 'disabled') + ' onclick="rtGvtSendBulkEmails(\'' + esc(w.id) + '\',false)">' + ic("send", "ic-sm") + ' Gửi Email đã chọn (' + selectedCount + ')</button>' +
+                '<button type="button" class="btn btn-white btn-sm" ' + (pendingOrFailCount ? '' : 'disabled') + ' onclick="rtGvtSelectPendingOrFailed(\'' + esc(w.id) + '\')">Chọn chưa gửi / lỗi (' + pendingOrFailCount + ')</button>' +
+                '<button type="button" class="btn btn-soft btn-sm" ' + (selectedCount ? '' : 'disabled') + ' onclick="rtGvtExportFailedSheet(\'' + esc(w.id) + '\')">' + ic("download", "ic-sm") + ' Tải DS báo CSKH (' + selectedCount + ' đã chọn)</button>' +
+              '</div>'
+            : '') +
+        '</div>' +
+        (deliveries.length
+          ? '<div class="table-wrap"><table class="data-table compact"><thead><tr>' +
+              '<th style="width:36px;"><input type="checkbox" ' + (allChecked ? 'checked' : '') + ' onchange="rtGvtSelectAll(\'' + esc(w.id) + '\', this.checked)"></th>' +
+              '<th>Mã HV</th><th>Họ và tên</th><th>Email nhận (kèm PH nếu &lt;16t)</th><th>Trạng thái gửi Email</th><th>Lần gửi</th></tr></thead><tbody>' +
+              deliveries.map(function (it) {
                 var isFail = it.status === "failed";
                 return (
                   '<tr class="' + (isFail ? "cls-row-err" : "") + '">' +
-                    '<td>' + (isFail ? '<input type="checkbox" ' + (selF[it.studentId] ? "checked" : "") + ' onchange="UI.retake.selectedFailedIds[\'' + esc(it.studentId) + '\']=this.checked;render()">' : '') + '</td>' +
+                    '<td><input type="checkbox" ' + (selF[it.studentId] ? "checked" : "") + ' onchange="UI.retake.selectedFailedIds[\'' + esc(it.studentId) + '\']=this.checked;render()"></td>' +
                     '<td><span class="kn-code-id">' + esc(it.studentId) + '</span></td>' +
                     '<td><b>' + esc(it.name) + '</b></td>' +
                     '<td class="text-sm"><div>' + esc(it.email) + '</div>' + (it.parentEmail ? '<div class="text-muted" style="font-size:11.5px;">Kèm PH: ' + esc(it.parentEmail) + '</div>' : '') + '</td>' +
