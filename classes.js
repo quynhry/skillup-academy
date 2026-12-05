@@ -4145,7 +4145,7 @@ function renderStaffRetakeWindowsHub(u) {
     var errs = d.errors || {};
     return (
       '<div class="mb-12"><button type="button" class="btn-link" onclick="UI.retake.gvtMode=\'list\';render()">' + ic("arrowLeft", "ic-sm") + ' Quay lại danh sách đợt</button></div>' +
-      '<div class="kicker">QUẢN LÝ ĐĂNG KÝ HỌC LẠI / TẠO ĐỢT MỚI</div>' +
+      '<div class="kicker">QUẢN LÝ ĐĂNG KÝ HỌC / TẠO ĐỢT MỚI</div>' +
       '<div class="page-header"><div><h1>Tạo đợt mới</h1><p>Thiết lập đợt Đăng ký học lại (3 ngày), Chuyển lớp (2 ngày) hoặc Hủy lớp (2 ngày) theo chính sách trung tâm.</p></div></div>' +
       '<form class="card usr-edit-form" style="max-width:660px;" onsubmit="rtGvtValidateAndPreview(event)" novalidate>' +
         '<div class="kn-form-row-2">' +
@@ -4194,7 +4194,7 @@ function renderStaffRetakeWindowsHub(u) {
 
     return (
       '<div class="mb-12"><button type="button" class="btn-link" onclick="UI.retake.gvtMode=\'create\';render()">' + ic("arrowLeft", "ic-sm") + ' Quay lại chỉnh sửa</button></div>' +
-      '<div class="kicker">QUẢN LÝ ĐĂNG KÝ HỌC LẠI / XEM TRƯỚC ĐỢT MỚI</div>' +
+      '<div class="kicker">QUẢN LÝ ĐĂNG KÝ HỌC / XEM TRƯỚC ĐỢT MỚI</div>' +
       '<div class="page-header"><div><h1>Xem trước thông tin đợt mới</h1><p>Kiểm tra số lớp phù hợp và danh sách học viên đủ điều kiện nhận thông báo trước khi xác nhận khởi tạo.</p></div></div>' +
       '<div class="card" style="max-width:720px;">' +
         '<div class="kn-summary-box mb-16">' +
@@ -4234,7 +4234,7 @@ function renderStaffRetakeWindowsHub(u) {
 
     return (
       '<div class="mb-12"><button type="button" class="btn-link" onclick="UI.retake.gvtMode=\'list\';render()">' + ic("arrowLeft", "ic-sm") + ' Quay lại danh sách đợt</button></div>' +
-      '<div class="kicker">QUẢN LÝ ĐĂNG KÝ HỌC LẠI / GỬI THÔNG BÁO ĐỢT</div>' +
+      '<div class="kicker">QUẢN LÝ ĐĂNG KÝ HỌC / GỬI THÔNG BÁO ĐỢT</div>' +
       '<div class="page-header">' +
         '<div><div class="flex items-center gap-8 wrap"><h1>' + esc(CLS_WINDOW_TYPE_LABEL[w.type]) + ' · ' + esc(w.id) + '</h1>' + rtWindowStatusChip(w) + '</div><p>Thời gian mở – đóng: <b>' + clsFormatVN(w.startDate) + ' → ' + clsFormatVN(w.endDate) + '</b> · Thành công: <b>' + sentCount + '/' + w.deliveries.length + '</b> · Thất bại: <b style="color:var(--danger);">' + failedItems.length + '</b></p></div>' +
         (isGvt
@@ -4282,7 +4282,7 @@ function renderStaffRetakeWindowsHub(u) {
     return (winOrder[rtWindowStatus(a)] || 0) - (winOrder[rtWindowStatus(b)] || 0);
   });
   return (
-    '<div class="kicker">QUẢN LÝ ĐÀO TẠO / QUẢN LÝ ĐĂNG KÝ HỌC LẠI</div>' +
+    '<div class="kicker">QUẢN LÝ ĐÀO TẠO / QUẢN LÝ ĐĂNG KÝ HỌC</div>' +
     '<div class="page-header">' +
       '<div><h1>Quản lý đợt Đăng ký / Chuyển lớp / Hủy lớp</h1><p>Khởi tạo đợt mở cổng theo từng nghiệp vụ, tự động lọc học viên đủ điều kiện và theo dõi trạng thái gửi email thông báo.</p></div>' +
       (isGvt ? '<button type="button" class="btn btn-primary btn-lg" onclick="rtGvtOpenCreate()">' + ic("plus", "ic-sm") + ' Tạo đợt mới</button>' : '') +
@@ -4300,7 +4300,7 @@ function renderStaffRetakeWindowsHub(u) {
               '<td class="text-sm">' + clsFormatVN(w.startDate) + ' → ' + clsFormatVN(w.endDate) + '</td>' +
               '<td>' + rtWindowStatusChip(w) + '</td>' +
               '<td class="text-sm"><b>' + sent + '/' + (w.deliveries || []).length + '</b> thành công' + (fail ? ' · <span style="color:var(--danger);font-weight:700;">' + fail + ' thất bại</span>' : '') + '</td>' +
-              '<td style="text-align:right;"><button type="button" class="btn btn-soft btn-sm" onclick="event.stopPropagation();UI.retake.gvtMode=\'notify\';UI.retake.selectedWindowId=\'' + esc(w.id) + '\';render()">Theo dõi &amp; Gửi</button></td>' +
+              '<td style="text-align:right;"><button type="button" class="btn btn-soft btn-sm" onclick="event.stopPropagation();UI.retake.gvtMode=\'notify\';UI.retake.selectedWindowId=\'' + esc(w.id) + '\';render()">Xem chi tiết</button></td>' +
             '</tr>'
           );
         }).join("") +

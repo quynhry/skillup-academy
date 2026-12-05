@@ -6125,7 +6125,7 @@ function renderAppView() {
           { key: "complaints", icon: "msg", label: "Quản lý khiếu nại", badge: pendingKnCount, warn: true },
           { key: "commitment", icon: "shield", label: "Xét cam kết đầu ra", badge: 0 },
           { key: "ielts", icon: "award", label: "Chứng chỉ IELTS", badge: 0 },
-          { key: "retake", icon: "repeat", label: "Quản lý đăng ký học lại", badge: 0 }
+          { key: "retake", icon: "repeat", label: "Quản lý đăng ký học", badge: 0 }
         ]
       }
     ];
@@ -6156,7 +6156,7 @@ function renderAppView() {
     complaints: u.role === "hv" ? "Khiếu nại" : "Quản lý khiếu nại",
     commitment: u.role === "hv" ? "Cam kết đầu ra" : "Xét cam kết đầu ra",
     ielts: "Chứng chỉ IELTS",
-    retake: u.role === "hv" ? "Đăng ký học lại" : "Quản lý đăng ký học lại",
+    retake: u.role === "hv" ? "Đăng ký học lại" : "Quản lý đăng ký học",
     reports: u.role === "coo" ? "Báo cáo toàn trung tâm" : "Báo cáo cơ sở",
     profile: "Thông tin tài khoản",
     password: "Đổi mật khẩu",
