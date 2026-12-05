@@ -205,6 +205,8 @@ function isStaffRole(role) { return role === "gv" || role === "tg"; }
 function getClass(id) { return DB.classes.find(function (c) { return c.id === id; }) || null; }
 function getSession(id) { return DB.sessions.find(function (s) { return s.id === id; }) || null; }
 function getStudentEntry(cls, studentId) { return cls.students.find(function (st) { return st.id === studentId; }) || null; }
+function getStudentClasses(studentId) { return (DB.classes || []).filter(function (c) { return c.status !== "draft" && !!getStudentEntry(c, studentId); }); }
+function getStaffClasses(staffId) { return (DB.classes || []).filter(function (c) { return c.status !== "draft" && (c.staff || []).indexOf(staffId) !== -1; }); }
 function isStudentActiveAt(stuEntry, timestamp) { return !stuEntry.droppedAt || timestamp <= stuEntry.droppedAt; }
 
 function getSessionGroup(s) {
