@@ -2988,6 +2988,7 @@ function renderStudentAttendanceDetail(cls, myClasses, u) {
               var r = s.results[u.id];
               var isAbs = r === "A";
               var canComplain = isAbs && knIsWithin7Days(s.savedAt);
+              var isAttLocked = canComplain && knIsAttSessionLocked(u.id, s.id);
               return (
                 '<tr class="' + (isAbs ? "row-absent" : "") + '">' +
                   '<td class="text-muted">' + String(s.no).padStart(2, "0") + '</td>' +
@@ -2996,7 +2997,9 @@ function renderStudentAttendanceDetail(cls, myClasses, u) {
                   '<td><span class="status-pill ' + (isAbs ? "er" : "ok") + '">' + (isAbs ? "Vắng" : "Có mặt") + '</span></td>' +
                   '<td style="text-align:right;">' +
                     (canComplain
-                      ? '<button type="button" class="btn btn-soft btn-xs" onclick="knOpenAttVerifyModal(\'' + esc(cls.id) + '\',\'' + esc(s.id) + '\')">Khiếu nại</button>'
+                      ? (isAttLocked
+                          ? '<button type="button" class="btn btn-ghost btn-xs" disabled title="Đã hết 3/3 lượt đối chiếu mã định danh">Khiếu nại</button>'
+                          : '<button type="button" class="btn btn-soft btn-xs" onclick="knOpenAttVerifyModal(\'' + esc(cls.id) + '\',\'' + esc(s.id) + '\')">Khiếu nại</button>')
                       : '<span class="text-muted text-sm">—</span>') +
                   '</td>' +
                 '</tr>'
@@ -3133,12 +3136,25 @@ function knTypeChip(type) {
   return '<span class="chip chip-muted">Khác</span>';
 }
 
+function knIsAttSessionLocked(studentId, sessionId) {
+  if (!studentId || !sessionId) return false;
+  if (DB.attVerifyLocked && DB.attVerifyLocked[studentId + "_" + sessionId]) return true;
+  if ((DB.complaints || []).some(function (c) {
+    return c.studentId === studentId &&
+      c.type === "attendance" &&
+      c.sessionId === sessionId &&
+      c.status === "Xử lý không thành công";
+  })) return true;
+  return (UI.complaint && UI.complaint.attemptMap && UI.complaint.attemptMap[sessionId] >= 3);
+}
+
 function knGetEligibleSessions(studentId, classId) {
   return DB.sessions.filter(function (s) {
     return s.classId === classId &&
       s.status === "saved" &&
       s.results[studentId] === "A" &&
-      knIsWithin7Days(s.savedAt);
+      knIsWithin7Days(s.savedAt) &&
+      !knIsAttSessionLocked(studentId, s.id);
   }).sort(function (a, b) { return b.startTime - a.startTime; });
 }
 
@@ -3289,6 +3305,10 @@ function knOpenAttVerifyModal(classId, sessionId, opts) {
   var cls = getClass(classId);
   var sess = getSession(sessionId);
   if (!u || !cls || !sess) return;
+  if (knIsAttSessionLocked(u.id, sessionId)) {
+    toast("Buổi học này đã hết 3/3 lượt đối chiếu mã định danh và không thể khiếu nại lại.", "error");
+    return;
+  }
 
   var failedCount = UI.complaint.attemptMap[sessionId] || 0;
   var remTries = Math.max(0, 3 - failedCount);
@@ -3385,11 +3405,13 @@ function knSubmitAttVerifyModal(e) {
         detail: ctx.detail,
         attachments: ctx.attachments,
         code: "",
-        warnMsg: "Mã định danh không chính xác. Vui lòng kiểm tra lại phiếu điểm danh và nhập lại (còn " + remAttempts + "/3 lượt)."
+        warnMsg: "Mã định danh không chính xác. Vui lòng kiểm tra lại phiếu mã định danh và nhập lại (còn " + remAttempts + "/3 lượt)."
       });
     }
 
-    UI.complaint.attemptMap[ctx.sessionId] = 0;
+    UI.complaint.attemptMap[ctx.sessionId] = maxAttempts;
+    if (!DB.attVerifyLocked) DB.attVerifyLocked = {};
+    DB.attVerifyLocked[u.id + "_" + ctx.sessionId] = true;
     var failCode = "KN-2026-" + String(DB.nextComplaintSeq++).padStart(3, "0");
     var failTicket = {
       code: failCode,
@@ -6576,6 +6598,16 @@ function applyInitialStateParam() {
         loginAs(getUser("HV001"));
         navigateTo("attendance");
         studentSelectClass("IELTS-65-K12");
+      } else if (sc === "hv_attendance_locked") {
+        loginAs(getUser("HV001"));
+        navigateTo("attendance");
+        var sAttL = DB.sessions.find(function (s) { return s.classId === "IELTS-65-K12" && s.no === 4; });
+        if (sAttL) {
+          if (!DB.attVerifyLocked) DB.attVerifyLocked = {};
+          DB.attVerifyLocked["HV001_" + sAttL.id] = true;
+          UI.complaint.attemptMap[sAttL.id] = 3;
+        }
+        studentSelectClass("IELTS-65-K12");
       } else if (sc === "kn_hv_att_modal") {
         loginAs(getUser("HV001"));
         navigateTo("attendance");
@@ -6591,7 +6623,7 @@ function applyInitialStateParam() {
           UI.complaint.attemptMap[sAttR.id] = 1;
           knOpenAttVerifyModal("IELTS-65-K12", sAttR.id, {
             detail: UI.complaint.draft.detail,
-            warnMsg: "Mã định danh không chính xác. Vui lòng kiểm tra lại phiếu điểm danh và nhập lại (còn 2/3 lượt)."
+            warnMsg: "Mã định danh không chính xác. Vui lòng kiểm tra lại phiếu mã định danh và nhập lại (còn 2/3 lượt)."
           });
         }
       } else if (sc === "kn_hv_att_fail") {
