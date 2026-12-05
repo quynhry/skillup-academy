@@ -1716,6 +1716,57 @@ function confirmSaveAttendance(sessionId) {
   render();
 }
 
+function openAttendanceDetailModal(sessionId, studentId) {
+  var s = getSession(sessionId);
+  if (!s) return;
+  var cls = getClass(s.classId);
+  var stuUser = getUser(studentId);
+  var curStatus = s.results ? s.results[studentId] : "";
+  var saver = s.savedBy ? getUser(s.savedBy) : null;
+  var code = s.codes ? s.codes[studentId] : "";
+  var logs = (s.auditLogs || []).filter(function (l) { return l.studentId === studentId; }).slice().reverse();
+  var canAdjust = !!cls && !!stuUser && (curStatus === "P" || curStatus === "A");
+
+  UI.modal =
+    '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+      '<div class="modal-box" style="max-width:560px;">' +
+        '<div class="modal-head">' +
+          '<div><h3>Chi tiết điểm danh</h3><div class="text-muted">' + esc(cls ? cls.name : s.classId) + ' · Buổi ' + String(s.no).padStart(2, "0") + ' (' + esc(formatDateShort(s.startTime)) + ')</div></div>' +
+          '<button type="button" class="icon-btn" onclick="closeModal()">' + ic("x") + '</button>' +
+        '</div>' +
+        '<div class="kn-summary-box mb-12">' +
+          '<div class="kn-summary-row"><span>Học viên</span><b>' + esc(stuUser ? (stuUser.name + " (" + stuUser.id + ")") : studentId) + '</b></div>' +
+          '<div class="kn-summary-row"><span>Buổi học</span><b>Buổi ' + String(s.no).padStart(2, "0") + ' · ' + esc(s.topic) + '</b></div>' +
+          '<div class="kn-summary-row"><span>Thời gian học</span><b>' + esc(formatDate(s.startTime)) + (cls ? ' · ' + esc(cls.timeSlot) : '') + '</b></div>' +
+          '<div class="kn-summary-row"><span>Mã định danh</span>' + (code ? '<span class="code-pill ' + (isCodeExpired(s) ? 'expired' : '') + '">' + esc(code) + '</span>' : '<span>—</span>') + '</div>' +
+          '<div class="kn-summary-row"><span>Trạng thái hiện tại</span>' + (curStatus === "P" ? '<span class="status-pill ok">Có mặt</span>' : curStatus === "A" ? '<span class="status-pill er">Vắng</span>' : '<span class="chip chip-muted">Chưa điểm danh</span>') + '</div>' +
+          '<div class="kn-summary-row"><span>Người lưu điểm danh</span><b>' + esc(saver ? (saver.name + ' (' + ROLE_SHORT[saver.role] + ')') : "—") + (s.savedAt ? ' · ' + esc(formatDateTime(s.savedAt)) : '') + '</b></div>' +
+        '</div>' +
+        '<div style="font-size:12.5px;font-weight:700;margin-bottom:8px;color:var(--text);">Lịch sử điều chỉnh tại buổi học (' + logs.length + ')</div>' +
+        (logs.length
+          ? '<div class="audit-list" style="max-height:175px;overflow-y:auto;">' + logs.map(function (l) {
+              var by = getUser(l.by);
+              return (
+                '<div class="audit-item">' +
+                  '<div class="audit-head">' +
+                    '<div class="flex items-center gap-6"><span class="chip ' + (l.from === "P" ? "chip-ok" : "chip-er") + '">' + (l.from === "P" ? "Có mặt" : "Vắng") + '</span>' + ic("arrowRight", "ic-sm") + '<span class="chip ' + (l.to === "P" ? "chip-ok" : "chip-er") + '">' + (l.to === "P" ? "Có mặt" : "Vắng") + '</span></div>' +
+                    '<span class="text-muted" style="font-size:11.5px;">' + esc(formatDateTime(l.at)) + '</span>' +
+                  '</div>' +
+                  '<div><b>Lý do:</b> ' + esc(l.reason) + '</div>' +
+                  '<div class="audit-meta mt-8">Thực hiện bởi <b>' + esc(by ? by.name : l.by) + '</b>' + (by && ROLE_SHORT[by.role] ? ' (' + ROLE_SHORT[by.role] + ')' : '') + '</div>' +
+                '</div>'
+              );
+            }).join("") + '</div>'
+          : '<div class="text-muted" style="font-size:12.5px;padding:10px 12px;border-radius:10px;background:var(--bg-subtle);">Chưa có lịch sử điều chỉnh nào cho học viên này tại buổi học.</div>') +
+        '<div class="modal-foot">' +
+          '<button type="button" class="btn btn-ghost" onclick="closeModal()">Đóng</button>' +
+          (canAdjust ? '<button type="button" class="btn btn-primary" onclick="openAdjustModal(\'' + esc(s.id) + '\',\'' + esc(studentId) + '\')">' + ic("edit", "ic-sm") + ' Điều chỉnh</button>' : '') +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  render();
+}
+
 function openAdjustModal(sessionId, studentId) {
   var s = getSession(sessionId);
   var cls = getClass(s.classId);
@@ -2475,11 +2526,44 @@ function renderStaffClassDetail(cls, assigned, u) {
         '<div class="flex gap-8 wrap">' +
           '<button class="btn btn-sm ' + (UI.staff.histMode === "session" ? "btn-primary" : "btn-ghost") + '" onclick="staffSetHistMode(\'session\')">' + ic("calendar", "ic-sm") + ' Theo buổi học</button>' +
           '<button class="btn btn-sm ' + (UI.staff.histMode === "student" ? "btn-primary" : "btn-ghost") + '" onclick="staffSetHistMode(\'student\')">' + ic("users", "ic-sm") + ' Theo học viên</button>' +
+          '<button class="btn btn-sm ' + (UI.staff.histMode === "matrix" ? "btn-primary" : "btn-ghost") + '" onclick="staffSetHistMode(\'matrix\')">' + ic("checkBox", "ic-sm") + ' Bảng lịch sử lớp</button>' +
         '</div>' +
         '<button class="btn btn-ghost btn-sm" onclick="openClassAuditLogModal(\'' + cls.id + '\')">' + ic("history", "ic-sm") + ' Nhật ký điều chỉnh</button>' +
       '</div>';
 
-    if (UI.staff.histMode === "session") {
+    if (UI.staff.histMode === "matrix") {
+      var histSess = groups.hist.slice().sort(function (a, b) { return a.no - b.no; });
+      bodyHtml =
+        '<div class="card-table-shell">' +
+          '<div class="card-table-head">' + modeSwitch + '</div>' +
+          (histSess.length
+            ? '<div class="table-wrap"><table class="data-table compact"><thead><tr>' +
+                '<th style="min-width:190px;">Học viên</th>' +
+                histSess.map(function (hs) {
+                  return '<th style="text-align:center;min-width:96px;">Buổi ' + String(hs.no).padStart(2, "0") + '<div class="text-muted" style="font-size:10.5px;font-weight:500;">' + esc(formatDateShort(hs.startTime)) + '</div></th>';
+                }).join("") +
+                '<th style="text-align:center;">Vắng</th>' +
+              '</tr></thead><tbody>' +
+                cls.students.map(function (stu) {
+                  var su = getUser(stu.id);
+                  var st = countStudentClassStats(stu.id, cls.id);
+                  return (
+                    '<tr class="' + (stu.droppedAt ? 'row-dropped' : st.absent >= 2 ? 'row-absent' : '') + '">' +
+                      '<td><div class="student-cell"><div class="avatar ' + (stu.droppedAt ? 'avatar-muted' : '') + '">' + esc(initials(su.name)) + '</div><div><b>' + esc(su.name) + '</b><div class="text-muted" style="font-size:11px;">' + esc(su.id) + (stu.droppedAt ? ' · Ngừng học' : '') + '</div></div></div></td>' +
+                      histSess.map(function (hs) {
+                        var res = hs.results ? hs.results[stu.id] : null;
+                        if (!res) return '<td style="text-align:center;"><span class="text-muted">—</span></td>';
+                        return '<td style="text-align:center;"><button type="button" class="att-matrix-cell ' + (res === "P" ? "is-p" : "is-a") + '" onclick="openAttendanceDetailModal(\'' + esc(hs.id) + '\',\'' + esc(stu.id) + '\')" title="Nhấn để xem chi tiết &amp; điều chỉnh">' + (res === "P" ? "Có mặt" : "Vắng") + '</button></td>';
+                      }).join("") +
+                      '<td style="text-align:center;"><b>' + st.absent + '</b></td>' +
+                    '</tr>'
+                  );
+                }).join("") +
+              '</tbody></table></div>'
+            : '<div class="empty-state">Chưa có buổi học nào được lưu điểm danh.</div>') +
+          '<div class="card-table-foot">Nhấn trực tiếp vào ô trạng thái (<b>Có mặt</b> / <b>Vắng</b>) để xem Chi tiết điểm danh và thực hiện điều chỉnh.</div>' +
+        '</div>';
+    } else if (UI.staff.histMode === "session") {
       bodyHtml = '<div class="card"><div class="mb-16">' + modeSwitch + '</div>' + (groups.hist.length
         ? groups.hist.slice().reverse().map(function (s) {
             var ids = Object.keys(s.results || {});
@@ -2622,7 +2706,7 @@ function renderStaffSessionDetail(cls, s) {
       var stStats = countStudentClassStats(stu.id, cls.id);
       actionCell =
         '<div class="flex items-center gap-8 wrap">' +
-          '<span class="status-pill ' + (res === "P" ? "ok" : "er") + '">' + (res === "P" ? "Có mặt" : "Vắng") + '</span>' +
+          '<button type="button" class="att-status-btn" onclick="openAttendanceDetailModal(\'' + s.id + '\',\'' + stu.id + '\')" title="Xem chi tiết điểm danh"><span class="status-pill ' + (res === "P" ? "ok" : "er") + '">' + (res === "P" ? "Có mặt" : "Vắng") + '</span></button>' +
           (stStats.absent >= 2 ? '<span class="chip chip-warn">' + stStats.absent + ' buổi vắng</span>' : '') +
           '<button class="btn btn-ghost btn-xs" onclick="openAdjustModal(\'' + s.id + '\',\'' + stu.id + '\')">' + ic("edit", "ic-sm") + ' Điều chỉnh</button>' +
         '</div>';
@@ -2717,7 +2801,7 @@ function renderStaffStudentHistoryDetail(cls, studentId) {
         sessions.map(function (s) {
           var r = s.results[studentId];
           var isAbs = r === "A";
-          return '<tr class="' + (isAbs ? "row-absent" : "") + '"><td class="text-muted">' + String(s.no).padStart(2, "0") + '</td><td><b>' + esc(formatDateShort(s.startTime)) + '</b></td><td>' + esc(s.topic) + '</td><td><span class="code-pill ' + (isCodeExpired(s) ? 'expired' : '') + '">' + esc(s.codes[studentId]) + '</span></td><td><span class="status-pill ' + (isAbs ? "er" : "ok") + '">' + (isAbs ? "Vắng" : "Có mặt") + '</span></td><td style="text-align:right;"><button class="btn btn-ghost btn-xs" onclick="openAdjustModal(\'' + s.id + '\',\'' + studentId + '\')">' + ic("edit", "ic-sm") + ' Điều chỉnh</button></td></tr>';
+          return '<tr class="' + (isAbs ? "row-absent" : "") + '"><td class="text-muted">' + String(s.no).padStart(2, "0") + '</td><td><b>' + esc(formatDateShort(s.startTime)) + '</b></td><td>' + esc(s.topic) + '</td><td><span class="code-pill ' + (isCodeExpired(s) ? 'expired' : '') + '">' + esc(s.codes[studentId]) + '</span></td><td><button type="button" class="att-status-btn" onclick="openAttendanceDetailModal(\'' + s.id + '\',\'' + studentId + '\')" title="Xem chi tiết điểm danh"><span class="status-pill ' + (isAbs ? "er" : "ok") + '">' + (isAbs ? "Vắng" : "Có mặt") + '</span></button></td><td style="text-align:right;"><button class="btn btn-ghost btn-xs" onclick="openAdjustModal(\'' + s.id + '\',\'' + studentId + '\')">' + ic("edit", "ic-sm") + ' Điều chỉnh</button></td></tr>';
         }).join("") +
       '</tbody></table></div>' +
     '</div>' +
@@ -2960,10 +3044,31 @@ function knDaysLeft7(ts) {
   return Math.max(1, Math.ceil((7 * DAY_MS - (Date.now() - ts)) / DAY_MS));
 }
 
+function knIsOverdue(c) {
+  return !!(c && c.status === "Chờ xử lý" && c.dueAt && Date.now() > c.dueAt);
+}
+
+function knIsCompletedLate(c) {
+  return !!(c && c.status === "Đã xử lý" && c.dueAt && c.handledAt && c.handledAt > c.dueAt);
+}
+
+function knFormatOverdueDuration(dueAt, refTs) {
+  if (!dueAt) return "Quá hạn xử lý";
+  var diff = (refTs || Date.now()) - dueAt;
+  if (diff <= 0) return "Đã đến hạn";
+  var hrs = Math.max(1, Math.ceil(diff / HOUR_MS));
+  if (hrs >= 24) {
+    var d = Math.floor(hrs / 24);
+    var remH = hrs % 24;
+    return "Quá hạn " + d + " ngày" + (remH ? " " + remH + " giờ" : "");
+  }
+  return "Quá hạn " + hrs + " giờ";
+}
+
 function knFormatSLA(dueAt) {
   if (!dueAt) return "Trong vòng 2 ngày";
   var diff = dueAt - Date.now();
-  if (diff <= 0) return "Đã đến hạn xử lý";
+  if (diff <= 0) return knFormatOverdueDuration(dueAt);
   var hrs = Math.ceil(diff / HOUR_MS);
   if (hrs >= 24) {
     var d = Math.floor(hrs / 24);
@@ -2973,9 +3078,52 @@ function knFormatSLA(dueAt) {
   return "Còn " + hrs + " giờ";
 }
 
-function knStatusChip(status) {
+function knSyncOverdueAlerts() {
+  if (!DB || !DB.complaints) return;
+  var changed = false;
+  var nowTs = Date.now();
+  DB.complaints.forEach(function (c) {
+    if (c.status === "Chờ xử lý" && c.dueAt && nowTs > c.dueAt && !c.overdueNotified) {
+      c.overdueNotified = true;
+      c.escalatedTo = "GVT001";
+      c.escalatedAt = nowTs;
+      changed = true;
+
+      if (c.assigneeRole === "staff") {
+        var cls = getClass(c.classId);
+        (cls ? cls.staff : []).forEach(function (stId) {
+          pushNotification(
+            stId,
+            "Nhắc khẩn cấp: Khiếu nại " + c.code + " đã quá hạn 2 ngày",
+            "Khiếu nại Điểm thi " + c.code + " (" + c.className + ") đã quá thời hạn xử lý quy định và được báo vượt cấp lên Giáo vụ trưởng.",
+            "warn"
+          );
+        });
+      } else if (c.assigneeRole === "gvu") {
+        DB.users.filter(function (x) { return x.role === "gvu" && x.status !== "deleted" && x.status !== "inactive"; }).forEach(function (gu) {
+          pushNotification(
+            gu.id,
+            "Nhắc khẩn cấp: Khiếu nại " + c.code + " đã quá hạn 2 ngày",
+            "Khiếu nại " + c.code + " (" + c.className + ") đã quá thời hạn xử lý quy định và được báo vượt cấp lên Giáo vụ trưởng.",
+            "warn"
+          );
+        });
+      }
+      pushNotification(
+        "GVT001",
+        "Cảnh báo vượt cấp: Khiếu nại " + c.code + " quá hạn 2 ngày",
+        "Hồ sơ khiếu nại " + c.code + " (" + KN_TYPE_LABEL[c.type] + " · " + c.className + ") đã vượt hạn xử lý 2 ngày. Vui lòng đôn đốc bộ phận phụ trách giải quyết ngay.",
+        "warn"
+      );
+    }
+  });
+  if (changed) saveDB(DB);
+}
+
+function knStatusChip(status, c) {
   if (status === "Đã xử lý") return '<span class="chip chip-dot chip-ok">Đã xử lý</span>';
   if (status === "Xử lý không thành công") return '<span class="chip chip-dot chip-er">Xử lý không thành công</span>';
+  if (c && knIsOverdue(c)) return '<span class="chip chip-dot chip-er">Quá hạn xử lý</span>';
   return '<span class="chip chip-dot chip-warn">Chờ xử lý</span>';
 }
 
@@ -3013,8 +3161,13 @@ function knGetVisibleComplaints(u) {
       return c.type === "exam" && assignedIds.indexOf(c.classId) !== -1;
     });
   }
-  if (u.role === "gvu" || u.role === "gvt") {
+  if (u.role === "gvu") {
     return (DB.complaints || []).filter(function (c) { return c.type === "other"; });
+  }
+  if (u.role === "gvt") {
+    return (DB.complaints || []).filter(function (c) {
+      return c.type === "other" || knIsOverdue(c) || c.escalatedTo === "GVT001";
+    });
   }
   return [];
 }
@@ -3543,11 +3696,16 @@ function knSubmitResolution(code) {
     outcome = outcome + " (" + c.examScore + " → " + newScore + ")";
   }
 
+  var nowDone = Date.now();
   c.status = "Đã xử lý";
   c.resultOutcome = outcome;
   c.responseText = resp;
   c.handledBy = u.id;
-  c.handledAt = Date.now();
+  c.handledAt = nowDone;
+  if (c.dueAt && nowDone > c.dueAt) {
+    c.handledOverdue = true;
+    c.overdueDurationText = knFormatOverdueDuration(c.dueAt, nowDone);
+  }
 
   pushNotification(
     c.studentId,
@@ -3556,11 +3714,12 @@ function knSubmitResolution(code) {
     "info"
   );
   saveDB(DB);
-  toast("Đã lưu kết quả xử lý khiếu nại " + c.code + " và gửi thông báo tới học viên.");
+  toast(c.handledOverdue ? ("Đã hoàn tất xử lý hồ sơ quá hạn " + c.code + " và gửi phản hồi tới học viên.") : ("Đã lưu kết quả xử lý khiếu nại " + c.code + " và gửi thông báo tới học viên."));
   render();
 }
 
 function renderComplaintsHub() {
+  knSyncOverdueAlerts();
   var u = currentUser();
   if (u.role === "hv") {
     if (UI.complaint.mode === "create") return renderStudentComplaintForm(u);
@@ -3725,12 +3884,12 @@ function renderStudentComplaintList(u) {
                   ? (c.examName + " · Điểm: " + c.examScore)
                   : c.title;
               return (
-                '<tr style="cursor:pointer;" onclick="knOpenDetail(\'' + esc(c.code) + '\')">' +
+                '<tr class="' + (knIsOverdue(c) ? "row-overdue" : "") + '" style="cursor:pointer;" onclick="knOpenDetail(\'' + esc(c.code) + '\')">' +
                   '<td><span class="kn-code-id">' + esc(c.code) + '</span></td>' +
                   '<td>' + knTypeChip(c.type) + '</td>' +
                   '<td><div style="font-weight:700;color:var(--text);">' + esc(summary) + '</div><div class="text-muted" style="font-size:12px;margin-top:2px;">' + esc(c.className) + '</div></td>' +
-                  '<td class="text-sm">' + esc(formatDateTime(c.createdAt)) + '</td>' +
-                  '<td>' + knStatusChip(c.status) + '</td>' +
+                  '<td class="text-sm"><div>' + esc(formatDateTime(c.createdAt)) + '</div>' + (knIsOverdue(c) ? '<div style="font-size:11.5px;color:var(--danger);font-weight:700;margin-top:2px;">' + esc(knFormatSLA(c.dueAt)) + '</div>' : '') + '</td>' +
+                  '<td>' + knStatusChip(c.status, c) + '</td>' +
                   '<td style="text-align:right;"><button type="button" class="btn btn-soft btn-xs" onclick="event.stopPropagation();knOpenDetail(\'' + esc(c.code) + '\')">Chi tiết ' + ic("arrowRight", "ic-sm") + '</button></td>' +
                 '</tr>'
               );
@@ -3964,6 +4123,10 @@ function renderStudentComplaintForm(u) {
 
 function renderHandlerComplaintList(u) {
   var all = knGetVisibleComplaints(u).slice().sort(function (a, b) {
+    var aOd = knIsOverdue(a) ? 1 : 0;
+    var bOd = knIsOverdue(b) ? 1 : 0;
+    if (aOd !== bOd) return bOd - aOd;
+    if (aOd && bOd) return a.dueAt - b.dueAt;
     if (a.status === "Chờ xử lý" && b.status !== "Chờ xử lý") return -1;
     if (a.status !== "Chờ xử lý" && b.status === "Chờ xử lý") return 1;
     return b.createdAt - a.createdAt;
@@ -3994,7 +4157,11 @@ function renderHandlerComplaintList(u) {
   }
 
   var filtered = all.filter(function (c) {
-    if (fStatus !== "all" && c.status !== fStatus) return false;
+    if (fStatus === "overdue") {
+      if (!knIsOverdue(c)) return false;
+    } else if (fStatus !== "all" && c.status !== fStatus) {
+      return false;
+    }
     if (fClass !== "all" && c.classId !== fClass) return false;
     if (q) {
       var stu = getUser(c.studentId);
@@ -4005,14 +4172,18 @@ function renderHandlerComplaintList(u) {
   });
 
   var pendingN = all.filter(function (c) { return c.status === "Chờ xử lý"; }).length;
+  var overdueN = all.filter(knIsOverdue).length;
   var doneN = all.filter(function (c) { return c.status === "Đã xử lý"; }).length;
   var scopeDesc = isStaffRole(u.role)
     ? "Tiếp nhận, phúc khảo và phản hồi các khiếu nại Điểm thi thuộc lớp bạn được phân công (hạn xử lý 2 ngày)."
-    : "Tiếp nhận, xác minh và phản hồi các khiếu nại loại Khác từ học viên toàn trung tâm (hạn xử lý 2 ngày).";
+    : u.role === "gvt"
+      ? "Tiếp nhận khiếu nại loại Khác và giám sát các hồ sơ quá hạn xử lý 2 ngày được báo vượt cấp toàn trung tâm."
+      : "Tiếp nhận, xác minh và phản hồi các khiếu nại loại Khác từ học viên toàn trung tâm (hạn xử lý 2 ngày).";
 
   var statusTabs = [
     { key: "all", label: "Tất cả (" + all.length + ")" },
     { key: "Chờ xử lý", label: "Chờ xử lý (" + pendingN + ")" },
+    { key: "overdue", label: "Quá hạn (" + overdueN + ")" },
     { key: "Đã xử lý", label: "Đã xử lý (" + doneN + ")" }
   ];
 
@@ -4021,9 +4192,15 @@ function renderHandlerComplaintList(u) {
     '<div class="page-header">' +
       '<div><h1>Quản lý khiếu nại</h1><p>' + scopeDesc + '</p></div>' +
     '</div>' +
+    (overdueN > 0
+      ? '<div class="alert alert-er mb-16">' + ic("alert") + '<div><b>Cảnh báo quá hạn 2 ngày:</b> Hiện có <b>' + overdueN + ' hồ sơ khiếu nại</b> đã vượt hạn xử lý quy định, được ưu tiên đưa lên đầu danh sách và báo vượt cấp tới Giáo vụ trưởng.</div></div>'
+      : '') +
     '<div class="stat-grid">' +
-      '<div class="stat-card"><div class="stat-top"><div class="stat-val">' + String(all.length).padStart(2, "0") + '</div><div class="stat-icon">' + ic("msg") + '</div></div><div class="stat-label">Tổng khiếu nại phụ trách</div><div class="stat-sub">' + (isStaffRole(u.role) ? "Phạm vi: Khiếu nại Điểm thi" : "Phạm vi: Khiếu nại Khác") + '</div></div>' +
+      '<div class="stat-card"><div class="stat-top"><div class="stat-val">' + String(all.length).padStart(2, "0") + '</div><div class="stat-icon">' + ic("msg") + '</div></div><div class="stat-label">Tổng khiếu nại phụ trách</div><div class="stat-sub">' + (isStaffRole(u.role) ? "Phạm vi: Khiếu nại Điểm thi" : u.role === "gvt" ? "Khác &amp; Hồ sơ quá hạn toàn trung tâm" : "Phạm vi: Khiếu nại Khác") + '</div></div>' +
       '<div class="stat-card warn"><div class="stat-top"><div class="stat-val">' + String(pendingN).padStart(2, "0") + '</div><div class="stat-icon">' + ic("clock") + '</div></div><div class="stat-label">Chờ tiếp nhận &amp; xử lý</div><div class="stat-sub">Thời hạn xử lý tối đa 2 ngày</div></div>' +
+      (overdueN > 0
+        ? '<div class="stat-card er"><div class="stat-top"><div class="stat-val">' + String(overdueN).padStart(2, "0") + '</div><div class="stat-icon">' + ic("alert") + '</div></div><div class="stat-label">Quá hạn xử lý (&gt;2 ngày)</div><div class="stat-sub">Đã nhắc khẩn cấp &amp; báo GVT</div></div>'
+        : '') +
       '<div class="stat-card ok"><div class="stat-top"><div class="stat-val">' + String(doneN).padStart(2, "0") + '</div><div class="stat-icon">' + ic("checkBox") + '</div></div><div class="stat-label">Đã xử lý</div><div class="stat-sub">Đã gửi kết quả phản hồi</div></div>' +
     '</div>' +
     '<div class="card-table-shell">' +
@@ -4044,19 +4221,20 @@ function renderHandlerComplaintList(u) {
         '</div>' +
       '</div>' +
       (filtered.length
-        ? '<div class="table-wrap"><table class="data-table"><thead><tr><th style="width:132px;">Mã hồ sơ</th><th style="width:225px;">Học viên</th><th>Nội dung khiếu nại</th><th style="width:165px;">Thời gian &amp; Hạn</th><th style="width:128px;">Trạng thái</th><th style="width:138px;text-align:right;">Thao tác</th></tr></thead><tbody>' +
+        ? '<div class="table-wrap"><table class="data-table"><thead><tr><th style="width:132px;">Mã hồ sơ</th><th style="width:225px;">Học viên</th><th>Nội dung khiếu nại</th><th style="width:170px;">Thời gian &amp; Hạn</th><th style="width:142px;">Trạng thái</th><th style="width:138px;text-align:right;">Thao tác</th></tr></thead><tbody>' +
             filtered.map(function (c) {
               var stu = getUser(c.studentId);
               var summary = c.type === "exam" ? (c.examName + " (Điểm: " + c.examScore + ")") : c.title;
               var isPending = c.status === "Chờ xử lý";
+              var isOd = knIsOverdue(c);
               return (
-                '<tr style="cursor:pointer;" onclick="knOpenDetail(\'' + esc(c.code) + '\')">' +
+                '<tr class="' + (isOd ? "row-overdue" : "") + '" style="cursor:pointer;" onclick="knOpenDetail(\'' + esc(c.code) + '\')">' +
                   '<td><span class="kn-code-id">' + esc(c.code) + '</span></td>' +
                   '<td><div class="student-cell"><div class="avatar">' + esc(initials(stu.name)) + '</div><div><b>' + esc(stu.name) + '</b><div class="text-muted" style="font-size:11.5px;">' + esc(stu.id) + ' · ' + esc(c.className) + '</div></div></div></td>' +
                   '<td><div style="font-weight:700;color:var(--text);">' + esc(summary) + '</div><div class="mt-8">' + knTypeChip(c.type) + (c.attachments && c.attachments.length ? ' <span class="text-muted" style="font-size:11.5px;margin-left:6px;">' + c.attachments.length + ' tệp đính kèm</span>' : '') + '</div></td>' +
-                  '<td class="text-sm"><div>' + esc(formatDateTime(c.createdAt)) + '</div>' + (isPending ? '<div style="font-size:11.5px;color:var(--peach-text);font-weight:600;margin-top:3px;">Hạn: ' + esc(knFormatSLA(c.dueAt)) + '</div>' : '<div class="text-muted" style="font-size:11.5px;margin-top:3px;">Đã hoàn tất</div>') + '</td>' +
-                  '<td>' + knStatusChip(c.status) + '</td>' +
-                  '<td style="text-align:right;"><button type="button" class="btn ' + (isPending ? "btn-primary" : "btn-soft") + ' btn-xs" onclick="event.stopPropagation();knOpenDetail(\'' + esc(c.code) + '\')">' + (isPending ? "Xử lý ngay" : "Xem chi tiết") + '</button></td>' +
+                  '<td class="text-sm"><div>' + esc(formatDateTime(c.createdAt)) + '</div>' + (isPending ? '<div style="font-size:11.5px;color:' + (isOd ? 'var(--danger)' : 'var(--peach-text)') + ';font-weight:' + (isOd ? '700' : '600') + ';margin-top:3px;">' + (isOd ? esc(knFormatSLA(c.dueAt)) : ('Hạn: ' + esc(knFormatSLA(c.dueAt)))) + '</div>' : '<div class="text-muted" style="font-size:11.5px;margin-top:3px;">Đã hoàn tất</div>') + '</td>' +
+                  '<td>' + knStatusChip(c.status, c) + '</td>' +
+                  '<td style="text-align:right;"><button type="button" class="btn ' + (isOd ? "btn-danger" : isPending ? "btn-primary" : "btn-soft") + ' btn-xs" onclick="event.stopPropagation();knOpenDetail(\'' + esc(c.code) + '\')">' + (isPending ? "Xử lý ngay" : "Xem chi tiết") + '</button></td>' +
                 '</tr>'
               );
             }).join("") +
@@ -4070,9 +4248,10 @@ function renderHandlerComplaintList(u) {
 function renderComplaintDetailView(c, u) {
   var stu = getUser(c.studentId);
   var handler = c.handledBy ? getUser(c.handledBy) : null;
-  var canHandle = u.role !== "hv" && c.status === "Chờ xử lý";
   var isDone = c.status === "Đã xử lý";
   var isFail = c.status === "Xử lý không thành công";
+  var isOd = knIsOverdue(c);
+  var canHandle = u.role !== "hv" && c.status === "Chờ xử lý";
 
   var subjectBanner = "";
   if (c.type === "attendance") {
@@ -4110,7 +4289,7 @@ function renderComplaintDetailView(c, u) {
         '<div class="kn-response-card ' + (isFail ? "is-fail" : "") + '">' +
           '<div style="font-weight:800;font-size:15px;margin-bottom:8px;color:var(--text);">' + esc(c.resultOutcome) + '</div>' +
           '<div style="font-size:13.5px;line-height:1.7;color:var(--text-secondary);">' + esc(c.responseText) + '</div>' +
-          '<div class="text-muted mt-16" style="padding-top:12px;border-top:1px solid rgba(24,78,57,0.1);">Người thực hiện: <b>' + esc(handler ? handler.name : "Hệ thống") + (handler && handler.role !== "system" ? " (" + ROLE_SHORT[handler.role] + ")" : "") + '</b> · Thời gian xử lý: <b>' + esc(formatDateTime(c.handledAt)) + '</b></div>' +
+          '<div class="text-muted mt-16" style="padding-top:12px;border-top:1px solid rgba(24,78,57,0.1);">Người thực hiện: <b>' + esc(handler ? handler.name : "Hệ thống") + (handler && handler.role !== "system" ? " (" + ROLE_SHORT[handler.role] + ")" : "") + '</b> · Thời gian xử lý: <b>' + esc(formatDateTime(c.handledAt)) + '</b>' + (knIsCompletedLate(c) ? ' · <span style="color:var(--danger);font-weight:700;">Hoàn tất trễ hạn (' + esc(knFormatOverdueDuration(c.dueAt, c.handledAt)) + ')</span>' : '') + '</div>' +
         '</div>' +
       '</div>';
   } else if (canHandle) {
@@ -4137,7 +4316,10 @@ function renderComplaintDetailView(c, u) {
 
     resolutionSection =
       '<div class="card" style="padding:24px 26px;margin-bottom:0;">' +
-        '<div class="card-header"><h3 class="card-title">Tiếp nhận &amp; Xử lý khiếu nại</h3><span class="chip chip-warn">Hạn xử lý: ' + esc(knFormatSLA(c.dueAt)) + '</span></div>' +
+        '<div class="card-header"><h3 class="card-title">Tiếp nhận &amp; Xử lý khiếu nại</h3><span class="chip ' + (isOd ? "chip-er" : "chip-warn") + '">' + (isOd ? esc(knFormatSLA(c.dueAt)) : ('Hạn xử lý: ' + esc(knFormatSLA(c.dueAt)))) + '</span></div>' +
+        (isOd
+          ? '<div class="alert alert-er mb-12">' + ic("alert") + '<div><b>Cảnh báo quá hạn 2 ngày:</b> Hồ sơ này đã vượt quá thời hạn xử lý quy định (<b>' + esc(knFormatSLA(c.dueAt)) + '</b>). Hệ thống đã gửi thông báo nhắc khẩn cấp và báo vượt cấp tới Giáo vụ trưởng — vui lòng xử lý dứt điểm ngay.</div></div>'
+          : '') +
         '<div class="' + (c.type === "exam" ? "kn-form-row-2" : "") + '">' +
           '<div>' +
             '<label class="field-label" for="kn-res-outcome" style="margin-top:0;">Kết quả xử lý <span style="color:var(--danger)">*</span></label>' +
@@ -4169,8 +4351,10 @@ function renderComplaintDetailView(c, u) {
   } else {
     resolutionSection =
       '<div class="card" style="margin-bottom:0;">' +
-        '<div class="card-header"><h3 class="card-title">Trạng thái phản hồi</h3>' + knStatusChip(c.status) + '</div>' +
-        '<div class="alert alert-info">' + ic("clock") + '<div>Hồ sơ của bạn đang được <b>' + (c.assigneeRole === "staff" ? "Nhân sự lớp phụ trách" : "Bộ phận Giáo vụ") + '</b> tiếp nhận xác minh. Thời hạn phản hồi dự kiến trong vòng <b>2 ngày</b> (' + esc(knFormatSLA(c.dueAt)) + ').</div></div>' +
+        '<div class="card-header"><h3 class="card-title">Trạng thái phản hồi</h3>' + knStatusChip(c.status, c) + '</div>' +
+        (isOd
+          ? '<div class="alert alert-er">' + ic("alert") + '<div><b>Hồ sơ đang được ưu tiên xử lý (' + esc(knFormatSLA(c.dueAt)) + '):</b> Đã vượt mốc phản hồi 2 ngày quy định. Hệ thống đã gửi thông báo nhắc khẩn cấp tới <b>' + (c.assigneeRole === "staff" ? "Nhân sự lớp phụ trách" : "Bộ phận Giáo vụ") + '</b> và báo vượt cấp lên <b>Giáo vụ trưởng</b> để đẩy nhanh giải quyết.</div></div>'
+          : '<div class="alert alert-info">' + ic("clock") + '<div>Hồ sơ của bạn đang được <b>' + (c.assigneeRole === "staff" ? "Nhân sự lớp phụ trách" : "Bộ phận Giáo vụ") + '</b> tiếp nhận xác minh. Thời hạn phản hồi dự kiến trong vòng <b>2 ngày</b> (' + esc(knFormatSLA(c.dueAt)) + ').</div></div>') +
       '</div>';
   }
 
@@ -4187,7 +4371,7 @@ function renderComplaintDetailView(c, u) {
     '</div>' +
     '<div class="page-header">' +
       '<div>' +
-        '<div class="flex items-center gap-12 wrap"><h1>Hồ sơ ' + esc(c.code) + '</h1>' + knTypeChip(c.type) + knStatusChip(c.status) + '</div>' +
+        '<div class="flex items-center gap-12 wrap"><h1>Hồ sơ ' + esc(c.code) + '</h1>' + knTypeChip(c.type) + knStatusChip(c.status, c) + '</div>' +
         '<p>Gửi lúc ' + esc(formatDateTime(c.createdAt)) + ' · ' + esc(c.className) + '</p>' +
       '</div>' +
     '</div>' +
@@ -4211,10 +4395,10 @@ function renderComplaintDetailView(c, u) {
             '<div class="kn-kv-row"><span>Lớp học</span><b>' + esc(c.className) + '</b></div>' +
             '<div class="kn-kv-row"><span>Phụ trách</span><b>' + esc(assigneeText) + '</b></div>' +
             '<div class="kn-kv-row"><span>Thời gian gửi</span><b>' + esc(formatDateTime(c.createdAt)) + '</b></div>' +
-            '<div class="kn-kv-row"><span>Hạn xử lý</span><b>' + (c.status === "Chờ xử lý" ? esc(knFormatSLA(c.dueAt)) : "Đã hoàn tất") + '</b></div>' +
+            '<div class="kn-kv-row"><span>Hạn xử lý</span><b style="' + (isOd ? 'color:var(--danger);' : '') + '">' + (c.status === "Chờ xử lý" ? esc(knFormatSLA(c.dueAt)) : "Đã hoàn tất") + '</b></div>' +
           '</div>' +
           (c.status === "Chờ xử lý"
-            ? '<div class="sla-box"><div class="sla-top"><span>Tiến độ thời hạn 2 ngày</span><span style="color:' + (slaPct >= 70 ? "var(--peach-text)" : "var(--primary)") + ';">' + esc(knFormatSLA(c.dueAt)) + '</span></div><div class="sla-track"><div class="sla-fill ' + (slaPct >= 70 ? "urgent" : "") + '" style="width:' + slaPct + '%;"></div></div></div>'
+            ? '<div class="sla-box"><div class="sla-top"><span>Tiến độ thời hạn 2 ngày</span><span style="color:' + (isOd ? "var(--danger)" : slaPct >= 70 ? "var(--peach-text)" : "var(--primary)") + ';">' + esc(knFormatSLA(c.dueAt)) + '</span></div><div class="sla-track"><div class="sla-fill ' + (isOd ? "overdue" : slaPct >= 70 ? "urgent" : "") + '" style="width:' + (isOd ? 100 : slaPct) + '%;"></div></div></div>'
             : '') +
         '</div>' +
         '<div class="card" style="padding:18px 20px;margin-bottom:0;">' +
@@ -4224,9 +4408,9 @@ function renderComplaintDetailView(c, u) {
               '<span class="kn-stepper-dot">' + ic("check", "ic-sm") + '</span>' +
               '<div class="kn-stepper-body"><b>Tiếp nhận hồ sơ</b><span>' + esc(formatDateTime(c.createdAt)) + '</span></div>' +
             '</div>' +
-            '<div class="kn-stepper-item ' + (isDone || isFail ? "done" : "active") + '">' +
-              '<span class="kn-stepper-dot">' + ic(isDone || isFail ? "check" : "clock", "ic-sm") + '</span>' +
-              '<div class="kn-stepper-body"><b>' + esc(assigneeText) + ' xác minh</b><span>' + (isDone || isFail ? "Đã hoàn tất đối chiếu" : "Đang xử lý · " + esc(knFormatSLA(c.dueAt))) + '</span></div>' +
+            '<div class="kn-stepper-item ' + (isDone || isFail ? "done" : isOd ? "overdue" : "active") + '">' +
+              '<span class="kn-stepper-dot">' + ic(isDone || isFail ? "check" : isOd ? "alert" : "clock", "ic-sm") + '</span>' +
+              '<div class="kn-stepper-body"><b>' + esc(assigneeText) + ' xác minh</b><span>' + (isDone || isFail ? "Đã hoàn tất đối chiếu" : isOd ? (esc(knFormatSLA(c.dueAt)) + " · Đã báo vượt cấp GVT") : ("Đang xử lý · " + esc(knFormatSLA(c.dueAt)))) + '</span></div>' +
             '</div>' +
             '<div class="kn-stepper-item ' + (isDone ? "done" : isFail ? "fail" : "") + '">' +
               '<span class="kn-stepper-dot">' + ic(isDone ? "check" : isFail ? "x" : "bell", "ic-sm") + '</span>' +
@@ -6302,13 +6486,29 @@ function applyInitialStateParam() {
         staffSelectClass("IELTS-65-K12");
         staffSetTab("hist");
         staffSetHistMode("student");
+      } else if (sc === "staff_hist_matrix") {
+        loginAs(getUser("GV001"));
+        staffSelectClass("IELTS-65-K12");
+        staffSetTab("hist");
+        staffSetHistMode("matrix");
       } else if (sc === "staff_session_hist") {
         loginAs(getUser("GV001"));
         staffJumpToSession("IELTS-65-K12", "IELTS-65-K12-B2");
+      } else if (sc === "staff_att_detail_modal") {
+        loginAs(getUser("GV001"));
+        staffSelectClass("IELTS-65-K12");
+        staffSetTab("hist");
+        staffSetHistMode("matrix");
+        openAttendanceDetailModal("IELTS-65-K12-B4", "HV001");
       } else if (sc === "staff_adjust") {
         loginAs(getUser("GV001"));
         staffJumpToSession("IELTS-65-K12", "IELTS-65-K12-B4");
         openAdjustModal("IELTS-65-K12-B4", "HV001");
+      } else if (sc === "staff_adjust_err") {
+        loginAs(getUser("GV001"));
+        staffJumpToSession("IELTS-65-K12", "IELTS-65-K12-B4");
+        openAdjustModal("IELTS-65-K12-B4", "HV001");
+        setFormMsg("Vui lòng nhập lý do điều chỉnh điểm danh.", "er");
       } else if (sc === "staff_conflict") {
         loginAs(getUser("GV001"));
         staffJumpToSession("IELTS-65-K12", "IELTS-65-K12-B4");
@@ -6409,12 +6609,30 @@ function applyInitialStateParam() {
       } else if (sc === "kn_staff_list") {
         loginAs(getUser("GV001"));
         navigateTo("complaints");
+      } else if (sc === "kn_staff_overdue") {
+        loginAs(getUser("GV001"));
+        navigateTo("complaints");
+        UI.complaint.filterStatus = "overdue";
+        render();
       } else if (sc === "kn_staff_detail") {
         loginAs(getUser("GV001"));
         knOpenDetail("KN-2026-002");
+      } else if (sc === "kn_staff_detail_overdue") {
+        loginAs(getUser("GV001"));
+        knOpenDetail("KN-2026-007");
       } else if (sc === "kn_gvu_list") {
         loginAs(getUser("GVU001"));
         navigateTo("complaints");
+      } else if (sc === "kn_gvu_overdue") {
+        loginAs(getUser("GVU001"));
+        navigateTo("complaints");
+        UI.complaint.filterStatus = "overdue";
+        render();
+      } else if (sc === "kn_gvt_overdue") {
+        loginAs(getUser("GVT001"));
+        navigateTo("complaints");
+        UI.complaint.filterStatus = "overdue";
+        render();
       } else if (sc === "kn_gvu_detail") {
         loginAs(getUser("GVU001"));
         knOpenDetail("KN-2026-005");
@@ -6424,6 +6642,9 @@ function applyInitialStateParam() {
       } else if (sc === "kn_hv_detail_pending") {
         loginAs(getUser("HV001"));
         knOpenDetail("KN-2026-002");
+      } else if (sc === "kn_hv_detail_overdue") {
+        loginAs(getUser("HV001"));
+        knOpenDetail("KN-2026-008");
       } else if (sc === "coo_dashboard") {
         loginAs(getUser("COO001"));
       } else if (sc === "usr_list") {

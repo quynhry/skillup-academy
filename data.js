@@ -3,7 +3,7 @@
    Tuân thủ đầy đủ BR01 – BR15 (Quy trình Điểm danh AS-IS & TO-BE)
    ========================================================================== */
 
-var STORAGE_KEY = "skillup_attendance_db_v28";
+var STORAGE_KEY = "skillup_attendance_db_v29";
 var DAY_MS = 86400000;
 var HOUR_MS = 3600000;
 
@@ -729,7 +729,27 @@ function createInitialDB() {
       at: now - 5 * DAY_MS,
       read: true
     },
+    {
+      id: "NT-GVU-0",
+      to: "GVU001",
+      category: "class",
+      type: "warn",
+      title: "Nhắc khẩn cấp: Khiếu nại KN-2026-008 đã quá hạn 2 ngày",
+      body: "Hồ sơ KN-2026-008 (Đề nghị cấp lại tài khoản thư viện trực tuyến IELTS bổ sung – lớp IELTS Intensive 6.5 – K12) đã quá thời hạn xử lý quy định và được báo vượt cấp lên Giáo vụ trưởng.",
+      at: now - 4 * HOUR_MS,
+      read: false
+    },
     /* --- Nhân sự lớp (GV001) --- */
+    {
+      id: "NT-NSL-0",
+      to: "GV001",
+      category: "class",
+      type: "warn",
+      title: "Nhắc khẩn cấp: Khiếu nại KN-2026-007 đã quá hạn 2 ngày",
+      body: "Khiếu nại Điểm thi KN-2026-007 (Placement Test đầu khóa – Trần Bảo Châu) đã quá hạn xử lý quy định và được báo vượt cấp lên Giáo vụ trưởng. Vui lòng hoàn tất xử lý ngay.",
+      at: now - 5 * HOUR_MS,
+      read: false
+    },
     {
       id: "NT-NSL-1",
       to: "GV001",
@@ -771,6 +791,16 @@ function createInitialDB() {
       read: true
     },
     /* --- Giáo vụ trưởng (GVT001) --- */
+    {
+      id: "NT-GVT-0",
+      to: "GVT001",
+      category: "class",
+      type: "warn",
+      title: "Cảnh báo vượt cấp: 2 khiếu nại đã quá hạn xử lý 2 ngày",
+      body: "Hồ sơ KN-2026-007 (Nhân sự lớp phụ trách – quá hạn 7 giờ) và KN-2026-008 (Giáo vụ phụ trách – quá hạn 5 giờ) đã vượt hạn xử lý quy định. Vui lòng đôn đốc bộ phận liên quan giải quyết ngay.",
+      at: now - 4 * HOUR_MS,
+      read: false
+    },
     {
       id: "NT-GVT-1",
       to: "GVT001",
@@ -995,6 +1025,53 @@ function createInitialDB() {
       assigneeRole: "gvu",
       createdAt: now - 4 * HOUR_MS,
       dueAt: now - 4 * HOUR_MS + 2 * DAY_MS,
+      handledBy: null,
+      handledAt: null,
+      resultOutcome: "",
+      responseText: ""
+    },
+    {
+      code: "KN-2026-007",
+      studentId: "HV002",
+      classId: "IELTS-65-K12",
+      className: "IELTS Intensive 6.5 – K12",
+      type: "exam",
+      examId: "EX-K12-01",
+      examName: "Placement Test đầu khóa",
+      examScore: "5.5",
+      examPublishedAt: now - 6 * DAY_MS,
+      detail: "Em nhờ Nhân sự lớp kiểm tra lại điểm phần Listening của bài Placement Test đầu khóa vì phiếu chấm tay của em đạt 6.0 nhưng hệ thống đang hiển thị 5.5.",
+      attachments: [
+        { name: "phieu-diem-placement-test.jpg", size: "310 KB" }
+      ],
+      status: "Chờ xử lý",
+      assigneeRole: "staff",
+      createdAt: now - 2 * DAY_MS - 7 * HOUR_MS,
+      dueAt: now - 7 * HOUR_MS,
+      overdueNotified: true,
+      escalatedTo: "GVT001",
+      escalatedAt: now - 7 * HOUR_MS,
+      handledBy: null,
+      handledAt: null,
+      resultOutcome: "",
+      responseText: ""
+    },
+    {
+      code: "KN-2026-008",
+      studentId: "HV001",
+      classId: "IELTS-65-K12",
+      className: "IELTS Intensive 6.5 – K12",
+      type: "other",
+      title: "Đề nghị cấp lại tài khoản thư viện trực tuyến IELTS bổ sung",
+      detail: "Tài khoản truy cập kho đề luyện tập bổ sung trên hệ thống của em báo chưa kích hoạt quyền từ đầu tuần. Nhờ Giáo vụ kiểm tra và hỗ trợ mở lại quyền truy cập.",
+      attachments: [],
+      status: "Chờ xử lý",
+      assigneeRole: "gvu",
+      createdAt: now - 2 * DAY_MS - 5 * HOUR_MS,
+      dueAt: now - 5 * HOUR_MS,
+      overdueNotified: true,
+      escalatedTo: "GVT001",
+      escalatedAt: now - 5 * HOUR_MS,
       handledBy: null,
       handledAt: null,
       resultOutcome: "",
@@ -2097,7 +2174,7 @@ function createInitialDB() {
     fpDailyAccess: { date: new Date().toISOString().slice(0, 10), count: 0 },
     parentOtpLockedUntil: {},
     parentOtpDailySend: {},
-    nextComplaintSeq: 7,
+    nextComplaintSeq: 9,
     nextHwSeq: 7,
     nextSubSeq: 9,
     nextCourseSeq: 6,

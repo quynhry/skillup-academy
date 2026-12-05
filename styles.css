@@ -1971,7 +1971,48 @@ table.data-table tbody tr:last-child td { border-bottom: 0; }
 table.data-table tbody tr:hover { background: var(--surface-hover); }
 table.data-table tbody tr.row-absent { background: var(--row-absent-bg); }
 table.data-table tbody tr.row-absent:hover { background: var(--row-absent-bg); }
+table.data-table tbody tr.row-overdue { background: #fef2f2; }
+table.data-table tbody tr.row-overdue:hover { background: #fee2e2; }
+[data-theme="dark"] table.data-table tbody tr.row-overdue,
+[data-theme="dark"] table.data-table tbody tr.row-overdue:hover { background: rgba(220, 38, 38, 0.12); }
 table.data-table tbody tr.row-dropped { opacity: 0.62; }
+
+.att-status-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-full);
+  transition: transform 0.12s, box-shadow 0.15s;
+}
+.att-status-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+.att-matrix-cell {
+  border: 1px solid transparent;
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s, border-color 0.15s;
+}
+.att-matrix-cell.is-p {
+  background: #eaf5ee;
+  color: #166534;
+}
+.att-matrix-cell.is-a {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.att-matrix-cell:hover {
+  border-color: currentColor;
+  transform: translateY(-1px);
+}
 
 .status-pill {
   display: inline-flex;
@@ -2758,6 +2799,16 @@ table.data-table tbody tr.row-dropped { opacity: 0.62; }
 
 .sla-fill.urgent {
   background: var(--peach-text);
+}
+
+.sla-fill.overdue {
+  background: var(--danger);
+}
+
+.kn-stepper-item.overdue .kn-stepper-dot {
+  border-color: var(--danger);
+  background: #fee2e2;
+  color: var(--danger);
 }
 
 .att-progress-card {
