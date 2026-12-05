@@ -4054,7 +4054,7 @@ function rtGvtConfirmCreateWindow() {
   UI.retake.gvtMode = "notify";
   UI.retake.selectedWindowId = winId;
   UI.retake.selectedFailedIds = {};
-  toast("Đã tạo đợt " + winId + " thành công. Bạn có thể gửi Email và Thông báo hàng loạt tới học viên đủ điều kiện.");
+  toast("Đã tạo đợt " + winId + " thành công và thông báo tới Giáo vụ & CSKH. Bạn có thể gửi Email và Thông báo hàng loạt tới học viên đủ điều kiện.");
   render();
 }
 
@@ -4997,6 +4997,25 @@ function handleClassesScreenRoute(sc) {
     render();
     return true;
   }
+  if (sc === "retake_register_confirm") {
+    loginAs(getUser("HV001"));
+    navigateTo("retake");
+    UI.retake.hvTab = "register";
+    UI.retake.selectedEntId = "RET-001";
+    render();
+    rtHvRegisterClass("RET-001", "B2-SK007-221226-230227");
+    return true;
+  }
+  if (sc === "retake_register_empty") {
+    loginAs(getUser("HV001"));
+    navigateTo("retake");
+    UI.retake.hvTab = "register";
+    var ret1 = (DB.retakeEntitlements || []).find(function (e) { return e.id === "RET-001"; });
+    if (ret1) ret1.levelCode = "C1";
+    UI.retake.selectedEntId = "RET-001";
+    render();
+    return true;
+  }
   if (sc === "retake_register_race_full") {
     loginAs(getUser("HV001"));
     navigateTo("retake");
@@ -5056,6 +5075,16 @@ function handleClassesScreenRoute(sc) {
     rtHvDoTransfer("RET-002", "B1-SK011-261226-280327");
     return true;
   }
+  if (sc === "retake_transfer_empty") {
+    loginAs(getUser("HV001"));
+    navigateTo("retake");
+    UI.retake.hvTab = "transfer";
+    var ret2 = (DB.retakeEntitlements || []).find(function (e) { return e.id === "RET-002"; });
+    if (ret2) ret2.levelCode = "C1";
+    UI.retake.selectedEntId = "RET-002";
+    render();
+    return true;
+  }
   if (sc === "retake_cancel_list") {
     loginAs(getUser("HV001"));
     navigateTo("retake");
@@ -5068,6 +5097,16 @@ function handleClassesScreenRoute(sc) {
     loginAs(getUser("HV001"));
     navigateTo("retake");
     UI.retake.hvTab = "cancel";
+    render();
+    rtHvOpenCancelModal("RET-002");
+    return true;
+  }
+  if (sc === "retake_cancel_err") {
+    loginAs(getUser("HV001"));
+    navigateTo("retake");
+    UI.retake.hvTab = "cancel";
+    if (!DB.retakeLevelCancels) DB.retakeLevelCancels = {};
+    DB.retakeLevelCancels["HV001_B1"] = 3;
     render();
     rtHvOpenCancelModal("RET-002");
     return true;
@@ -5090,6 +5129,21 @@ function handleClassesScreenRoute(sc) {
     navigateTo("retake");
     rtGvtOpenCreate();
     UI.retake.windowDraft.note = "Đợt đăng ký học lại bổ sung giữa tháng 12";
+    UI.retake.gvtMode = "preview";
+    render();
+    return true;
+  }
+  if (sc === "retake_window_warn_noclass") {
+    loginAs(getUser("GVT001"));
+    navigateTo("retake");
+    rtGvtOpenCreate();
+    (DB.classes || []).forEach(function (c) {
+      if (clsGetStatus(c) === "waiting") c.status = "active";
+    });
+    UI.retake.windowDraft.type = "transfer";
+    UI.retake.windowDraft.startDate = "2026-12-10";
+    UI.retake.windowDraft.endDate = "2026-12-12";
+    UI.retake.windowDraft.note = "Đợt chuyển lớp đầu tháng 12 (chưa có lớp chờ khai giảng)";
     UI.retake.gvtMode = "preview";
     render();
     return true;
