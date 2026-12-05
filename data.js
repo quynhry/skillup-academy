@@ -3,7 +3,7 @@
    Tuân thủ đầy đủ BR01 – BR15 (Quy trình Điểm danh AS-IS & TO-BE)
    ========================================================================== */
 
-var STORAGE_KEY = "skillup_attendance_db_v29";
+var STORAGE_KEY = "skillup_attendance_db_v30";
 var DAY_MS = 86400000;
 var HOUR_MS = 3600000;
 
@@ -533,10 +533,11 @@ function createInitialDB() {
 
   sessions.push(buildSession(c1, {
     no: 3,
-    offsetDays: -6,
+    offsetDays: -4,
     topic: "Listening – Section 3 & 4 Practice",
-    status: "cancelled",
-    cancelReason: "Trung tâm thông báo nghỉ lịch do bảo trì điện cơ sở Chùa Bộc."
+    status: "saved",
+    savedBy: "GV002",
+    results: { HV001: "P", HV002: "P", HV003: "P", HV005: "P", HV008: "P" } // Buổi 3 được dời từ ngày nghỉ 29/11 sang buổi học tiếp theo
   }));
 
   sessions.push(buildSession(c1, {

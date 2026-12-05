@@ -2317,7 +2317,7 @@ function renderStudentOverview(u) {
     '</div>' +
     bannerHtml +
     '<div class="stat-grid">' +
-      '<div class="stat-card"><div class="stat-top"><div class="stat-val">' + String(stats.total).padStart(2, "0") + '</div><div class="stat-icon">' + ic("calendar") + '</div></div><div class="stat-label">Buổi học đã diễn ra</div><div class="stat-sub">Không tính buổi bị hủy</div></div>' +
+      '<div class="stat-card"><div class="stat-top"><div class="stat-val">' + String(stats.total).padStart(2, "0") + '</div><div class="stat-icon">' + ic("calendar") + '</div></div><div class="stat-label">Buổi học đã diễn ra</div><div class="stat-sub">Đã lưu kết quả điểm danh</div></div>' +
       '<div class="stat-card ok"><div class="stat-top"><div class="stat-val">' + String(stats.present).padStart(2, "0") + '</div><div class="stat-icon">' + ic("checkBox") + '</div></div><div class="stat-label">Buổi có mặt</div><div class="stat-sub">Kết quả đã được lưu</div></div>' +
       '<div class="stat-card er"><div class="stat-top"><div class="stat-val">' + String(stats.absent).padStart(2, "0") + '</div><div class="stat-icon">' + ic("calendar") + '</div></div><div class="stat-label">Buổi vắng</div><div class="stat-sub"><button class="btn-link" style="font-size:11.5px;color:var(--peach-text);" onclick="studentSelectClass(\'' + (activeClass ? activeClass.id : '') + '\')">Xem chi tiết điểm danh ' + ic("arrowRight", "ic-sm") + '</button></div></div>' +
     '</div>' +
@@ -2547,44 +2547,12 @@ function renderStaffClassDetail(cls, assigned, u) {
         '<div class="flex gap-8 wrap">' +
           '<button class="btn btn-sm ' + (UI.staff.histMode === "session" ? "btn-primary" : "btn-ghost") + '" onclick="staffSetHistMode(\'session\')">' + ic("calendar", "ic-sm") + ' Theo buổi học</button>' +
           '<button class="btn btn-sm ' + (UI.staff.histMode === "student" ? "btn-primary" : "btn-ghost") + '" onclick="staffSetHistMode(\'student\')">' + ic("users", "ic-sm") + ' Theo học viên</button>' +
-          '<button class="btn btn-sm ' + (UI.staff.histMode === "matrix" ? "btn-primary" : "btn-ghost") + '" onclick="staffSetHistMode(\'matrix\')">' + ic("checkBox", "ic-sm") + ' Bảng lịch sử lớp</button>' +
         '</div>' +
         '<button class="btn btn-ghost btn-sm" onclick="openClassAuditLogModal(\'' + cls.id + '\')">' + ic("history", "ic-sm") + ' Nhật ký điều chỉnh</button>' +
       '</div>';
 
-    if (UI.staff.histMode === "matrix") {
-      var histSess = groups.hist.slice().sort(function (a, b) { return a.no - b.no; });
-      bodyHtml =
-        '<div class="card-table-shell">' +
-          '<div class="card-table-head">' + modeSwitch + '</div>' +
-          (histSess.length
-            ? '<div class="table-wrap"><table class="data-table compact"><thead><tr>' +
-                '<th style="min-width:190px;">Học viên</th>' +
-                histSess.map(function (hs) {
-                  return '<th style="text-align:center;min-width:96px;">Buổi ' + String(hs.no).padStart(2, "0") + '<div class="text-muted" style="font-size:10.5px;font-weight:500;">' + esc(formatDateShort(hs.startTime)) + '</div></th>';
-                }).join("") +
-                '<th style="text-align:center;">Vắng</th>' +
-              '</tr></thead><tbody>' +
-                cls.students.map(function (stu) {
-                  var su = getUser(stu.id);
-                  var st = countStudentClassStats(stu.id, cls.id);
-                  return (
-                    '<tr class="' + (stu.droppedAt ? 'row-dropped' : st.absent >= 2 ? 'row-absent' : '') + '">' +
-                      '<td><div class="student-cell"><div class="avatar ' + (stu.droppedAt ? 'avatar-muted' : '') + '">' + esc(initials(su.name)) + '</div><div><b>' + esc(su.name) + '</b><div class="text-muted" style="font-size:11px;">' + esc(su.id) + (stu.droppedAt ? ' · Ngừng học' : '') + '</div></div></div></td>' +
-                      histSess.map(function (hs) {
-                        var res = hs.results ? hs.results[stu.id] : null;
-                        if (!res) return '<td style="text-align:center;"><span class="text-muted">—</span></td>';
-                        return '<td style="text-align:center;"><button type="button" class="att-matrix-cell ' + (res === "P" ? "is-p" : "is-a") + '" onclick="openAttendanceDetailModal(\'' + esc(hs.id) + '\',\'' + esc(stu.id) + '\')" title="Nhấn để xem chi tiết &amp; điều chỉnh">' + (res === "P" ? "Có mặt" : "Vắng") + '</button></td>';
-                      }).join("") +
-                      '<td style="text-align:center;"><b>' + st.absent + '</b></td>' +
-                    '</tr>'
-                  );
-                }).join("") +
-              '</tbody></table></div>'
-            : '<div class="empty-state">Chưa có buổi học nào được lưu điểm danh.</div>') +
-          '<div class="card-table-foot">Nhấn trực tiếp vào ô trạng thái (<b>Có mặt</b> / <b>Vắng</b>) để xem Chi tiết điểm danh và thực hiện điều chỉnh.</div>' +
-        '</div>';
-    } else if (UI.staff.histMode === "session") {
+    if (UI.staff.histMode !== "student") {
+      UI.staff.histMode = "session";
       bodyHtml = '<div class="card"><div class="mb-16">' + modeSwitch + '</div>' + (groups.hist.length
         ? groups.hist.slice().reverse().map(function (s) {
             var ids = Object.keys(s.results || {});
@@ -2632,14 +2600,6 @@ function renderStaffClassDetail(cls, assigned, u) {
     }
   }
 
-  var cancelledSection = groups.cancelled.length
-    ? '<div class="sage-callout mt-16">' +
-        groups.cancelled.map(function (s) {
-          return '<div><b>Buổi ' + String(s.no).padStart(2, "0") + ' (' + esc(formatDateShort(s.startTime)) + ')</b> đã bị hủy — ' + esc(s.cancelReason) + ' Không mở điểm danh và không tính vào thống kê.</div>';
-        }).join("") +
-      '</div>'
-    : '';
-
   return (
     '<div class="mb-12"><button class="btn-link" onclick="staffBackToClasses()">' + ic("arrowLeft", "ic-sm") + ' Danh sách lớp học</button></div>' +
     '<div class="page-header">' +
@@ -2649,8 +2609,7 @@ function renderStaffClassDetail(cls, assigned, u) {
       '</div>' +
     '</div>' +
     segmentedTabsHtml +
-    bodyHtml +
-    cancelledSection
+    bodyHtml
   );
 }
 
@@ -2812,7 +2771,7 @@ function renderStaffStudentHistoryDetail(cls, studentId) {
     '</div>' +
     (stats.absent >= 2 ? '<div class="alert alert-warn mb-16">' + ic("alert") + '<div>Học viên đã đạt <b>' + stats.absent + ' buổi Vắng</b> tại lớp ' + esc(cls.name) + '. Hệ thống đã gửi cảnh báo chuyên cần đến học viên.</div></div>' : '') +
     '<div class="stat-grid">' +
-      '<div class="stat-card"><div class="stat-top"><div class="stat-val">' + String(stats.total).padStart(2, "0") + '</div><div class="stat-icon">' + ic("calendar") + '</div></div><div class="stat-label">Buổi học đã diễn ra</div><div class="stat-sub">Không tính buổi bị hủy</div></div>' +
+      '<div class="stat-card"><div class="stat-top"><div class="stat-val">' + String(stats.total).padStart(2, "0") + '</div><div class="stat-icon">' + ic("calendar") + '</div></div><div class="stat-label">Buổi học đã diễn ra</div><div class="stat-sub">Đã lưu kết quả điểm danh</div></div>' +
       '<div class="stat-card ok"><div class="stat-top"><div class="stat-val">' + String(stats.present).padStart(2, "0") + '</div><div class="stat-icon">' + ic("checkBox") + '</div></div><div class="stat-label">Buổi có mặt</div><div class="stat-sub">Kết quả đã được lưu</div></div>' +
       '<div class="stat-card er"><div class="stat-top"><div class="stat-val">' + String(stats.absent).padStart(2, "0") + '</div><div class="stat-icon">' + ic("calendar") + '</div></div><div class="stat-label">Buổi vắng</div><div class="stat-sub">Cập nhật theo điều chỉnh</div></div>' +
     '</div>' +
@@ -2988,7 +2947,7 @@ function renderStudentAttendanceDetail(cls, myClasses, u) {
     (stats.absent >= 2 ? '<div class="alert alert-warn mb-16">' + ic("alert") + '<div><b>Cảnh báo số buổi vắng:</b> Bạn đã đạt <b>' + stats.absent + ' buổi Vắng</b> trong lớp học này. Vui lòng theo dõi chuyên cần để đảm bảo điều kiện cam kết đầu ra.</div></div>' : '') +
     (stuEntry.droppedAt ? '<div class="alert alert-info mb-16">' + ic("info") + '<div>Bạn đã ngừng học lớp này từ ngày ' + esc(formatDateShort(stuEntry.droppedAt)) + '. Toàn bộ lịch sử điểm danh trước đó vẫn được bảo toàn đầy đủ.</div></div>' : '') +
     '<div class="stat-grid">' +
-      '<div class="stat-card"><div class="stat-top"><div class="stat-val">' + String(stats.total).padStart(2, "0") + '</div><div class="stat-icon">' + ic("calendar") + '</div></div><div class="stat-label">Buổi học đã diễn ra</div><div class="stat-sub">Không tính buổi bị hủy</div></div>' +
+      '<div class="stat-card"><div class="stat-top"><div class="stat-val">' + String(stats.total).padStart(2, "0") + '</div><div class="stat-icon">' + ic("calendar") + '</div></div><div class="stat-label">Buổi học đã diễn ra</div><div class="stat-sub">Đã lưu kết quả điểm danh</div></div>' +
       '<div class="stat-card ok"><div class="stat-top"><div class="stat-val">' + String(stats.present).padStart(2, "0") + '</div><div class="stat-icon">' + ic("checkBox") + '</div></div><div class="stat-label">Buổi có mặt</div><div class="stat-sub">Kết quả đã được lưu</div></div>' +
       '<div class="stat-card er"><div class="stat-top"><div class="stat-val">' + String(stats.absent).padStart(2, "0") + '</div><div class="stat-icon">' + ic("calendar") + '</div></div><div class="stat-label">Buổi vắng</div><div class="stat-sub">Cập nhật khi có điều chỉnh</div></div>' +
     '</div>' +
@@ -3031,12 +2990,7 @@ function renderStudentAttendanceDetail(cls, myClasses, u) {
       '<div class="card-table-foot">Hiển thị ' + sessions.length + ' / ' + allSaved.length + ' buổi đã lưu kết quả</div>' +
     '</div>' +
     '<div class="sage-callout">' +
-      '<div>Thông tin điểm danh được cập nhật khi nhân sự lớp lưu hoặc điều chỉnh kết quả.</div>' +
-      (cancelledList.length
-        ? cancelledList.map(function (cs) {
-            return '<div>Buổi ' + String(cs.no).padStart(2, "0") + ' ngày ' + esc(formatDateShort(cs.startTime)) + ' đã bị hủy, không tính vào tổng số buổi và không ghi nhận Vắng.</div>';
-          }).join("")
-        : '') +
+      '<div>Thông tin điểm danh được cập nhật khi nhân sự lớp lưu hoặc điều chỉnh kết quả. Khi phát sinh ngày nghỉ theo lịch, buổi học được dời sang buổi kế tiếp mà không bỏ bài.</div>' +
     '</div>'
   );
 }
@@ -6533,15 +6487,13 @@ function applyInitialStateParam() {
         loginAs(getUser("GV001"));
         staffSelectClass("IELTS-65-K12");
         staffSetTab("hist");
-        staffSetHistMode("matrix");
+        staffSetHistMode("session");
       } else if (sc === "staff_session_hist") {
         loginAs(getUser("GV001"));
         staffJumpToSession("IELTS-65-K12", "IELTS-65-K12-B2");
       } else if (sc === "staff_att_detail_modal") {
         loginAs(getUser("GV001"));
-        staffSelectClass("IELTS-65-K12");
-        staffSetTab("hist");
-        staffSetHistMode("matrix");
+        staffJumpToSession("IELTS-65-K12", "IELTS-65-K12-B4");
         openAttendanceDetailModal("IELTS-65-K12-B4", "HV001");
       } else if (sc === "staff_adjust") {
         loginAs(getUser("GV001"));
