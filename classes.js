@@ -3393,6 +3393,35 @@ function rtHvRegisterClass(entId, classId) {
     return;
   }
 
+  var curN = clsActiveStudentCount(cls);
+  UI.modal =
+    '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+      '<div class="popup-alert-box" style="max-width:480px;">' +
+        '<button type="button" class="popup-close-x" onclick="closeModal()">' + ic("x") + '</button>' +
+        '<div class="popup-icon-circle ok">' + ic("calendar", "ic-lg") + '</div>' +
+        '<h3>Xác nhận đăng ký lớp học lại</h3>' +
+        '<p>Vui lòng kiểm tra kỹ thông tin lớp học trước khi xác nhận đăng ký học lại cho khóa <b>' + esc(ent.courseName) + '</b>.</p>' +
+        '<div class="kn-summary-box mt-12" style="text-align:left;">' +
+          '<div class="kn-summary-row"><span>Lớp đăng ký</span><b>' + esc(cls.name) + ' (' + esc(cls.id) + ')</b></div>' +
+          '<div class="kn-summary-row"><span>Lịch học</span><b>Thứ ' + esc(cls.schedule) + ' · ' + esc(cls.timeSlot) + '</b></div>' +
+          '<div class="kn-summary-row"><span>Khai giảng &amp; Phòng</span><b>' + clsFormatVN(cls.startDate) + ' · ' + esc(cls.room) + '</b></div>' +
+          '<div class="kn-summary-row"><span>Sĩ số lớp sau ĐK</span><b>' + Math.min(17, curN + 1) + '/17 học viên</b></div>' +
+        '</div>' +
+        '<div class="popup-alert-actions">' +
+          '<button type="button" class="btn btn-ghost" onclick="closeModal()">Xem lớp khác</button>' +
+          '<button type="button" class="btn btn-primary" onclick="rtHvDoRegister(\'' + esc(ent.id) + '\',\'' + esc(cls.id) + '\')">' + ic("check", "ic-sm") + ' Xác nhận đăng ký</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  render();
+}
+
+function rtHvDoRegister(entId, classId) {
+  var u = currentUser();
+  var ent = (DB.retakeEntitlements || []).find(function (e) { return e.id === entId && e.studentId === u.id; });
+  var cls = getClass(classId);
+  if (!ent || !cls) return;
+
   cls.students.push({ id: u.id, droppedAt: null, isRetake: true });
   ent.status = "registered";
   ent.registeredClassId = cls.id;
@@ -3443,14 +3472,65 @@ function rtHvTransferClass(entId, newClassId) {
   if (!ent || !oldCls || !newCls) return;
 
   if (clsActiveStudentCount(newCls) >= 17) {
-    toast("Lớp " + newCls.name + " đã đủ 17 học viên. Vui lòng chọn lớp khác.", "error");
+    UI.modal =
+      '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+        '<div class="popup-alert-box">' +
+          '<button type="button" class="popup-close-x" onclick="closeModal()">' + ic("x") + '</button>' +
+          '<div class="popup-icon-circle warn">' + ic("alert", "ic-lg") + '</div>' +
+          '<h3>Lớp học đã đủ sĩ số</h3>' +
+          '<p>Lớp <b>' + esc(newCls.name) + '</b> hiện đã đạt tối đa <b>17/17 học viên</b>. Hệ thống giữ nguyên lớp hiện tại của bạn.</p>' +
+          '<div class="popup-alert-actions"><button type="button" class="btn btn-primary" onclick="closeModal()">Chọn lớp khác</button></div>' +
+        '</div>' +
+      '</div>';
+    render();
     return;
   }
   var conflict = clsCheckStudentScheduleConflict(u.id, newCls);
   if (conflict) {
-    toast("Không thể chuyển vì trùng lịch với lớp " + conflict.name + ".", "error");
+    UI.modal =
+      '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+        '<div class="popup-alert-box">' +
+          '<button type="button" class="popup-close-x" onclick="closeModal()">' + ic("x") + '</button>' +
+          '<div class="popup-icon-circle">' + ic("alert", "ic-lg") + '</div>' +
+          '<h3>Không thể chuyển do trùng lịch</h3>' +
+          '<p>Lớp <b>' + esc(newCls.name) + '</b> (' + esc(newCls.schedule) + ' · ' + esc(newCls.timeSlot) + ') bị trùng lịch với lớp <b>' + esc(conflict.name) + '</b>. Hệ thống vẫn giữ nguyên lớp cũ của bạn.</p>' +
+          '<div class="popup-alert-actions"><button type="button" class="btn btn-primary" onclick="closeModal()">Chọn lớp khác</button></div>' +
+        '</div>' +
+      '</div>';
+    render();
     return;
   }
+
+  var newN = clsActiveStudentCount(newCls);
+  UI.modal =
+    '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+      '<div class="popup-alert-box" style="max-width:500px;">' +
+        '<button type="button" class="popup-close-x" onclick="closeModal()">' + ic("x") + '</button>' +
+        '<div class="popup-icon-circle warn">' + ic("alert", "ic-lg") + '</div>' +
+        '<h3>Xác nhận chuyển lớp học lại</h3>' +
+        '<p>Sau khi xác nhận, bạn sẽ rời khỏi lớp hiện tại và được đồng bộ sang lớp mới cho khóa <b>' + esc(ent.courseName) + '</b>.</p>' +
+        '<div class="kn-summary-box mt-12" style="text-align:left;">' +
+          '<div class="kn-summary-row"><span>Lớp hiện tại</span><span>' + esc(oldCls.name) + ' (' + esc(oldCls.schedule) + ' · ' + esc(oldCls.timeSlot) + ')</span></div>' +
+          '<div class="kn-summary-row"><span>Chuyển sang lớp mới</span><b style="color:var(--primary);">' + esc(newCls.name) + ' (' + esc(newCls.id) + ')</b></div>' +
+          '<div class="kn-summary-row"><span>Lịch lớp mới</span><b>Thứ ' + esc(newCls.schedule) + ' · ' + esc(newCls.timeSlot) + '</b></div>' +
+          '<div class="kn-summary-row"><span>Khai giảng &amp; Phòng</span><b>' + clsFormatVN(newCls.startDate) + ' · ' + esc(newCls.room) + '</b></div>' +
+          '<div class="kn-summary-row"><span>Sĩ số lớp mới sau chuyển</span><b>' + Math.min(17, newN + 1) + '/17 học viên</b></div>' +
+        '</div>' +
+        '<div class="popup-alert-actions">' +
+          '<button type="button" class="btn btn-ghost" onclick="closeModal()">Giữ lớp cũ</button>' +
+          '<button type="button" class="btn btn-primary" onclick="rtHvDoTransfer(\'' + esc(ent.id) + '\',\'' + esc(newCls.id) + '\')">' + ic("check", "ic-sm") + ' Xác nhận chuyển lớp</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  render();
+}
+
+function rtHvDoTransfer(entId, newClassId) {
+  var u = currentUser();
+  var ent = (DB.retakeEntitlements || []).find(function (e) { return e.id === entId && e.studentId === u.id; });
+  var oldCls = ent && ent.registeredClassId ? getClass(ent.registeredClassId) : null;
+  var newCls = getClass(newClassId);
+  if (!ent || !oldCls || !newCls) return;
 
   oldCls.students = (oldCls.students || []).filter(function (s) { return s.id !== u.id; });
   newCls.students.push({ id: u.id, droppedAt: null, isRetake: true });
@@ -4866,6 +4946,17 @@ function handleClassesScreenRoute(sc) {
     UI.retake.hvTab = "transfer";
     UI.retake.selectedEntId = "RET-002";
     render();
+    return true;
+  }
+  if (sc === "retake_transfer_confirm") {
+    loginAs(getUser("HV001"));
+    navigateTo("retake");
+    UI.retake.hvTab = "transfer";
+    UI.retake.selectedEntId = "RET-002";
+    render();
+    var altList = rtSortClassesForStudent(getUser("HV001"), rtGetEligibleClassesForLevel("B1", "B1-SK010-201226-210327"));
+    var okCls = altList.find(function (c) { return clsActiveStudentCount(c) < 17 && !clsCheckStudentScheduleConflict("HV001", c); });
+    if (okCls) rtHvTransferClass("RET-002", okCls.id);
     return true;
   }
   if (sc === "retake_cancel_list") {
