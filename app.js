@@ -3230,7 +3230,7 @@ function knSubmitAttVerifyModal(e) {
         detail: ctx.detail,
         attachments: ctx.attachments,
         code: "",
-        warnMsg: "Mã định danh điểm danh không chính xác. Bạn còn " + remAttempts + "/3 lượt nhập lại trước khi quá trình đối chiếu kết thúc."
+        warnMsg: "Mã định danh không chính xác. Vui lòng kiểm tra lại phiếu điểm danh và nhập lại (còn " + remAttempts + "/3 lượt)."
       });
     }
 
@@ -3269,7 +3269,7 @@ function knSubmitAttVerifyModal(e) {
     return knOpenResultPopup(
       "er",
       "Xử lý không thành công",
-      "Mã định danh không chính xác và bạn đã hết lượt nhập cho phép (3/3). Hệ thống đã ghi nhận khiếu nại " + failCode + " với trạng thái Xử lý không thành công.",
+      "Mã định danh không chính xác và bạn đã hết 3/3 lượt nhập cho buổi học này. Hệ thống đã ghi nhận khiếu nại " + failCode + " với trạng thái Xử lý không thành công.",
       failCode
     );
   }
@@ -6400,13 +6400,13 @@ function applyInitialStateParam() {
           UI.complaint.attemptMap[sAttR.id] = 1;
           knOpenAttVerifyModal("IELTS-65-K12", sAttR.id, {
             detail: UI.complaint.draft.detail,
-            warnMsg: "Mã định danh điểm danh không chính xác. Bạn còn 2/3 lượt nhập lại trước khi quá trình đối chiếu kết thúc."
+            warnMsg: "Mã định danh không chính xác. Vui lòng kiểm tra lại phiếu điểm danh và nhập lại (còn 2/3 lượt)."
           });
         }
       } else if (sc === "kn_hv_att_fail") {
         loginAs(getUser("HV001"));
         navigateTo("complaints");
-        knOpenResultPopup("er", "Xử lý không thành công", "Mã định danh không chính xác và bạn đã hết lượt nhập cho phép (3/3). Hệ thống kết thúc đối chiếu và ghi nhận khiếu nại với trạng thái Xử lý không thành công.", "KN-2026-001");
+        knOpenResultPopup("er", "Xử lý không thành công", "Mã định danh không chính xác và bạn đã hết 3/3 lượt nhập cho buổi học này. Hệ thống đã ghi nhận khiếu nại KN-2026-001 với trạng thái Xử lý không thành công.", "KN-2026-001");
       } else if (sc === "kn_hv_att_adjusted") {
         loginAs(getUser("HV001"));
         navigateTo("complaints");
