@@ -3435,11 +3435,35 @@ function rtHvRegisterClass(entId, classId) {
   render();
 }
 
+function rtShowSlotTakenModal(actionName, cls, extraNote) {
+  UI.modal =
+    '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+      '<div class="popup-alert-box" style="max-width:480px;">' +
+        '<button type="button" class="popup-close-x" onclick="closeModal()">' + ic("x") + '</button>' +
+        '<div class="popup-icon-circle">' + ic("alert", "ic-lg") + '</div>' +
+        '<h3>' + esc(actionName) + ' không thành công – Lớp đã đầy</h3>' +
+        '<p>Rất tiếc! Trong lúc bạn đang thao tác xác nhận, suất cuối cùng (16/17 → 17/17) của lớp <b>' + esc(cls.name) + '</b> (' + esc(cls.id) + ') vừa có học viên khác đăng ký thành công nên lớp đã đạt tối đa <b>17/17 học viên</b>. ' + esc(extraNote) + '</p>' +
+        '<div class="popup-alert-actions"><button type="button" class="btn btn-primary" onclick="closeModal()">Chọn lớp khác</button></div>' +
+      '</div>' +
+    '</div>';
+  render();
+}
+
 function rtHvDoRegister(entId, classId) {
   var u = currentUser();
   var ent = (DB.retakeEntitlements || []).find(function (e) { return e.id === entId && e.studentId === u.id; });
   var cls = getClass(classId);
   if (!ent || !cls) return;
+
+  if (clsActiveStudentCount(cls) >= 17) {
+    rtShowSlotTakenModal("Đăng ký", cls, "Quyền học lại của bạn vẫn giữ trạng thái Đang chờ đăng ký lịch để chọn lớp khác.");
+    return;
+  }
+  var conflict = clsCheckStudentScheduleConflict(u.id, cls);
+  if (conflict) {
+    rtHvRegisterClass(entId, classId);
+    return;
+  }
 
   cls.students.push({ id: u.id, droppedAt: null, isRetake: true });
   ent.status = "registered";
@@ -3550,6 +3574,16 @@ function rtHvDoTransfer(entId, newClassId) {
   var oldCls = ent && ent.registeredClassId ? getClass(ent.registeredClassId) : null;
   var newCls = getClass(newClassId);
   if (!ent || !oldCls || !newCls) return;
+
+  if (clsActiveStudentCount(newCls) >= 17) {
+    rtShowSlotTakenModal("Chuyển lớp", newCls, "Hệ thống vẫn giữ nguyên lớp học lại hiện tại của bạn.");
+    return;
+  }
+  var conflict = clsCheckStudentScheduleConflict(u.id, newCls);
+  if (conflict) {
+    rtHvTransferClass(entId, newClassId);
+    return;
+  }
 
   oldCls.students = (oldCls.students || []).filter(function (s) { return s.id !== u.id; });
   newCls.students.push({ id: u.id, droppedAt: null, isRetake: true });
@@ -4963,6 +4997,22 @@ function handleClassesScreenRoute(sc) {
     render();
     return true;
   }
+  if (sc === "retake_register_race_full") {
+    loginAs(getUser("HV001"));
+    navigateTo("retake");
+    UI.retake.hvTab = "register";
+    UI.retake.selectedEntId = "RET-001";
+    var k15 = getClass("B2-SK007-221226-230227");
+    if (k15) {
+      ["HV025", "HV026", "HV027", "HV028", "HV029"].forEach(function (hid) {
+        if (!(k15.students || []).some(function (s) { return s.id === hid && !s.droppedAt; })) {
+          k15.students.push({ id: hid, droppedAt: null });
+        }
+      });
+    }
+    rtHvDoRegister("RET-001", "B2-SK007-221226-230227");
+    return true;
+  }
   if (sc === "retake_transfer_list") {
     loginAs(getUser("HV001"));
     navigateTo("retake");
@@ -4988,6 +5038,22 @@ function handleClassesScreenRoute(sc) {
     var altList = rtSortClassesForStudent(getUser("HV001"), rtGetEligibleClassesForLevel("B1", "B1-SK010-201226-210327"));
     var okCls = altList.find(function (c) { return clsActiveStudentCount(c) < 17 && !clsCheckStudentScheduleConflict("HV001", c); });
     if (okCls) rtHvTransferClass("RET-002", okCls.id);
+    return true;
+  }
+  if (sc === "retake_transfer_race_full") {
+    loginAs(getUser("HV001"));
+    navigateTo("retake");
+    UI.retake.hvTab = "transfer";
+    UI.retake.selectedEntId = "RET-002";
+    var trfTarget = getClass("B1-SK011-261226-280327");
+    if (trfTarget) {
+      ["HV029", "HV030", "HV031"].forEach(function (hid) {
+        if (!(trfTarget.students || []).some(function (s) { return s.id === hid && !s.droppedAt; })) {
+          trfTarget.students.push({ id: hid, droppedAt: null });
+        }
+      });
+    }
+    rtHvDoTransfer("RET-002", "B1-SK011-261226-280327");
     return true;
   }
   if (sc === "retake_cancel_list") {
