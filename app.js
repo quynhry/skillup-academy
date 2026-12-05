@@ -2989,7 +2989,7 @@ function knGetEligibleSessions(studentId, classId) {
   return DB.sessions.filter(function (s) {
     return s.classId === classId &&
       s.status === "saved" &&
-      (s.results[studentId] === "P" || s.results[studentId] === "A") &&
+      s.results[studentId] === "A" &&
       knIsWithin7Days(s.savedAt);
   }).sort(function (a, b) { return b.startTime - a.startTime; });
 }
@@ -3769,7 +3769,7 @@ function renderStudentComplaintForm(u) {
       "Em muốn kiểm tra và đối chiếu lại trạng thái điểm danh của buổi học này."
     ];
     dynamicSection =
-      '<label class="field-label" style="margin-top:0;">Chọn buổi học cần khiếu nại <span style="color:var(--danger)">*</span> <span class="text-muted" style="font-weight:500;">(còn trong hạn 7 ngày)</span></label>' +
+      '<label class="field-label" style="margin-top:0;">Chọn buổi học bị vắng cần khiếu nại <span style="color:var(--danger)">*</span> <span class="text-muted" style="font-weight:500;">(' + eligibleSessions.length + ' buổi trong hạn 7 ngày)</span></label>' +
       '<input type="hidden" id="kn-session" value="' + esc(d.sessionId || "") + '">' +
       (eligibleSessions.length
         ? '<div class="pick-list">' +
@@ -3790,7 +3790,7 @@ function renderStudentComplaintForm(u) {
               );
             }).join("") +
           '</div>'
-        : '<div class="alert alert-info">' + ic("info") + '<div>Lớp học này hiện không có buổi học nào còn trong thời hạn khiếu nại 7 ngày.</div></div>') +
+        : '<div class="alert alert-info">' + ic("info") + '<div>Lớp học này hiện không có buổi học bị vắng nào còn trong thời hạn khiếu nại 7 ngày.</div></div>') +
       '<div id="kn-session-err" class="field-error"></div>';
   } else if (d.type === "exam") {
     quickReasons = [
@@ -6367,9 +6367,9 @@ function applyInitialStateParam() {
         var k12Cls = getClass("IELTS-65-K12");
         if (k12Cls && !DB.sessions.some(function (s) { return s.id === "SES-K12-MULTI-1"; })) {
           DB.sessions.push(
-            { id: "SES-K12-MULTI-1", classId: "IELTS-65-K12", no: 5, topic: "Writing Task 2 – Opinion & Discussion Essay", startTime: nowMs - 4 * DAY_MS, savedAt: nowMs - 4 * DAY_MS + 2 * HOUR_MS, status: "saved", savedBy: "GV001", results: { HV001: "P" }, codes: { HV001: "WR52B4" }, auditLogs: [] },
+            { id: "SES-K12-MULTI-1", classId: "IELTS-65-K12", no: 5, topic: "Writing Task 2 – Opinion & Discussion Essay", startTime: nowMs - 4 * DAY_MS, savedAt: nowMs - 4 * DAY_MS + 2 * HOUR_MS, status: "saved", savedBy: "GV001", results: { HV001: "A" }, codes: { HV001: "WR52B4" }, auditLogs: [] },
             { id: "SES-K12-MULTI-2", classId: "IELTS-65-K12", no: 6, topic: "Reading – Matching Headings & Summary", startTime: nowMs - 3 * DAY_MS, savedAt: nowMs - 3 * DAY_MS + 2 * HOUR_MS, status: "saved", savedBy: "GV001", results: { HV001: "A" }, codes: { HV001: "RD68K3" }, auditLogs: [] },
-            { id: "SES-K12-MULTI-3", classId: "IELTS-65-K12", no: 7, topic: "Listening – Map & Diagram Labelling", startTime: nowMs - 1 * DAY_MS, savedAt: nowMs - 1 * DAY_MS + 2 * HOUR_MS, status: "saved", savedBy: "GV002", results: { HV001: "P" }, codes: { HV001: "LS71N9" }, auditLogs: [] }
+            { id: "SES-K12-MULTI-3", classId: "IELTS-65-K12", no: 7, topic: "Listening – Map & Diagram Labelling", startTime: nowMs - 1 * DAY_MS, savedAt: nowMs - 1 * DAY_MS + 2 * HOUR_MS, status: "saved", savedBy: "GV002", results: { HV001: "A" }, codes: { HV001: "LS71N9" }, auditLogs: [] }
           );
         }
         knOpenCreateForm("attendance");
