@@ -4024,7 +4024,7 @@ function renderStaffRetakeWindowsHub(u) {
       '<div class="card" style="max-width:720px;">' +
         '<div class="kn-summary-box mb-16">' +
           '<div class="kn-summary-row"><span>Loại đợt</span><b>' + esc(CLS_WINDOW_TYPE_LABEL[pd.type]) + '</b></div>' +
-          '<div class="kn-summary-row"><span>Thời gian mở – đóng</span><b>' + clsFormatVN(pd.startDate) + ' → ' + clsFormatVN(pd.endDate) + ' (3 ngày)</b></div>' +
+          '<div class="kn-summary-row"><span>Thời gian mở – đóng</span><b>' + clsFormatVN(pd.startDate) + ' → ' + clsFormatVN(pd.endDate) + ' (' + (CLS_WINDOW_DURATION[pd.type] || 3) + ' ngày)</b></div>' +
           '<div class="kn-summary-row"><span>Số lớp đang áp dụng được (Chờ khai giảng, &lt;17 HV)</span><b>' + applicableClasses.length + ' lớp</b></div>' +
           '<div class="kn-summary-row"><span>Số học viên đủ điều kiện nhận thông báo</span><b style="color:var(--primary);">' + eligStudents.length + ' học viên</b></div>' +
           (pd.note ? '<div class="kn-summary-row"><span>Ghi chú</span><span>' + esc(pd.note) + '</span></div>' : '') +
@@ -4806,6 +4806,14 @@ function handleClassesScreenRoute(sc) {
     clsOpenList("logs");
     return true;
   }
+  if (sc === "retake_hv_list") {
+    loginAs(getUser("HV001"));
+    navigateTo("retake");
+    UI.retake.hvTab = "register";
+    UI.retake.selectedEntId = null;
+    render();
+    return true;
+  }
   if (sc === "retake_register") {
     loginAs(getUser("HV001"));
     navigateTo("retake");
@@ -4814,11 +4822,27 @@ function handleClassesScreenRoute(sc) {
     render();
     return true;
   }
+  if (sc === "retake_transfer_list") {
+    loginAs(getUser("HV001"));
+    navigateTo("retake");
+    UI.retake.hvTab = "transfer";
+    UI.retake.selectedEntId = null;
+    render();
+    return true;
+  }
   if (sc === "retake_transfer") {
     loginAs(getUser("HV001"));
     navigateTo("retake");
     UI.retake.hvTab = "transfer";
     UI.retake.selectedEntId = "RET-002";
+    render();
+    return true;
+  }
+  if (sc === "retake_cancel_list") {
+    loginAs(getUser("HV001"));
+    navigateTo("retake");
+    UI.retake.hvTab = "cancel";
+    UI.retake.selectedEntId = null;
     render();
     return true;
   }
@@ -4835,6 +4859,12 @@ function handleClassesScreenRoute(sc) {
     navigateTo("retake");
     UI.retake.gvtMode = "list";
     render();
+    return true;
+  }
+  if (sc === "retake_window_form") {
+    loginAs(getUser("GVT001"));
+    navigateTo("retake");
+    rtGvtOpenCreate();
     return true;
   }
   if (sc === "retake_window_create") {
