@@ -4118,6 +4118,30 @@ function renderStudentComplaintForm(u) {
   );
 }
 
+function knGvtRemindHandler(code) {
+  var c = knFindByCode(code);
+  if (!c) return;
+  var targets = [];
+  if (c.assigneeRole === "staff") {
+    var cls = getClass(c.classId);
+    if (cls && cls.staff && cls.staff.length) targets = cls.staff.slice();
+  }
+  if (!targets.length) {
+    targets = (DB.users || []).filter(function (x) { return x.role === "gvu" && x.status !== "deleted"; }).map(function (x) { return x.id; });
+  }
+  targets.forEach(function (uid) {
+    pushNotification(
+      uid,
+      "Nhắc nhở xử lý khiếu nại " + c.code,
+      "Giáo vụ trưởng nhắc nhở xử lý hồ sơ " + c.code + " (" + c.className + "). Thông báo đã được gửi qua Email và trên hệ thống.",
+      "warn"
+    );
+  });
+  saveDB(DB);
+  toast("Đã gửi nhắc nhở qua Email và trên hệ thống tới người phụ trách hồ sơ " + c.code + ".");
+  render();
+}
+
 function renderHandlerComplaintList(u) {
   var all = knGetVisibleComplaints(u).slice().sort(function (a, b) {
     var aOd = knIsOverdue(a) ? 1 : 0;
@@ -4174,7 +4198,7 @@ function renderHandlerComplaintList(u) {
   var scopeDesc = isStaffRole(u.role)
     ? "Tiếp nhận, phúc khảo và phản hồi các khiếu nại Điểm thi thuộc lớp bạn được phân công (hạn xử lý 2 ngày)."
     : u.role === "gvt"
-      ? "Tiếp nhận khiếu nại loại Khác và giám sát các hồ sơ quá hạn xử lý 2 ngày được báo vượt cấp toàn trung tâm."
+      ? "Giám sát khiếu nại toàn trung tâm: chỉ xem chi tiết và gửi nhắc nhở qua Email &amp; hệ thống tới người phụ trách (khi quá hạn 2 ngày hệ thống cũng tự động nhắc)."
       : "Tiếp nhận, xác minh và phản hồi các khiếu nại loại Khác từ học viên toàn trung tâm (hạn xử lý 2 ngày).";
 
   var statusTabs = [
@@ -4190,7 +4214,7 @@ function renderHandlerComplaintList(u) {
       '<div><h1>Quản lý khiếu nại</h1><p>' + scopeDesc + '</p></div>' +
     '</div>' +
     (overdueN > 0
-      ? '<div class="alert alert-er mb-16">' + ic("alert") + '<div><b>Cảnh báo quá hạn 2 ngày:</b> Hiện có <b>' + overdueN + ' hồ sơ khiếu nại</b> đã vượt hạn xử lý quy định, được ưu tiên đưa lên đầu danh sách và báo vượt cấp tới Giáo vụ trưởng.</div></div>'
+      ? '<div class="alert alert-er mb-16">' + ic("alert") + '<div><b>Cảnh báo quá hạn 2 ngày:</b> Hiện có <b>' + overdueN + ' hồ sơ khiếu nại</b> đã vượt hạn xử lý quy định, được ưu tiên đưa lên đầu danh sách. Hệ thống đã tự động gửi nhắc nhở qua Email &amp; trên hệ thống tới người phụ trách và báo tới Giáo vụ trưởng.</div></div>'
       : '') +
     '<div class="stat-grid">' +
       '<div class="stat-card"><div class="stat-top"><div class="stat-val">' + String(all.length).padStart(2, "0") + '</div><div class="stat-icon">' + ic("msg") + '</div></div><div class="stat-label">Tổng khiếu nại phụ trách</div><div class="stat-sub">' + (isStaffRole(u.role) ? "Phạm vi: Khiếu nại Điểm thi" : u.role === "gvt" ? "Khác &amp; Hồ sơ quá hạn toàn trung tâm" : "Phạm vi: Khiếu nại Khác") + '</div></div>' +
@@ -4231,7 +4255,13 @@ function renderHandlerComplaintList(u) {
                   '<td><div style="font-weight:700;color:var(--text);">' + esc(summary) + '</div><div class="mt-8">' + knTypeChip(c.type) + (c.attachments && c.attachments.length ? ' <span class="text-muted" style="font-size:11.5px;margin-left:6px;">' + c.attachments.length + ' tệp đính kèm</span>' : '') + '</div></td>' +
                   '<td class="text-sm"><div>' + esc(formatDateTime(c.createdAt)) + '</div>' + (isPending ? '<div style="font-size:11.5px;color:' + (isOd ? 'var(--danger)' : 'var(--peach-text)') + ';font-weight:' + (isOd ? '700' : '600') + ';margin-top:3px;">' + (isOd ? esc(knFormatSLA(c.dueAt)) : ('Hạn: ' + esc(knFormatSLA(c.dueAt)))) + '</div>' : '<div class="text-muted" style="font-size:11.5px;margin-top:3px;">Đã hoàn tất</div>') + '</td>' +
                   '<td>' + knStatusChip(c.status, c) + '</td>' +
-                  '<td style="text-align:right;"><button type="button" class="btn ' + (isOd ? "btn-danger" : isPending ? "btn-primary" : "btn-soft") + ' btn-xs" onclick="event.stopPropagation();knOpenDetail(\'' + esc(c.code) + '\')">' + (isPending ? "Xử lý ngay" : "Xem chi tiết") + '</button></td>' +
+                  '<td style="text-align:right;">' +
+                    (u.role === "gvt"
+                      ? (isPending
+                          ? '<div class="flex justify-end gap-6"><button type="button" class="btn btn-soft btn-xs" onclick="event.stopPropagation();knOpenDetail(\'' + esc(c.code) + '\')">Xem</button><button type="button" class="btn ' + (isOd ? "btn-danger" : "btn-white") + ' btn-xs" onclick="event.stopPropagation();knGvtRemindHandler(\'' + esc(c.code) + '\')">Nhắc nhở</button></div>'
+                          : '<button type="button" class="btn btn-soft btn-xs" onclick="event.stopPropagation();knOpenDetail(\'' + esc(c.code) + '\')">Xem chi tiết</button>')
+                      : '<button type="button" class="btn ' + (isOd ? "btn-danger" : isPending ? "btn-primary" : "btn-soft") + ' btn-xs" onclick="event.stopPropagation();knOpenDetail(\'' + esc(c.code) + '\')">' + (isPending ? "Xử lý ngay" : "Xem chi tiết") + '</button>') +
+                  '</td>' +
                 '</tr>'
               );
             }).join("") +
@@ -4248,7 +4278,7 @@ function renderComplaintDetailView(c, u) {
   var isDone = c.status === "Đã xử lý";
   var isFail = c.status === "Xử lý không thành công";
   var isOd = knIsOverdue(c);
-  var canHandle = u.role !== "hv" && c.status === "Chờ xử lý";
+  var canHandle = u.role !== "hv" && u.role !== "gvt" && c.status === "Chờ xử lý";
 
   var subjectBanner = "";
   if (c.type === "attendance") {
@@ -4343,6 +4373,16 @@ function renderComplaintDetailView(c, u) {
         '<div class="flex justify-end gap-8 mt-20" style="padding-top:16px;border-top:1px solid var(--border);">' +
           '<button type="button" class="btn btn-ghost" onclick="knBackToList()">Quay lại</button>' +
           '<button type="button" class="btn btn-primary btn-lg" onclick="knSubmitResolution(\'' + esc(c.code) + '\')">' + ic("check", "ic-sm") + ' Hoàn tất xử lý &amp; Gửi phản hồi</button>' +
+        '</div>' +
+      '</div>';
+  } else if (u.role === "gvt" && c.status === "Chờ xử lý") {
+    resolutionSection =
+      '<div class="card" style="margin-bottom:0;">' +
+        '<div class="card-header"><h3 class="card-title">Giám sát &amp; Nhắc nhở (Giáo vụ trưởng)</h3>' + knStatusChip(c.status, c) + '</div>' +
+        '<div class="alert ' + (isOd ? "alert-er" : "alert-info") + ' mb-16">' + ic(isOd ? "alert" : "info") + '<div>Giáo vụ trưởng <b>không trực tiếp xử lý</b> hồ sơ khiếu nại. Bạn có thể xem chi tiết và gửi nhắc nhở qua <b>Email và trên hệ thống</b> tới <b>' + (c.assigneeRole === "staff" ? "Nhân sự lớp phụ trách" : "Giáo vụ phụ trách") + '</b>. Khi quá hạn 2 ngày, hệ thống cũng tự động nhắc qua Email và trên hệ thống.</div></div>' +
+        '<div class="flex justify-end gap-8" style="padding-top:12px;border-top:1px solid var(--border);">' +
+          '<button type="button" class="btn btn-ghost" onclick="knBackToList()">Quay lại</button>' +
+          '<button type="button" class="btn ' + (isOd ? "btn-danger" : "btn-primary") + '" onclick="knGvtRemindHandler(\'' + esc(c.code) + '\')">' + ic("bell", "ic-sm") + ' Nhắc nhở qua Email &amp; Hệ thống</button>' +
         '</div>' +
       '</div>';
   } else {
