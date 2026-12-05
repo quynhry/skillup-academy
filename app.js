@@ -2500,7 +2500,6 @@ function renderStaffClassDetail(cls, assigned, u) {
     bodyHtml =
       '<div class="flex justify-between items-center wrap gap-12 mb-16">' +
         '<div class="text-muted">Chỉ cho phép xem thông tin, xem mã và xuất trước phiếu mã PDF cho học viên.</div>' +
-        (!cls.ended ? '<button class="btn btn-soft btn-sm" onclick="addUpcomingSessionForClass(\'' + cls.id + '\')">' + ic("plus", "ic-sm") + ' Bổ sung buổi kế tiếp</button>' : '') +
       '</div>' +
       (groups.soon.length
         ? '<div class="soon-cards-grid">' +
