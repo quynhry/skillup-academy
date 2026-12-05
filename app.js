@@ -398,6 +398,9 @@ function addUpcomingSessionForClass(classId, silent) {
   var cls = getClass(classId);
   if (!cls || cls.ended) return null;
   var clsSessions = DB.sessions.filter(function (s) { return s.classId === classId; });
+  var nonCancelled = clsSessions.filter(function (s) { return s.status !== "cancelled"; }).length;
+  var maxSessions = cls.totalSessions || 24;
+  if (nonCancelled >= maxSessions) return null;
   var nextNo = clsSessions.reduce(function (m, s) { return Math.max(m, s.no); }, 0) + 1;
   var nextTime = computeNextSessionDate(cls);
   var used = getAllExistingCodesSet();
@@ -435,6 +438,26 @@ function addUpcomingSessionForClass(classId, silent) {
     render();
   }
   return s;
+}
+
+function ensureUpcomingSessionsForClass(classId, targetCount) {
+  var cls = getClass(classId);
+  if (!cls || cls.ended) return 0;
+  var goal = typeof targetCount === "number" ? targetCount : 3;
+  var maxSessions = cls.totalSessions || 24;
+  var addedCount = 0;
+  var guard = 0;
+  while (guard < 10) {
+    var clsSessions = DB.sessions.filter(function (x) { return x.classId === cls.id; });
+    var upcomingCount = clsSessions.filter(function (x) { return getSessionGroup(x) === "soon"; }).length;
+    var nonCancelled = clsSessions.filter(function (x) { return x.status !== "cancelled"; }).length;
+    if (upcomingCount >= goal || nonCancelled >= maxSessions) break;
+    var added = addUpcomingSessionForClass(cls.id, true);
+    if (!added) break;
+    addedCount++;
+    guard++;
+  }
+  return addedCount;
 }
 
 /* ==================== Auth Actions ==================== */
@@ -1701,10 +1724,7 @@ function confirmSaveAttendance(sessionId) {
     if (s.results[stu.id] === "A") checkAbsenceWarningBR15(stu.id, cls.id, prevAbsMap[stu.id]);
   });
 
-  var upcomingCount = DB.sessions.filter(function (x) {
-    return x.classId === cls.id && getSessionGroup(x) === "soon";
-  }).length;
-  if (!cls.ended && upcomingCount < 2) addUpcomingSessionForClass(cls.id, true);
+  ensureUpcomingSessionsForClass(cls.id, 3);
 
   saveDB(DB);
   UI.modal = null;
@@ -2375,6 +2395,7 @@ function renderStaffClassList(assigned, u) {
   });
 
   var cardsHtml = filtered.length ? filtered.map(function (c) {
+    ensureUpcomingSessionsForClass(c.id, 3);
     var clsSessions = DB.sessions.filter(function (s) { return s.classId === c.id; });
     var needN = clsSessions.filter(function (s) { return getSessionGroup(s) === "need"; }).length;
     var soonN = clsSessions.filter(function (s) { return getSessionGroup(s) === "soon"; }).length;
@@ -2431,6 +2452,7 @@ function renderStaffClassList(assigned, u) {
 }
 
 function renderStaffClassDetail(cls, assigned, u) {
+  ensureUpcomingSessionsForClass(cls.id, 3);
   var all = DB.sessions.filter(function (s) { return s.classId === cls.id; }).sort(function (a, b) { return a.no - b.no; });
   var groups = { need: [], soon: [], hist: [], cancelled: [] };
   all.forEach(function (s) { groups[getSessionGroup(s)].push(s); });
@@ -2687,7 +2709,7 @@ function renderStaffSessionDetail(cls, s) {
     var expired = g === "hist" && isCodeExpired(s);
     var codeCell = !active
       ? '<span class="text-muted">—</span>'
-      : '<div class="flex items-center gap-6"><span class="code-pill ' + (expired ? 'expired' : '') + '">' + esc(code) + '</span><button type="button" class="copy-code-btn" onclick="copyCode(\'' + esc(code) + '\', event)" title="Sao chép mã">Sao chép</button></div>' +
+      : '<div><span class="code-pill ' + (expired ? 'expired' : '') + '">' + esc(code) + '</span></div>' +
         (g === "hist"
           ? '<div class="text-muted" style="font-size:11px;margin-top:3px;">' + (expired ? 'Hết hạn tra cứu (>7 ngày)' : 'Còn hiệu lực ' + daysLeftForCode(s) + ' ngày') + '</div>'
           : '');
