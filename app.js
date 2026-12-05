@@ -4074,11 +4074,6 @@ function renderComplaintDetailView(c, u) {
   var isDone = c.status === "Đã xử lý";
   var isFail = c.status === "Xử lý không thành công";
 
-  var queue = knGetVisibleComplaints(u);
-  var curIdx = queue.findIndex(function (x) { return x.code === c.code; });
-  var prevCode = curIdx > 0 ? queue[curIdx - 1].code : null;
-  var nextCode = (curIdx !== -1 && curIdx < queue.length - 1) ? queue[curIdx + 1].code : null;
-
   var subjectBanner = "";
   if (c.type === "attendance") {
     subjectBanner =
@@ -4187,14 +4182,8 @@ function renderComplaintDetailView(c, u) {
   var slaPct = knSlaProgress(c.createdAt, c.dueAt);
 
   return (
-    '<div class="flex justify-between items-center gap-12 wrap mb-12">' +
+    '<div class="mb-12">' +
       '<button class="btn-link" onclick="knBackToList()">' + ic("arrowLeft", "ic-sm") + ' Quay lại danh sách khiếu nại</button>' +
-      (queue.length > 1
-        ? '<div class="queue-nav-group">' +
-            '<button type="button" class="btn btn-ghost btn-xs" ' + (prevCode ? 'onclick="knOpenDetail(\'' + esc(prevCode) + '\')"' : 'disabled') + '>' + ic("arrowLeft", "ic-sm") + ' Hồ sơ trước</button>' +
-            '<button type="button" class="btn btn-ghost btn-xs" ' + (nextCode ? 'onclick="knOpenDetail(\'' + esc(nextCode) + '\')"' : 'disabled') + '>Hồ sơ sau ' + ic("arrowRight", "ic-sm") + '</button>' +
-          '</div>'
-        : '') +
     '</div>' +
     '<div class="page-header">' +
       '<div>' +
