@@ -4121,6 +4121,56 @@ function renderStudentComplaintForm(u) {
 function knGvtRemindHandler(code) {
   var c = knFindByCode(code);
   if (!c) return;
+  var cls = getClass(c.classId);
+  var stu = getUser(c.studentId);
+  var isOd = knIsOverdue(c);
+  var targetUsers = [];
+  if (c.assigneeRole === "staff" && cls && cls.staff && cls.staff.length) {
+    targetUsers = cls.staff.map(getUser).filter(Boolean);
+  }
+  if (!targetUsers.length) {
+    targetUsers = (DB.users || []).filter(function (x) { return x.role === "gvu" && x.status !== "deleted"; });
+  }
+  var toText = targetUsers.map(function (t) { return t.name + " <" + t.email + ">"; }).join(", ");
+  var subj = (isOd ? "[Khẩn - Quá hạn] " : "") + "[SkillUp Academy] Nhắc nhở xử lý khiếu nại " + c.code;
+  var defaultNote = isOd
+    ? "Hồ sơ này đã quá hạn xử lý 2 ngày (" + knFormatSLA(c.dueAt) + "). Đề nghị anh/chị kiểm tra và phản hồi học viên ngay trong hôm nay."
+    : "Đề nghị anh/chị kiểm tra và hoàn tất phản hồi hồ sơ khiếu nại đúng thời hạn quy định.";
+
+  UI.modal =
+    '<div class="modal-backdrop" onclick="if(event.target===this)closeModal()">' +
+      '<div class="modal-box" style="max-width:600px;">' +
+        '<div class="modal-head">' +
+          '<div><h3>Nội dung Email &amp; Thông báo nhắc nhở</h3><div class="text-muted">Gửi đồng thời qua Email và thông báo trên hệ thống tới người phụ trách</div></div>' +
+          '<button type="button" class="icon-btn" onclick="closeModal()">' + ic("x") + '</button>' +
+        '</div>' +
+        '<div class="email-preview-card mb-16">' +
+          '<div class="email-preview-meta">' +
+            '<div><b>Từ:</b> SkillUp Academy &lt;no-reply@skillup.edu.vn&gt;</div>' +
+            '<div><b>Đến:</b> ' + esc(toText || "Người phụ trách") + '</div>' +
+            '<div><b>Tiêu đề:</b> ' + esc(subj) + '</div>' +
+          '</div>' +
+          '<div class="email-preview-body">' +
+            '<p style="margin:0 0 8px;">Kính gửi <b>' + esc(targetUsers.map(function (t) { return t.name; }).join(", ")) + '</b>,</p>' +
+            '<p style="margin:0 0 8px;">Giáo vụ trưởng gửi nhắc nhở xử lý hồ sơ khiếu nại <b>' + esc(c.code) + '</b> của học viên <b>' + esc(stu ? stu.name + " (" + stu.id + ")" : c.studentId) + '</b> – Lớp <b>' + esc(c.className) + '</b>.</p>' +
+            '<p style="margin:0 0 8px;"><b>Trạng thái:</b> ' + (isOd ? '<span style="color:var(--danger);font-weight:700;">Quá hạn xử lý (' + esc(knFormatSLA(c.dueAt)) + ')</span>' : 'Đang chờ xử lý (' + esc(knFormatSLA(c.dueAt)) + ')') + '</p>' +
+            '<label class="field-label" for="kn-remind-note" style="margin-top:8px;">Lời nhắn bổ sung từ Giáo vụ trưởng</label>' +
+            '<textarea id="kn-remind-note" class="input" rows="2">' + esc(defaultNote) + '</textarea>' +
+          '</div>' +
+        '</div>' +
+        '<div class="modal-foot">' +
+          '<button type="button" class="btn btn-ghost" onclick="closeModal()">Hủy</button>' +
+          '<button type="button" class="btn ' + (isOd ? "btn-danger" : "btn-primary") + '" onclick="knGvtDoSendRemind(\'' + esc(c.code) + '\')">' + ic("send", "ic-sm") + ' Gửi Email &amp; Thông báo hệ thống</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  render();
+}
+
+function knGvtDoSendRemind(code) {
+  var c = knFindByCode(code);
+  if (!c) return;
+  var note = ($("kn-remind-note") && $("kn-remind-note").value || "").trim();
   var targets = [];
   if (c.assigneeRole === "staff") {
     var cls = getClass(c.classId);
@@ -4133,12 +4183,13 @@ function knGvtRemindHandler(code) {
     pushNotification(
       uid,
       "Nhắc nhở xử lý khiếu nại " + c.code,
-      "Giáo vụ trưởng nhắc nhở xử lý hồ sơ " + c.code + " (" + c.className + "). Thông báo đã được gửi qua Email và trên hệ thống.",
+      "Giáo vụ trưởng nhắc nhở xử lý hồ sơ " + c.code + " (" + c.className + "). " + (note || "Thông báo đã được gửi qua Email và trên hệ thống."),
       "warn"
     );
   });
   saveDB(DB);
-  toast("Đã gửi nhắc nhở qua Email và trên hệ thống tới người phụ trách hồ sơ " + c.code + ".");
+  UI.modal = null;
+  toast("Đã gửi Email và thông báo trên hệ thống tới người phụ trách hồ sơ " + c.code + ".");
   render();
 }
 
@@ -4154,19 +4205,32 @@ function renderHandlerComplaintList(u) {
   });
 
   var fStatus = UI.complaint.filterStatus || "all";
+  var fCourse = UI.complaint.filterCourse || "all";
   var fClass = UI.complaint.filterClass || "all";
   var q = (UI.complaint.search || "").trim().toLowerCase();
+
+  var courseOpts = [];
+  var seenCrs = {};
+  (DB.courses || []).forEach(function (cr) {
+    if (cr.name && !seenCrs[cr.name]) { seenCrs[cr.name] = true; courseOpts.push(cr.name); }
+  });
+  var poolClasses = isStaffRole(u.role) ? getStaffClasses(u.id) : (DB.classes || []).filter(function (cl) { return !(cl.status === "draft" || cl.ended); });
+  poolClasses.forEach(function (cl) {
+    if (cl.level && !seenCrs[cl.level]) { seenCrs[cl.level] = true; courseOpts.push(cl.level); }
+  });
 
   var clsOpts = [];
   var seenCls = {};
   all.forEach(function (c) {
+    var cCls = getClass(c.classId);
+    if (fCourse !== "all" && (!cCls || cCls.level !== fCourse)) return;
     if (c.classId && !seenCls[c.classId]) {
       seenCls[c.classId] = true;
       clsOpts.push({ id: c.classId, name: c.className || c.classId });
     }
   });
-  var poolClasses = isStaffRole(u.role) ? getStaffClasses(u.id) : (DB.classes || []).filter(function (cl) { return !(cl.status === "draft" || cl.ended); });
   poolClasses.forEach(function (cl) {
+    if (fCourse !== "all" && cl.level !== fCourse) return;
     if (!seenCls[cl.id]) {
       seenCls[cl.id] = true;
       clsOpts.push({ id: cl.id, name: cl.name });
@@ -4182,6 +4246,10 @@ function renderHandlerComplaintList(u) {
       if (!knIsOverdue(c)) return false;
     } else if (fStatus !== "all" && c.status !== fStatus) {
       return false;
+    }
+    if (fCourse !== "all") {
+      var cCls = getClass(c.classId);
+      if (!cCls || cCls.level !== fCourse) return false;
     }
     if (fClass !== "all" && c.classId !== fClass) return false;
     if (q) {
@@ -4233,6 +4301,12 @@ function renderHandlerComplaintList(u) {
         '</div>' +
         '<div class="flex items-center gap-8 wrap">' +
           '<div class="search-box" style="width:240px;"><span class="search-ic">' + ic("search", "ic-sm") + '</span><input id="kn-search" class="input" placeholder="Tìm mã hồ sơ, học viên, lớp..." value="' + esc(UI.complaint.search) + '" oninput="UI.complaint.search=this.value;render()"></div>' +
+          '<select class="filter-pill" onchange="UI.complaint.filterCourse=this.value;UI.complaint.filterClass=\'all\';render()">' +
+            '<option value="all"' + (fCourse === "all" ? " selected" : "") + '>Tất cả khóa</option>' +
+            courseOpts.map(function (cn) {
+              return '<option value="' + esc(cn) + '"' + (fCourse === cn ? " selected" : "") + '>' + esc(cn) + '</option>';
+            }).join("") +
+          '</select>' +
           '<select class="filter-pill" onchange="UI.complaint.filterClass=this.value;render()">' +
             '<option value="all"' + (fClass === "all" ? " selected" : "") + '>Tất cả lớp</option>' +
             clsOpts.map(function (cl) {
@@ -6678,6 +6752,12 @@ function applyInitialStateParam() {
         navigateTo("complaints");
         UI.complaint.filterStatus = "overdue";
         render();
+      } else if (sc === "kn_gvt_remind_email") {
+        loginAs(getUser("GVT001"));
+        navigateTo("complaints");
+        UI.complaint.filterStatus = "overdue";
+        render();
+        knGvtRemindHandler("KN-2026-007");
       } else if (sc === "kn_gvu_detail") {
         loginAs(getUser("GVU001"));
         knOpenDetail("KN-2026-005");
