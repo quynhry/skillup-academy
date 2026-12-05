@@ -1589,7 +1589,7 @@ function openExportPDFModal(sessionId) {
           '<div>' +
             '<div class="a6-head">' +
               '<div class="a6-brand">SKILLUP ACADEMY</div>' +
-              '<div class="a6-tag">PHIẾU MÃ ĐIỂM DANH</div>' +
+              '<div class="a6-tag">PHIẾU MÃ ĐỊNH DANH</div>' +
             '</div>' +
             '<div class="a6-info">' +
               '<div><span>Lớp học</span><b>' + esc(cls.name) + '</b></div>' +
@@ -1603,7 +1603,7 @@ function openExportPDFModal(sessionId) {
               '<div class="a6-code-label">Mã định danh điểm danh cá nhân</div>' +
               '<div class="a6-code-val">' + esc(s.codes[stu.id]) + '</div>' +
             '</div>' +
-            '<div class="a6-note">Phiếu mã điểm danh cá nhân của buổi học. Học viên vui lòng bảo quản phiếu mã để đối soát kết quả điểm danh khi cần thiết.</div>' +
+            '<div class="a6-note">Phiếu mã định danh cá nhân của buổi học. Học viên vui lòng bảo quản phiếu mã để đối soát kết quả điểm danh khi cần thiết.</div>' +
           '</div>' +
         '</div>'
       );
@@ -1622,7 +1622,7 @@ function openExportPDFModal(sessionId) {
       '<div class="modal-box wide print-area">' +
         '<div class="modal-head noprint">' +
           '<div>' +
-            '<h3>Xuất phiếu mã điểm danh (PDF)</h3>' +
+            '<h3>Xuất phiếu mã định danh (PDF)</h3>' +
             '<div class="text-muted">' + esc(cls.name) + ' · Buổi ' + s.no + ' · ' + activeStudents.length + ' phiếu A6 trên ' + totalPages + ' trang A4</div>' +
           '</div>' +
           '<button class="icon-btn" onclick="closeModal()">' + ic("x") + '</button>' +
@@ -2751,7 +2751,7 @@ function renderStaffSessionDetail(cls, s) {
     '<div class="page-header">' +
       '<div><div class="flex items-center gap-12 wrap"><h1>' + esc(cls.name) + ' · Buổi ' + s.no + '</h1>' + headerBadge + '</div><p>' + esc(s.topic) + ' · ' + esc(formatDate(s.startTime)) + ' · ' + esc(cls.timeSlot) + '</p></div>' +
       '<div class="flex gap-8 wrap">' +
-        (g !== "hist" ? '<button class="btn btn-ghost" onclick="openExportPDFModal(\'' + s.id + '\')">' + ic("file", "ic-sm") + ' Xuất phiếu mã PDF</button>' : '') +
+        (g !== "hist" ? '<button class="btn btn-ghost" onclick="openExportPDFModal(\'' + s.id + '\')">' + ic("file", "ic-sm") + ' Xuất phiếu mã định danh (PDF)</button>' : '') +
         (g === "need" ? '<button class="btn btn-primary" onclick="openSaveAttendanceConfirm(\'' + s.id + '\')">' + ic("check", "ic-sm") + ' Lưu điểm danh</button>' : '') +
       '</div>' +
     '</div>' +
@@ -3923,7 +3923,7 @@ function renderStudentComplaintForm(u) {
     var failedCount = d.sessionId ? (UI.complaint.attemptMap[d.sessionId] || 0) : 0;
     var remTries = Math.max(0, 3 - failedCount);
     quickReasons = [
-      "Em có mặt đầy đủ tại buổi học và đã nhận phiếu mã điểm danh trực tiếp nhưng hệ thống đang hiển thị Vắng.",
+      "Em có mặt đầy đủ tại buổi học và đã nhận phiếu mã định danh trực tiếp nhưng hệ thống đang hiển thị Vắng.",
       "Em vào lớp muộn sau lượt gọi tên đầu giờ và đã nhận phiếu mã bổ sung từ trợ giảng.",
       "Em muốn kiểm tra và đối chiếu lại trạng thái điểm danh của buổi học này."
     ];
